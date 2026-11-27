@@ -18,14 +18,22 @@ Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
 - Bausteine: `von_bis(projekt)` für von/bis eines lokalen Projekts, `lauf_ort` (Basis je Datei eines Laufs),
   Waggon-Karte `projekt_einstellung`/`projekt_einstellen`.
 - Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Unterklasse von `Quelle` und `Art`.
-- Ein Waggon je Branch (`docs/branch-waggon.md`): `branch_wagen` und `branch_wagen_fuer` (`quellen.py`), Vergleich
+- Ein Waggon je Branch (`docs/branch-waggon.md`): Kennung `repo@branch` (`BranchArt`), Repo aus origin
+  (`repo_kennung`), seine Klone und Worktrees (`repo_klone`, `worktrees`), Haupt-Klon (`haupt_klon`, `git.py`);
+  welchen Branch ein Ordner zeigt (`projekt_waggon`, `klon_waggon`), aus welchem Klon ein Branch gezeigt wird
+  (`branch_ort`), Projekt seines von/bis (`projekt_von`, alle `zweig.py`). Abkürzungen beim Auflösen einer Kennung:
+  `ABKUERZUNGEN` (`waggon.py`), dazu `projekt:<name>` (`zweig.py`) und MR-Kennung/-URL (`mr_waggon`, `gitlab.py`).
+  Eine Seite für alle: `branch_seite`, Name des Stands `stand_name` (`seite.py`).
+  `branch_wagen` und `branch_wagen_fuer` (`quellen.py`), Vergleich
   für Wagen und Seite aus `branch_refs` (`zweig.py`), Zählung mit `diff_statistik` (`git.py`). Auschecken:
   `mr_auschecken` (erster Besuch),
   `auschecken_versuchen`, `auscheck_hinweis` (`review.py`, über `api/stand`), Aktion `auschecken`, `auscheckHinweis`
   (`web/review.js`).
-- Eine Akte je Branch: `akte_datei`, `zweig_akten`, `andere_zweig_akten`, `akten_migrieren`,
+- Eine Akte je Branch: `akte_datei`, `zweig_datei`, `zweig_akten`, `andere_zweig_akten`, `akten_migrieren`
+  (vereinigt mit `akten_vereinigen`), neuer MR am selben Branch `akte_archivieren`,
   `projekt_akte_lesen`/`projekt_akte_bearbeiten` (`akte.py`), `zweige_aufraeumen` (`quellen.py`).
-  MR-Identität: `mr_von` (`gitlab.py`), Metadaten unter `meta`; alte Felder liest `mr_schicht_vereinheitlichen`
+  MR-Identität: `MrRef`, `mr_von`, `mr_index` (`gitlab.py`), `mr_zu` (`review.py`), Metadaten unter `meta`;
+  `mr_meta_holen` schreibt in die Akte des Quell-Branches, `alte_mr_akte` holt eine alte MR-Akte dazu; alte Felder liest `mr_schicht_vereinheitlichen`
   (`akte.py`). Eine Akte eines anderen Branches: `pfad=` an `akte_lesen`/`akte_bearbeiten`.
 - Branch ohne MR, „MR erstellen“: `mr_quellbranch`, `mr_vorschlag`, `mr_planen`, `mr_erstellen` (`quellen.py`),
   `gitlab_klon`, `mrs_zum_branch`, `mr_anlegen`, `mr_uebernehmen` (`gitlab.py`), `branch_pushen(neu=True)`, Aktionen
@@ -34,7 +42,7 @@ Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
 
 ### 2. Fähigkeiten je Waggon (`kann`)
 `review`, `fertig`, `committen`.
-- Ort: `Art.kann` (`waggon.py`), in JS `App.kann`.
+- Ort: `Waggon.kann` (`waggon.py`) fragt die Quelle: `Branch.kann`, `Myrling.kann` (`quellen.py`); in JS `App.kann`.
 - Erweitern: Verhalten, das nur manche Waggons haben, als weitere Fähigkeit.
 
 ### 3. Vergleichs-Modi (was gegen was)
@@ -115,7 +123,7 @@ Lesen, antworten, abwarten, erledigen.
 ### 13. GitLab nur auf Knopfdruck
 Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 - Achsen: Stand zu GitLab (`STAND_TEXT`), Klon.
-- Ort: `gitlab.py` (`klon_suchen`, `mr_lokal`), `git.py` (`stand_zu_gitlab`, `branch_aktualisieren`, `branch_pushen`,
+- Ort: `zweig.py` (`branch_ort`, `holen_einmal`), `git.py` (`stand_zu_gitlab`, `branch_aktualisieren`, `branch_pushen`,
   `branch_auschecken`), `review.py` (`mr_gitlab_holen`, `mr_daten_holen`), `im_hintergrund` (`server.py`),
   Route `api/gitlab` (`GITLAB_AKTIONEN`, auch „MR erstellen“), `web/bahnhof.js` (`gitlabPost`).
 - Erweitern: neue GitLab-Daten an einen bestehenden Holen-Knopf hängen, keinen Abruf beim Laden der Seite.

@@ -22,14 +22,17 @@
 |---|---|---|---|
 | **merge-train** | Code-Review im Browser aus dem lokalen Klon: ein Python-Skript ohne Abhängigkeiten, gebaut aus `src/`, mit kleinem Server auf `127.0.0.1:8771`. | | R |
 | **Zug** | Alle Waggons aller eingeschalteten Quellen, im Kopf jeder Seite. Zeigt auf einen Blick, was ansteht. | | R, F 14 |
-| **Waggon** | Ein Vergleich Quelle-Branch → Ziel in einem lokalen Klon: ein lokales Projekt, ein MR oder ein Lauf des Myrlings. Schlüssel für alles andere (Seite, Akte, Fäden). `Waggon` | | F, R |
+| **Waggon** | Ein Branch eines Repos (Kennung `repo@branch`, mit oder ohne MR) oder ein Lauf des Myrlings, verglichen mit seinem Ziel. Schlüssel für alles andere (Seite, Akte, Fäden). `Waggon` | | F, `docs/branch-waggon.md` |
+| **Repo-Kennung** | Wer ein Repo ist: der Projektpfad aus origin, klein geschrieben, ohne Host (`gruppe/projekt`); ohne origin der Name des Ordners. Alle Klone und Worktrees mit diesem origin sind dasselbe Repo. `repo_kennung` | | `docs/branch-waggon.md` |
+| **Haupt-Klon** | Der eine Klon eines Repos, aus dem der Arbeitsstand kommt: der Eintrag in `[repos]`, sonst das Repo unter `projekte`, das kein Worktree ist, sonst der erste gefundene. Andere Klone zeigen den Commit-Stand. `haupt_klon` | | `docs/branch-waggon.md` |
 | **Wagen** | Die Zeichnung eines Waggons im Zug: Schüttgutwagen mit Ladezettel und Füllung. `wagen_fuer`, `alle_wagen` | | G, F 14 |
-| **Quelle** | Woher Waggons kommen: **lokal**, **Myrling**, **GitLab** (geplant GitHub). Einzeln an- und abschaltbar. `Quelle` | | R, F 1 |
-| **Art** (eines Waggons) | Wie ein Waggon gebaut ist: Kennung, Seite, Dateiname, Akten-Ordner, Fähigkeiten. `LokalArt`, `MyrlingArt`, `MrArt` | | F 1 |
+| **Quelle** | Woher Waggons kommen: die Branches der Klone (`Branch`) und die Läufe des **Myrlings**. Auf der Seite einzeln schaltbar: **lokal**, **GitLab**, **Myrling**. `Quelle`, `Schalter` | | R, F 1 |
+| **Schicht** | Was ein Git-Anbieter auf einen Branch legt: bei GitLab der MR mit Diskussionen, Agent-Hinweisen, Review-Kommentaren und „Review abschließen“ (geplant GitHub). Kommt erst mit den geholten MR-Daten, Feld `gitlab` der Branch-Akte. `mr_von` | | `docs/branch-waggon.md` |
+| **Art** (eines Waggons) | Wie ein Waggon gebaut ist: Kennung, Seite, Dateiname, Akten-Ordner. `BranchArt`, `MyrlingArt` | | F 1 |
 | **Fähigkeit** | Was ein Waggon kann: `review` (Kommentare nach GitLab), `fertig` (Ziel-Branch setzen), `committen` (Agent darf umsetzen statt nur antworten). `kann` | | F 2 |
-| **Akte** | JSON-Datei je Waggon (lokales Projekt: je Branch, siehe Branch-Akte) mit Kommentaren, Fäden, Hinweis-Status und Abhaken. Liegt im Aktenschrank. `akte.py` | | F, R „Wo liegt was“ |
-| **Branch-Akte** | Akte eines Branches eines lokalen Projekts, `zweige/<projekt>/<branch>.json`. Hat der Branch einen offenen MR, ist sie ein **Verweis** auf die Akte des MR: lokaler und MR-Waggon teilen sie. `zweig_akte_pfad`, `zweig_verknuepfen` | | F, R „Wo liegt was“ |
-| **Projekt-Akte** | `lokal/<projekt>.json`: nur was zum Projekt gehört (Feld `zweige`, auf der Seite gewähltes von/bis). `projekt_akte_lesen` | | F |
+| **Akte** | JSON-Datei je Waggon (siehe Branch-Akte) mit Kommentaren, Fäden, Hinweis-Status und Abhaken. Liegt im Aktenschrank. `akte.py` | | F, R „Wo liegt was“ |
+| **Branch-Akte** | Die eine Akte eines Branches, `zweige/<repo>/<branch>.json`, für alle Klone und Worktrees des Repos. Die MR-Schicht liegt darin (`gitlab`, `meta`, Diskussionen …); kommt ein neuer MR für denselben Branch, geht die alte Schicht nach `archiv/`, die Fäden bleiben. `akte_datei`, `zweig_datei` | | F, R „Wo liegt was“, `docs/branch-waggon.md` |
+| **Projekt-Akte** | `lokal/<projekt>.json`: nur was zum Projekt (Ordner) gehört, das Feld `zweige` mit dem auf der Seite gewählten von/bis. `projekt_akte_lesen` | | F |
 | **Aktenschrank** | `~/.local/share/merge-train/`, im Repo als Symlink `aktenschrank`. | | R |
 | **Einstellung** | `~/.config/merge-train/config.toml`, im Repo als Symlink `config`. | | R |
 | **Nutzer** (du) | Der Mensch, der reviewt, entscheidet und freigibt. Auf der Seite „du“, Symbol `ich_symbol` (🤓). | 🤓 | A, R |
@@ -80,10 +83,10 @@
 
 | Begriff | Bedeutung | Seite | Quelle |
 |---|---|---|---|
-| **MR** | GitLab-Merge-Request, ein Waggon der Quelle GitLab. | | R |
-| **eigener MR** | MR, dessen Autor der Nutzer ist (MR-Liste oder Autor der MR-Daten). Ist sein Quell-Branch im Klon ausgecheckt, geht der lokale Waggon darin auf: ein Waggon mit Arbeitsstand, der Agent darf umsetzen. `eigener_mr` | | `docs/ein-waggon.md` |
-| **MR erstellen** | Knopf auf der Seite eines lokalen Waggons mit GitLab-Origin: pusht den Branch und legt nach einer Rückfrage den MR an (gibt es schon einen, wird er übernommen). Danach ist es ein eigener MR. `mr_planen`, `mr_erstellen` | MR erstellen | `docs/ein-waggon.md` |
-| **fremder MR** | MR eines anderen, den der Nutzer reviewt. Der Agent antwortet nur. Ist sein Quell-Branch ausgecheckt, geht der lokale Waggon auch hier im MR auf (Commit-Stand). | | `docs/ein-waggon.md` |
+| **MR** | GitLab-Merge-Request: die Schicht auf seinem Quell-Branch, kein eigener Waggon. Ein zugewiesener MR, dessen Branch nirgends ausgecheckt ist, steht trotzdem im Zug; der ausgecheckte trägt ⎇. `MrRef` | | R, `docs/branch-waggon.md` |
+| **eigener MR** | MR, dessen Autor der Nutzer ist (MR-Liste oder Autor der MR-Daten). Ist sein Quell-Branch im Haupt-Klon ausgecheckt, zeigt der Waggon den Arbeitsstand, der Agent darf umsetzen. `eigener_mr` | | `docs/ein-waggon.md` |
+| **MR erstellen** | Knopf auf der Seite eines Branches ohne MR mit GitLab-Origin: pusht den Branch und legt nach einer Rückfrage den MR an (gibt es schon einen, wird er übernommen). Danach trägt der Branch die MR-Schicht eines eigenen MR. `mr_planen`, `mr_erstellen` | MR erstellen | `docs/ein-waggon.md` |
+| **fremder MR** | MR eines anderen, den der Nutzer reviewt. Der Agent antwortet nur. Auch ausgecheckt zeigt der Waggon den Commit-Stand. | | `docs/ein-waggon.md` |
 | **nicht ausgecheckt** | Der Quell-Branch eines MR steht nicht im Klon: Die Seite liest nur aus den Refs, ein Hinweis nennt den Grund und bietet „auschecken“ an (nur bei sauberem Stand). `auscheck_hinweis` | auschecken | `docs/ein-waggon.md` |
 | **Review-JSON** | Datei eines Review-Agenten (`tasks/<KEY>-review-markers.json`) mit Findings als Markern. | | H |
 | **Marker** | Ein Eintrag der Review-JSON: Ort (needle, `line`), Text, Siehe-auch. | | H |
@@ -97,7 +100,7 @@
 | **Diskussion** | Veröffentlichter Kommentar samt Antworten in GitLab, auch fremde. | GitLab-Diskussion | R, F 12 |
 | **abwarten** | Ball in einer Diskussion ohne Antwort abgeben, nur in merge-train. | ☑ abwarten | R |
 | **GitLab-Stand** | Commit, auf dem GitLab den MR zuletzt hatte, verglichen mit dem Klon. | rote Meldung | R, F 13 |
-| **Klon** | Lokales Repo eines GitLab-Projekts, aus dem Diff und Dateien kommen (`[repos]`, `klon_ordner`). | | R |
+| **Klon** | Lokales Repo (oder Worktree), aus dem Diff und Dateien kommen. Gefunden unter `projekte`, `[repos]`, `klon_ordner`, in Akten gemerkt und per `git worktree list`. `repo_klone` | | R |
 | **MR-Daten** | Titel, Beschreibung, Branches, Diskussionen, GitLab-Stand eines MR. Nur auf Knopfdruck geholt. | ↻ MR-Daten | R, F 13 |
 
 ## 5 · Wer ist dran (Stände der Listen)

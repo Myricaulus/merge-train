@@ -40,8 +40,8 @@ alle eingeschalteten fahren im selben Zug):
 Es gibt nur eine Seite: Kopf mit Güterbahnhof (Leitstand-Knöpfe aller eingeschalteten Quellen) und Zug, Diff aus dem
 lokalen Git (Kontext nachladen, große Dateien auf Klick, Commit-Ansichten), Gespräch an den Zeilen. Was ein Waggon
 zusätzlich kann (Review, „fertig“), bestimmt seine Quelle. GitLab wird nur auf Anforderung gefragt
-(siehe [GitLab nur auf Knopfdruck](#gitlab-nur-auf-knopfdruck)). Eine weitere Quelle (z. B. GitHub-PRs) wäre eine
-weitere Klasse in `src/merge_train/quellen.py`.
+(siehe [GitLab nur auf Knopfdruck](#gitlab-nur-auf-knopfdruck)). GitHub-PRs kämen als weitere Schicht auf die
+Branches (`Branch` in `src/merge_train/quellen.py`), eine andere Art Waggon als weitere `Quelle`.
 
 Ein einzelnes Python-Skript, ohne Abhängigkeiten außer `git` (Syntaxfarben mit `pygments`, GitLab mit `glab`).
 Gebaut wird es aus `src/` (siehe [Entwicklung](#entwicklung)).
@@ -170,9 +170,10 @@ Der Knopf merkt sich die Wahl.
 - **Eigener Befehl**: `feedback_befehl` in der Einstellung startet stattdessen etwas Eigenes, z. B.
   `feedback_befehl = "konsole --workdir {ordner} -e claude {prompt}"` (Platzhalter `{ordner}`, `{projekt}`, `{prompt}`).
 
-Fäden und Nachrichten liegen je Branch in `~/.local/share/merge-train/zweige/<projekt>/<branch>.json`. Hat der Branch
-einen offenen MR, dessen Klon das Projekt ist, steht dort nur ein Verweis auf die Akte des MR: Beide Waggons teilen sie.
-Fäden gelöschter oder in von gemergter Branches räumt der Zug nach `zweige/<projekt>/archiv/`.
+Fäden und Nachrichten liegen je Branch in `~/.local/share/merge-train/zweige/<repo>/<branch>.json`. Das Repo ist der
+Projektpfad aus origin (`gruppe/projekt`, ohne Host). So teilen alle Klone und Worktrees desselben Branches eine Akte,
+und kommt später ein MR dazu, bleiben die Fäden, wo sie sind. Fäden gelöschter oder in von gemergter Branches räumt der
+Zug nach `zweige/<repo>/archiv/`.
 
 ## GitLab-Review
 
@@ -219,26 +220,29 @@ Fäden gelöschter oder in von gemergter Branches räumt der Zug nach `zweige/<p
   Entwürfe in GitLab, neue Antworten, eigene Kommentare und Fäden.
 - Kommentare zu Zeilen außerhalb des Diffs versucht das Tool zuerst als Zeilen-Kommentar. Lehnt GitLab das ab, wird daraus
   ein allgemeiner Kommentar mit Link auf `datei:zeile`.
-- **Ein Waggon je Branch**: Ist der Quell-Branch eines offenen MR im Klon ausgecheckt, gibt es für diesen Branch nur
-  den MR-Waggon, sofern der lokale Waggon diesen Branch zeigt. Beim fremden MR zeigt er den Commit-Stand, und der
-  Agent antwortet nur. Bist du Autor (eigener MR), kommt dazu (Zielbild:
-  [`docs/ein-waggon.md`](docs/ein-waggon.md)):
+- **Ein Waggon je Branch** ([`docs/branch-waggon.md`](docs/branch-waggon.md)): Ein MR ist kein eigener Waggon, sondern
+  eine Schicht auf seinem Quell-Branch (Seite `/b/gruppe/projekt@branch`). Sie kommt, sobald die MR-Daten geholt sind
+  („↻ MRs“, „↻ MR-Daten“, `agent zeigen`), und bringt GitLab-Diskussionen, Agent-Hinweise und „Review abschließen“ mit.
+  Ein MR, dessen Branch in keinem Klon ausgecheckt ist, steht trotzdem im Zug; der ausgecheckte trägt ⎇. Alte Links
+  (`/<projekt>.html`, `/mr/…`, MR-URL, `!42`) führen zum Branch. Beim fremden MR zeigt der Waggon den Commit-Stand,
+  und der Agent antwortet nur. Bist du Autor (eigener MR) und ist der Branch im Haupt-Klon ausgecheckt (der Eintrag in
+  `[repos]`, sonst das Repo unter `projekte`), kommt dazu:
   - Die Seite zeigt den **Arbeitsstand**, auch nicht Committetes („eigener MR · Arbeitsstand“ im Kopf), und tauscht
     beim Speichern im Editor die geänderten Dateien aus.
-  - Fäden des Agenten im Klon (`agent thread`, `feedback`, `status`) gehen an den MR, und der Agent darf dort umsetzen
-    und committen. Fäden, die vorher im lokalen Waggon zu diesem Branch lagen, ziehen einmal von selbst um.
+  - Der Agent darf im Klon umsetzen und committen (`agent thread`, `feedback`, `status`).
   - Eine Diskussion an einer **lokal geänderten Zeile** bleibt etwa an ihrer Stelle, markiert „⚠ lokal geändert“ mit dem
     damaligen Code. **„passt hier“** bestätigt den Ort: Die Marke verschwindet, und die Diskussion wandert von dort weiter mit.
   - Eigene GitLab-Kommentare an einer Zeile gehen nur, wo der Code dem Stand in GitLab entspricht (sie bekommen dessen
     Position). An lokal geänderten Zeilen erst nach dem Push; Fragen an den Agenten gehen überall.
-- **MR erstellen**: Hat der Klon eines lokalen Waggons ein GitLab-Origin, steht im Kopf „MR erstellen“. Der Knopf fragt
+- **MR erstellen**: Hat ein Branch ohne MR ein GitLab-Origin, steht im Kopf „MR erstellen“. Der Knopf fragt
   GitLab nach einem offenen MR zum Branch (bis bzw. beim Arbeitsstand der ausgecheckte). Gibt es einen, wird er
   übernommen. Sonst fragt ein Dialog nach Ziel-Branch (vorgeschlagen: von, sonst der Standard-Branch von origin),
   Titel, Beschreibung und „als Entwurf“ und zeigt, was gepusht wird und was nicht in den MR kommt (nicht Committetes).
-  „erstellen“ pusht den Branch (neu mit Upstream, sonst nur vorspulen bzw. nach einem Rebase mit Lease), legt den MR an
-  und springt zu ihm. Ist der Branch ausgecheckt, ist es von da an ein Waggon.
+  „erstellen“ pusht den Branch (neu mit Upstream, sonst nur vorspulen bzw. nach einem Rebase mit Lease), legt den MR an,
+  und die Seite zeigt den Branch mit der MR-Schicht.
 
-Der Review-Stand liegt in `~/.local/share/merge-train/reviews/`, der Seiten-Cache in `~/.cache/merge-train/`.
+Der Review-Stand liegt in der Akte des Branches (`~/.local/share/merge-train/zweige/<repo>/<branch>.json`), der
+Seiten-Cache in `~/.cache/merge-train/`.
 
 ## Fragen an einen Agenten (GitLab-Modus)
 
@@ -325,7 +329,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | Was | Ort | im Repo |
 |---|---|---|
 | Einstellung | `~/.config/merge-train/config.toml` (`$XDG_CONFIG_HOME`, `$MERGE_TRAIN_CONFIG`) | `config/` |
-| Akten: Fäden, Nachrichten, Review-Stände, gewählte von/bis | `~/.local/share/merge-train/` (`$XDG_DATA_HOME`): `lokal/<projekt>.json` (von/bis), `zweige/<projekt>/<branch>.json`, `reviews/<mr>.json`, `beobachten/` | `aktenschrank/` |
+| Akten: Fäden, Nachrichten, Review-Stände, gewählte von/bis | `~/.local/share/merge-train/` (`$XDG_DATA_HOME`): `lokal/<projekt>.json` (von/bis), `zweige/<repo>/<branch>.json` (samt MR-Schicht), `myrling/`, `beobachten/` | `aktenschrank/` |
 | Seiten-Cache, MR-Liste, Log der Anfragen | `~/.cache/merge-train/` (`$XDG_CACHE_HOME`) | – |
 
 ## Einstellungen

@@ -460,7 +460,7 @@ class Myrling(Quelle):
                 f"`merge-train agent horchen {z}` (im Hintergrund, nach jeder Ausgabe neu) auf weitere Fragen warten.")
 
 
-# Aufräumen der Branch-Akten (docs/branch-akte.md): Fäden gelöschter oder in von gemergter Branches verschwinden aus
+# Aufräumen der Branch-Akten (docs/branch-waggon.md): Fäden gelöschter oder in von gemergter Branches verschwinden aus
 # „fremde Fäden“. Höchstens alle AUFRAEUMEN_S je Repo (beim Zug).
 AUFRAEUMEN_S = 600
 _AUFGERAEUMT = {}
