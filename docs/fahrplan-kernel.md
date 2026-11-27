@@ -4,9 +4,10 @@
 
 ## Ziel
 
-Mit merge-train echte Reviews in der Linux-Kernel-Community machen: Patch-Serien von der Mailingliste und Pulls an
-Linus im Browser lesen, mit dem eigenen Agenten an der Zeile besprechen und die Kommentare als ordentliche Antwort-Mail
-auf die Liste bringen. Erst wenn das eine Weile im echten Einsatz läuft, wird es der Kernel-Community gezeigt (Stufe 6).
+merge-train so weit bringen, dass Reviewer im Kernel damit Patch-Serien von der Mailingliste und Pulls an Linus im
+Browser lesen, mit dem eigenen Agenten an der Zeile besprechen und ihre Kommentare als ordentliche Antwort-Mail auf die
+Liste bringen. Der Nutzer selbst beurteilt keinen C-Code: Er baut das Werkzeug, trägt Tests bei (`Tested-by`) und
+gewinnt Pilotnutzer. Erst wenn das eine Weile im echten Einsatz läuft, wird es der Kernel-Community gezeigt (Stufe 6).
 
 **Anlass:** Linus Torvalds hat in Linux 7.4-rc5 einen ext4-Pull mit gut 41.000 Zeilen nur unter Protest angenommen.
 Die meisten Zeilen waren KI-erzeugte KUnit-Tests und Fixes (Video von SavvyNik, 25.11.2026). KI macht Patches billig,
@@ -17,7 +18,7 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
 ## Leitlinien
 
 - **Jede Stufe ist für sich nützlich.** Schon nach Stufe 1 gibt es etwas zu zeigen, schon nach Stufe 3 kann der Nutzer
-  selbst reviewen.
+  Serien testen und `Tested-by` auf die Liste schicken.
 - **Nach außen geht nur, was der Nutzer freigibt**, wie bei den GitLab-Entwürfen. merge-train schickt keine Mail selbst.
 - **Kein KI-Müll aus merge-train.** Was auf die Liste geht, hat ein Mensch geschrieben oder umgeschrieben und
   verantwortet. Agent-Hinweise gehen nie mit. Gerade als Neuling in der Community ist das entscheidend: Ein Reviewer, der
