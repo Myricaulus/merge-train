@@ -64,6 +64,12 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
   `Tested-by:`) stehen sichtbar beim Patch.
 - **Versionen:** Kommt v4, zeigt der Waggon den Unterschied zur zuletzt gesehenen Version (`b4 diff` oder
   `git range-diff`). Alte Fäden rücken nach den Ankerregeln mit.
+- **Beiträge an b4:** b4 ist Python, also Gelände des Nutzers. Was beim Anbinden fehlt oder hakt (etwa eine Ausgabe,
+  die ein Programm lesen kann, statt Text für Menschen, Serien in einen Worktree anwenden, den Thread mit Zuordnung der
+  Antworten zu den Patches holen), wird nicht in merge-train umgangen, sondern als Patch an b4 geschickt (Liste
+  `tools@kernel.org`, Betreuer Konstantin Ryabitsev; vorher prüfen, ob das noch der Weg ist). Das ist ein echter
+  Beitrag zur Kernel-Werkzeugkette ohne C und bringt den Nutzer zu den Leuten, denen er in Stufe 6 das Ergebnis zeigt.
+  Auch hier gilt: Der Nutzer versteht und testet jeden Patch selbst, bevor er rausgeht.
 - **Fertig, wenn** eine echte Serie mit Diskussion und zwei Versionen lesbar ist und die Antworten an den richtigen
   Zeilen stehen.
 
@@ -112,7 +118,7 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
 - README auf Englisch (mindestens Überblick, Installation, Kernel-Ablauf), Demo-Video mit dem ext4-Pull und einem
   `Tested-by` aus Stufe 5.
 - Eine kurze Mail an `workflows@vger.kernel.org` (Liste für Werkzeuge der Kernel-Entwicklung) mit Link, Video und den
-  Zahlen aus Stufe 5. Linus erfährt es dann auf dem üblichen Weg. Vielleicht später ein Vortrag bei den Linux Plumbers.
+  Zahlen aus Stufe 5, mit Verweis auf die Beiträge an b4. Linus erfährt es dann auf dem üblichen Weg. Vielleicht später ein Vortrag bei den Linux Plumbers.
 - MyrSpace höchstens als Ausblick in einem Satz.
 
 ## Bezug zur laufenden Arbeit
