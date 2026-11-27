@@ -22,6 +22,8 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
 - **Kein KI-Müll aus merge-train.** Was auf die Liste geht, hat ein Mensch geschrieben oder umgeschrieben und
   verantwortet. Agent-Hinweise gehen nie mit. Gerade als Neuling in der Community ist das entscheidend: Ein Reviewer, der
   ungeprüfte KI-Findings weiterreicht, wäre selbst das Problem.
+- **Keine eigenen KI-Patches an den Kernel.** Der Beitrag des Nutzers sind das Werkzeug, Tests (`Tested-by`) und
+  Rückmeldungen von Pilotnutzern, kein Urteil über C-Code.
 - **Fremde Werkzeuge über ihre Schnittstelle**, nicht nachbauen: `git`, `b4`, `lei`, `checkpatch.pl`. Sie sind optional
   wie `glab`, merge-train bleibt ein Skript ohne Python-Abhängigkeiten.
 - **Waggon = Branch, die Liste ist eine Schicht**, genau wie ein GitLab-MR (`ein-waggon.md`, `branch-waggon.md`). Eine
@@ -69,7 +71,8 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
 - **Je Patch eine Antwort:** Zitiert werden nur die kommentierten Stellen, der Kommentar steht direkt darunter
   (interleaved, kein Top-Posting). Klartext, Zeilen bis 72 Zeichen, `Re:` im Betreff, `In-Reply-To`/`References`
   richtig, An und Cc wie im Original (Reply-All ist dort üblich).
-- **Trailer nur per Knopf:** `Reviewed-by: Name <adresse>` setzt nur der Nutzer, nie der Agent.
+- **Trailer nur per Knopf:** `Reviewed-by: Name <adresse>` und `Tested-by: Name <adresse>` setzt nur der Nutzer, nie
+  der Agent. Die Antwort-Mail nennt, was getestet wurde (Kernel-Stand, Konfiguration, Hardware oder VM, welche Tests).
 - **Prüfung vor der Ausgabe:** HTML, Top-Posting, zu lange Zitate, zu lange Zeilen, leere Antworten.
 - **Ausgabe als Entwurf**, versendet wird von Hand: `.eml` in den Entwurfsordner des Mailprogramms, oder eine Datei für
   `git send-email`. Welcher Weg, ist offen (unten).
@@ -86,19 +89,27 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
 - **Fertig, wenn** zu einer Serie die mechanischen Hinweise von selbst da sind und der Agent auf Fragen an der Zeile
   mit Kernel-Kontext antwortet.
 
-### 5 · Selbst reviewen
+### 5 · Testen und Pilotnutzer
 
-- **Ein Subsystem wählen**, das der Nutzer kennt und selbst benutzt, die Liste mit `lei` abonnieren.
-- **Ein festes Maß**, etwa zwei bis drei Serien pro Woche. Nur kommentieren, was er selbst geprüft hat, `Reviewed-by`
-  erst, wenn er es verantworten kann.
-- **Messen**: Zeit je Review, Hinweise übernommen oder verworfen, Antworten der Autoren, Lücken in merge-train. Was
-  fehlt, wird sofort zum Wunsch an merge-train.
-- **Fertig, wenn** es einige Wochen mit echten Reviews und Zahlen gibt.
+- **Testen statt Code beurteilen:** ein Subsystem, das sich hier testen lässt (naheliegend btrfs mit xfstests in den
+  VMs von myrvm, dazu echte Hardware: NAS mit btrfs, Laptop mit NVIDIA-Karte). Serie per Stufe 2 holen, bauen, starten,
+  passende Tests laufen lassen, Ergebnis als `Tested-by`-Antwort (Stufe 3). Die KI hilft beim Wie, das Urteil
+  „läuft/läuft nicht“ ist ehrlich und braucht kein C.
+- **Zahlen aus dem eigenen Team:** Der Nutzer ist in einem kleinen Team der Hauptreviewer und hat dort dieselbe
+  KI-Flut. Dort reviewt er wirklich (GitLab, eigene Sprache). Messen: Zeit je Review, Hinweise übernommen oder
+  verworfen, was sich durch merge-train geändert hat. Keine Namen und keine Interna aus der Firma in öffentlichen
+  Texten.
+- **Pilotnutzer im Kernel:** ein bis zwei Reviewer über `workflows@vger.kernel.org` gewinnen, die es ausprobieren. Ihre
+  Rückmeldung ersetzt eigene Kernel-Reviews.
+- **Fertig, wenn** es einige Wochen `Tested-by` mit echten Serien gibt, Zahlen aus dem Team und mindestens eine
+  Rückmeldung von einem Reviewer aus dem Kernel.
 
 ### 6 · Zeigen
 
-- README auf Englisch (mindestens Überblick, Installation, Kernel-Ablauf), Demo-Video mit dem ext4-Pull und einer
-  eigenen Review.
+- **Die Geschichte:** Hauptreviewer in einem kleinen Team mit KI-Flut, dazu Tests im Kernel und Pilotnutzer – nicht
+  „ich reviewe Kernel-Code“.
+- README auf Englisch (mindestens Überblick, Installation, Kernel-Ablauf), Demo-Video mit dem ext4-Pull und einem
+  `Tested-by` aus Stufe 5.
 - Eine kurze Mail an `workflows@vger.kernel.org` (Liste für Werkzeuge der Kernel-Entwicklung) mit Link, Video und den
   Zahlen aus Stufe 5. Linus erfährt es dann auf dem üblichen Weg. Vielleicht später ein Vortrag bei den Linux Plumbers.
 - MyrSpace höchstens als Ausblick in einem Satz.
@@ -114,7 +125,7 @@ seinen Agenten an der Zeile, Findings sind nur Vorschläge, und nach außen geht
 ## ❓ Offen
 
 - **Mailversand:** Entwurf ins Mailprogramm (welches?), `git send-email` oder `b4`? merge-train selbst versendet nichts.
-- **Welches Subsystem** für Stufe 5?
+- **Welches Subsystem zum Testen** in Stufe 5 (btrfs?)?
 - **Wo liegt der Kernel-Klon**, und taucht er im lokalen Zug auf (er hat keine `claude`/`reviewed`-Branches)?
 - Bieten Sashiko oder Patchwork die Ergebnisse über eine Schnittstelle an?
 - `b4` und `lei` sind auf diesem Rechner noch nicht installiert.
