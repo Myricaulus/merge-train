@@ -4,9 +4,9 @@ import json, os, re, subprocess
 from datetime import datetime
 from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, melden, projektname
 from .waggon import BRANCH_ART, MYRLING_ART, Fehler, Waggon, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
-from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlende_zweige, finde_repos, git, git_oder_fehler,
-                  haupt_klon, kurzpfad, ohne_basis, projekt_wurzel, repo_kennung, stand_zu_gitlab, statistik, wip_name,
-                  wip_sha, worktrees)
+from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlende_zweige, finde_repos, finde_repos_vergessen,
+                  git, git_oder_fehler, haupt_klon, kurzpfad, ohne_basis, projekt_wurzel, repo_kennung, stand_zu_gitlab,
+                  statistik, wip_name, wip_sha, worktrees)
 from .akte import (akte_bearbeiten, akte_lesen, akten_sperre, ausstehend, diskussionen_stand, faeden_archivieren,
                    faeden_zaehlen, in_gitlab, projekt_akte_bearbeiten, review_kommentare, struktur_laden, zweig_ordner)
 from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, mr_anlegen, mr_index, mr_liste, mr_ref, mr_uebernehmen,
@@ -150,6 +150,7 @@ def projekt_einstellen(projekt, von, bis):
             akte.pop("zweige", None)
         else:
             akte["zweige"] = {"von": von, "bis": bis}
+    finde_repos_vergessen()
     return True, f"{projekt}: {bis} → {von}" + (" (Standard)" if (von, bis) == std else "")
 
 

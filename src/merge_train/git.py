@@ -218,10 +218,28 @@ def fehlende_zweige(wurzel, von=None, bis=None):
             if not git(wurzel, "rev-parse", "--verify", "-q", ref + "^{commit}", check=False)]
 
 
+_REPOS = {}  # (alle, Einstellung) → (Zeit, Repos), kurz gemerkt: finde_repos fragt git je Kandidat, ein Zug ruft es dutzendfach
+REPOS_S = 3
+
+
 def finde_repos(alle=False):
     """Alle Repos aus projekte (Ordner: auch eine Ebene tiefer, z. B. cachy-patch/*; oder direkt ein Repo), in denen es
     von und bis des Projekts gibt. alle: auch die, denen ein Branch fehlt, sofern ausdrücklich gemeint (direkt unter
-    projekte genannt oder mit eigenen Zweigen in der Einstellung bzw. auf der Seite) – zum Einstellen im Zug."""
+    projekte genannt oder mit eigenen Zweigen in der Einstellung bzw. auf der Seite) – zum Einstellen im Zug. Für
+    REPOS_S gemerkt; finde_repos_vergessen, sobald sich von/bis eines Projekts ändert."""
+    k = (alle, tuple(PROJEKTE_LISTE), repr([KONF.get(s) for s in ("zweige", "von", "bis")]))
+    t, repos = _REPOS.get(k, (0, None))
+    if repos is None or time.time() - t > REPOS_S:
+        repos = _finde_repos(alle)
+        _REPOS[k] = (time.time(), repos)
+    return list(repos)
+
+
+def finde_repos_vergessen():
+    _REPOS.clear()
+
+
+def _finde_repos(alle):
     out, kandidaten = [], []
     for wo in PROJEKTE_LISTE:
         if ist_repo(wo):  # direkt ein Repo
