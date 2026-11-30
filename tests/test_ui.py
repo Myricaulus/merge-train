@@ -483,7 +483,8 @@ def teil_siehe_ziel(b, f):
 def teil_tausch(b, f):
     """Neuer Stand ohne Neuladen: die neue Datei steht an ihrem Platz in Diff und Liste, eingerahmt; die geänderte mit
     offenem Feld wartet (Marke „geändert“), Feld und Text bleiben, die Scroll-Lage auch. Ist das Feld zu, kommt die neue
-    Fassung. Lokal merkt die Seite den Commit selbst, beim MR stößt der Test an (wie „↻ MR-Daten“)."""
+    Fassung. Fehlt der Seite eine Datei, holt sie alle, ohne neu zu laden. Lokal merkt die Seite den Commit selbst, beim
+    MR stößt der Test an (wie „↻ MR-Daten“)."""
     lokal = f.mr.startswith("projekt:")
     datei, neu, anker = ("lib/rechnen.py", "neu/dazu.txt", "viele_30.txt") if lokal else ("App.cs", "Neu.cs", None)
     seite(b, f)
@@ -520,6 +521,15 @@ def teil_tausch(b, f):
         assert abs(nachher - vorher) < 3, f"Scroll-Lage verrutscht: {vorher} → {nachher}"
     b.js(f"{sel}.querySelector('tr.kr').remove()")  # Feld zu
     b.warten_bis(f"{sel} && !{sel}.classList.contains('wartet') && {sel}.textContent.includes('neu dazu')")
+    # der Seite fehlt eine Datei, die der Server bei ihr vermutet: sie holt alle (alle=1), statt neu zu laden
+    b.js(f"(() => {{ const d = App.dateien.find(x => x.dataset.pfad === '{neu}'); App.dateien.splice(App.dateien.indexOf(d), 1); "
+         "d.remove(); })()")
+    open(pfad, "a").write("# noch mehr\n" if lokal else "// noch mehr\n")
+    git(f.repo, "commit", "-qam", "noch mehr")
+    if not lokal:
+        b.js("App.neuHolen('MR-Daten geholt')")
+    b.warten_bis(f"document.querySelector('main .datei[data-pfad=\"{neu}\"]') && {sel}.textContent.includes('noch mehr')", timeout=15)
+    assert b.js("window.ohneNeuladen === 1"), "Seite wurde neu geladen, obwohl ihr nur eine Datei fehlte"
 
 
 def teil_aussen(b, f):

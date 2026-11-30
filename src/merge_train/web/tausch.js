@@ -2,7 +2,8 @@
 // (data-schluessel) bleibt im DOM samt aufgeklapptem Kontext, Feldern und Haken, geänderte und neue Dateien kommen
 // dazu, weggefallene gehen. Eine geänderte oder weggefallene Datei mit offenem Eingabefeld wartet (Marke im Kopf), bis
 // das Feld zu ist. Danach: Einrichtung der neuen Dateien, Haken, Boxen, Rahmen um das Neue; die oberste sichtbare Zeile
-// bleibt, wo sie war. Ganz neu geladen wird nur bei neuer Version (oder wenn der Waggon jetzt anderes kann).
+// bleibt, wo sie war. Fehlt der Seite eine Datei, von der der Server annahm, sie habe sie, holt sie alle noch einmal
+// (alle=1). Ganz neu geladen wird nur bei neuer Version (oder wenn der Waggon jetzt anderes kann).
 // Braucht von App: waggon, el, melden, dateien, dateiEinrichten, dateienNeu, kopfhoeheSetzen, reviewLaden, hakenLaden,
 // einrahmen, zugHolen, waggonAbfrage. Ersetzt: neuHolen.
 (() => {
@@ -80,7 +81,7 @@
         continue;
       }
       d = wartend.get(f.schluessel) || (f.html ? ausHtml(f.html).firstElementChild : null);
-      if (!d) return neuLaden(meldung); // der Server rechnete mit einer Fassung, die die Seite nicht mehr hat
+      if (!d) return 'alle'; // der Server rechnete mit einer Fassung, die die Seite nicht mehr hat: alle holen
       wartend.delete(f.schluessel);
       neuePfade.add(d.dataset.pfad);
       const alt = [...vorhanden.values()].find(x => x.dataset.pfad === d.dataset.pfad);
@@ -144,13 +145,15 @@
       // die Datei im Popup ist geliehen (diff.js): erst nach dem Schließen tauschen
       return new Promise(r => setTimeout(() => r(diffNeu(meldung)), 1000));
     }
-    laeuft = fetch('/api/diff?' + App.waggonAbfrage())
-      .then(r => r.json())
-      .then(r => {
-        if (!r.ok) App.melden(r.text);
-        else if (r.gleich) App.melden(meldung || 'keine neuen Änderungen');
-        else tauschen(r, meldung);
-      })
+    const holen = alle =>
+      fetch('/api/diff?' + App.waggonAbfrage() + (alle ? '&alle=1' : ''))
+        .then(r => r.json())
+        .then(r => {
+          if (!r.ok) App.melden(r.text);
+          else if (r.gleich) App.melden(meldung || 'keine neuen Änderungen');
+          else if (tauschen(r, meldung) === 'alle' && !alle) return holen(true);
+        });
+    laeuft = holen(false)
       .catch(() => App.melden('merge-train-Server nicht erreichbar'))
       .finally(() => {
         laeuft = null;

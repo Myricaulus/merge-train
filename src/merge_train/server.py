@@ -349,7 +349,7 @@ def api_diff(anfrage, waggon):
     """Neuer Stand für eine offene Seite (tausch.js), statt sie neu zu laden: baut die Seite zum heutigen Stand (derselben
     Ansicht) und liefert ihre Teile (seiten_teile) – von den Dateien nur die, deren Schlüssel die Seite noch nicht hat
     (die übrigen behält sie) –, dazu MR und die Zeilen, die seit ihrem Stand neu sind (Rahmen). gleich: nichts zu tun.
-    Kennt der Server die Seite nicht mehr, kommen alle Dateien."""
+    Kennt der Server die Seite nicht mehr oder fehlt ihr doch eine Datei (alle=1), kommen alle Dateien."""
     try:
         pfad, neu = quelle(waggon).seite(waggon, ansicht=anfrage.ansicht)
     except Fehler as e:
@@ -358,7 +358,7 @@ def api_diff(anfrage, waggon):
     if teile["mr"]["seite"] == anfrage.seite:
         return {"ok": True, "gleich": True}
     alt = seiten_struktur(waggon, anfrage.seite, anfrage.ansicht) if anfrage.seite else None
-    da = {f.get("schluessel") for f in (alt or {}).get("dateien", [])}
+    da = set() if anfrage.daten.get("alle") else {f.get("schluessel") for f in (alt or {}).get("dateien", [])}
     teile["dateien"] = [{"schluessel": s, "html": None if s in da else h} for s, h in teile["dateien"]]
     zeilen = neue_zeilen(neu["ordner"], diff_enden(alt)[1], diff_enden(neu)[1]) if alt else {}
     return dict(teile, ok=True, gleich=False, zeilen=zeilen)
