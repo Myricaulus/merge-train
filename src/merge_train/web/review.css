@@ -178,3 +178,7 @@ dialog.prompt-dialog{width:min(900px,calc(100vw - 32px));max-height:85vh;overflo
 .mr-dialog .md-titel,.mr-dialog .md-text{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:13px system-ui,sans-serif;padding:4px 6px;background:var(--bg);color:var(--fg);border:1px solid var(--rand);border-radius:4px}
 .mr-dialog .md-text{font:12px/1.45 ui-monospace,monospace;resize:vertical} .mr-dialog .md-hinweise{margin:6px 0;padding-left:18px;color:var(--muted)}
 .mr-dialog .pd-unten button:disabled{opacity:.5;cursor:default}
+/* Frachtbrief (frachtbrief.py): Ticket, Anlass … gut sichtbar über dem Diff */
+#frachtbrief:not(:empty){padding:10px 16px 0} .frachtbrief{margin:6px 0;padding:6px 10px;border-left:4px solid var(--tf)} .frachtbrief .badge{margin-left:6px}
+.frachtbrief pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px ui-monospace,monospace;max-height:12em;overflow:auto}
+.frachtbrief.leer{border-left-color:var(--tc);color:var(--muted)}

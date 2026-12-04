@@ -34,6 +34,7 @@ from merge_train.akte import akte_bearbeiten, akte_datei, akte_lesen, aktion_aus
 from merge_train.gespraech import gespraech_aktion
 from merge_train.server import Anfrage, bearbeiten
 from merge_train import review
+from merge_train import frachtbrief
 
 
 def git(*a):
@@ -221,6 +222,35 @@ def mr_akte(projekt, iid, branch="feature", host="gitlab.example", repo=None, **
         akte["meta"] = {"source_branch": branch, "target_branch": "main", "state": "opened"}
         akte.update(felder)
     return w
+
+
+class FrachtbriefTest(unittest.TestCase):
+    """Frachtbrief (frachtbrief.py): nur bekannte Felder, Text escapet, Link nur http(s), Marke als zweite Zeile am Wagen."""
+    class Geber(frachtbrief.Frachtbrief):
+        name = "test"
+
+        def frachtbrief(self, waggon):
+            if waggon.branch != "DEMO-1-x":
+                return None
+            return {"titel": "DEMO-1 <b>", "text": "a & b", "link": "javascript:alert(1)", "stand": "In Arbeit",
+                    "marke": "DEMO-1 · In Arbeit", "fremd": "weg"}
+
+    def setUp(self):
+        frachtbrief.FRACHTBRIEFE.append(self.Geber())
+        self.addCleanup(frachtbrief.FRACHTBRIEFE.clear)
+
+    def test_brief_seite_und_wagen(self):
+        self.assertEqual(frachtbrief.frachtbriefe(Waggon("r", "main")), [])
+        briefe = frachtbrief.frachtbriefe(Waggon("r", "DEMO-1-x"))
+        self.assertEqual(len(briefe), 1)
+        self.assertNotIn("fremd", briefe[0])
+        h = frachtbrief.frachtbrief_html(briefe)
+        self.assertIn("DEMO-1 &lt;b&gt;", h)
+        self.assertIn("a &amp; b", h)
+        self.assertNotIn("javascript", h)
+        self.assertIn('href="https://x/1"', frachtbrief.frachtbrief_html([dict(briefe[0], link="https://x/1")]))
+        w = frachtbrief.frachtbrief_wagen({"titel": "Branch", "zeile2": "alt"}, briefe)
+        self.assertEqual((w["zeile2"], w["titel"]), ("DEMO-1 · In Arbeit", "Branch\nDEMO-1 <b> (In Arbeit)"))
 
 
 class WaggonTest(unittest.TestCase):

@@ -137,6 +137,7 @@
     document.getElementById('titel').replaceChildren(ausHtml(r.titel));
     const commits = document.getElementById('commits');
     commits.replaceChildren(commits.querySelector('summary'), ausHtml(r.commits));
+    document.getElementById('frachtbrief').replaceChildren(ausHtml(r.frachtbrief || ''));
     document.getElementById('nachcommits').replaceChildren(ausHtml(r.nach_commits));
     const liste = document.getElementById('liste');
     liste.replaceChildren(liste.querySelector('h2'), ausHtml(r.liste));

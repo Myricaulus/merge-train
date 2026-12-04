@@ -41,6 +41,7 @@ MODUL_TEILE = {
     "__init__": ["lokal"], "__main__": ["lokal"],
     "abhaken": ["lokal"], "agent_cli": ["gitlab", "lokal", "arbeitsstand", "myrling"], "akte": ["myrling"], "ansichten": ["lokal"],
     "beobachter": ["lokal"], "cli": ["lokal", "gitlab"], "diff_html": ["lokal"], "einstellungen": ["lokal", "gitlab", "myrling"],
+    "frachtbrief": ["lokal"],
     "gespraech": ["lokal", "arbeitsstand", "gitlab", "myrling"], "git": ["lokal", "arbeitsstand", "myrling"], "gitlab": ["gitlab", "gemischt"],
     "hinweise": ["gitlab"], "instanz": [], "myrling": ["myrling"], "prozess": ["lokal"],
     "quellen": ["lokal", "arbeitsstand", "gemischt", "myrling"], "review": ["gitlab", "myrling"],

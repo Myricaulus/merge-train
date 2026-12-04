@@ -13,6 +13,7 @@ from .akte import STRUKTUR, akte_bearbeiten, akte_lesen, struktur_lesen
 from .gitlab import gitlab_klon, mr_von
 from .zweig import branch_refs, projekt_von
 from .ansichten import ansicht_aufloesen, ansicht_html
+from .frachtbrief import frachtbrief_html, frachtbriefe
 
 def commits_html(commits, knoepfe=None):
     """commits: Liste (kurz-sha, zeit, betreff, rumpf[, sha]). knoepfe(i, commit) → HTML hinter dem Betreff."""
@@ -311,8 +312,10 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
     """Die eine Diff-Seite für alle Quellen: Güterbahnhof im Kopf, Titelzeile, Commits, Seitenleiste mit Kommentaren und
     Dateiliste, Diff. Die Knöpfe richten sich danach, was der Waggon kann (Quelle), weitere bringt die Quelle mit
     (knoepfe_mehr, etwa „MR erstellen“; ein Teil für den Tausch, verdrahtet über App.knoepfeEinrichten), die Titelzeile
-    liefert die Quelle. liste_mehr steht unter der Dateiliste (etwa Dateien ohne Diff)."""
-    kann = Waggon.aus_id(sid).kann
+    liefert die Quelle. liste_mehr steht unter der Dateiliste (etwa Dateien ohne Diff). Unter dem Kopf (scrollt mit
+    weg) stehen die Frachtbriefe des Waggons (frachtbrief.py)."""
+    waggon = Waggon.aus_id(sid)
+    kann = waggon.kann
     plus = sum(d["plus"] for d in dateien); minus = sum(d["minus"] for d in dateien)
     knoepfe = ('<button id="feedback" hidden disabled title="Entwürfe (Fragen/Wünsche) an den Agenten schicken – bleiben privat">'
                'An Agent senden</button>\n'
@@ -336,6 +339,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
 <span id="rvstand" class="sub"></span><span id="meldung"></span>
 <span class="kopfknoepfe">{knoepfe}</span></div>
 <details id="commits"><summary>{commits_titel}</summary>{teil("commits", f'<div class="liste">{commits_liste}</div>{unter_commits}')}</details><div id="nachcommits">{teil("nach_commits", nach_commits)}</div></header>
+<div id="frachtbrief">{teil("frachtbrief", frachtbrief_html(frachtbriefe(waggon)))}</div>
 <div class="rahmen"><aside class="seite"><div class="box">{hilfe}<details id="kliste" class="kliste" open hidden><summary>GitLab-Kommentare</summary><div></div></details><details id="kliste-gl" class="kliste" open hidden><summary>GitLab-Diskussionen</summary><div></div></details><details id="kliste-ki" class="kliste" open hidden><summary>KI-Threads</summary><div></div></details></div>
 <nav id="liste"><h2>Dateien ({len(dateien)})</h2>{teil("liste", "".join(dateiliste_html(dateien)) + liste_mehr)}</nav></aside>
 <main>{teil("leer", leer)}{teil("dateien", dateien_html(dateien, texte))}</main></div>
@@ -352,8 +356,8 @@ _DATEI_ANFANG = re.compile(r'<details open class="datei" [^>]*data-schluessel="(
 
 
 def seiten_teile(pfad):
-    """Die Teile (teil) einer gebauten Diff-Seite und MR (const MR) für den Tausch: {mr, titel, commits, nach_commits,
-    knoepfe_mehr, liste, leer, dateien: [(schluessel, html)]}. Code steht im HTML escapet, die Marker kommen darin nicht vor."""
+    """Die Teile (teil) einer gebauten Diff-Seite und MR (const MR) für den Tausch: {mr, titel, commits, frachtbrief,
+    nach_commits, knoepfe_mehr, liste, leer, dateien: [(schluessel, html)]}. Code steht im HTML escapet, die Marker kommen darin nicht vor."""
     roh = open(pfad, encoding="utf-8").read()
     teile = dict(_TEIL.findall(roh))
     alle = teile.pop("dateien", "")

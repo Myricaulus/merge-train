@@ -15,6 +15,7 @@ from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
 from .abhaken import abhaken, haken_weg, teil_abgeben
 from .seite import LAUF_STAND, branch_seite, myrling_seite
 from .beobachter import repo_bewegt
+from .frachtbrief import FRACHTBRIEFE, frachtbrief_wagen, frachtbriefe
 from . import myrling
 
 def runde_laden():
@@ -669,7 +670,7 @@ def zug_nr():
 
 
 def alle_wagen(akt=None):
-    """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst."""
+    """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen)."""
     wagen = []
     for q in QUELLEN:
         if q.an():
@@ -677,5 +678,10 @@ def alle_wagen(akt=None):
                 w = dict({"quelle": q.name}, **w)
                 if w.get("status") == "offen" and not w.get("ohne_daten"):  # Füllung aus den abgehakten Dateien (abhaken.py)
                     w["fuellung"] = akte_lesen(Waggon.aus_id(w["p"])).get("fuellung")
+                if FRACHTBRIEFE and w.get("p"):
+                    try:
+                        frachtbrief_wagen(w, frachtbriefe(Waggon.aus_id(w["p"])))
+                    except Fehler:  # Wagen ohne gültige Kennung (Fehler-Wagen einer Quelle)
+                        pass
                 wagen.append(w)
     return wagen
