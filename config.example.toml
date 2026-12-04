@@ -19,10 +19,11 @@
 # glab = "glab"               # Befehl, darf Argumente enthalten
 # mr_liste = "reviewer"       # MR-Zug: reviewer | assignee | author | keine
 
-# Läufe des Myrlings, die auf eine Prüfung warten: ein Waggon je Skript, Diff
-# gegen die zuletzt angesehene Fassung. Fehlt der Befehl, ist die Quelle aus.
-# myrling = true
-# myrling_befehl = "~/Projects/newterminal/nas-setup/werkzeuge/nas-lauf"   # mit --anstehend --json
+# Plugins aus src/merge_train/plugins/<name>/ (docs/plugin-schnittstelle.md); ihre Einstellungen in [<name>],
+# Werte und Standard im README des Plugins. Ein Plugin, das auf diesem Branch fehlt, lädt nicht (⚠ im HUD).
+# plugins = ["myrbote"]
+# [myrbote]
+# befehl = "myrbote"
 
 # Weitere Klone der GitLab-Projekte ohne Eintrag unter [repos]: ein MR aus gruppe/metrics-client findet
 # <ordner>/metrics-client (oder <ordner>/gruppe/metrics-client), wenn dessen origin auf genau dieses Projekt zeigt

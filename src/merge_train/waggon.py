@@ -1,5 +1,5 @@
 """Der Waggon: ein Branch eines Repos (docs/branch-waggon.md) – ein GitLab-MR ist nur eine Schicht darauf – oder ein
-Waggon einer anderen Art (Kennung mit Präfix, etwa ein Lauf des Myrlings). Waggon ist sein Schlüssel; daraus ergeben
+Waggon einer anderen Art (Kennung mit Präfix, Arten aus Plugins). Waggon ist sein Schlüssel; daraus ergeben
 sich Kennung, Name, Dateiname und was er kann. von/bis eines lokalen Projekts (Ordners): von_bis."""
 import glob
 import os
@@ -108,8 +108,8 @@ class BranchArt(Art):
 
 
 class KennungArt(Art):
-    """Art, deren Waggon nur seine Kennung ist: „<praefix><name>“, Feld Waggon.kennung. Eine Unterklasse nennt praefix
-    (etwa „myrling:“), titel, ordner und das MUSTER des Namens; Seite unter /<praefix ohne :>/<name>."""
+    """Art, deren Waggon nur seine Kennung ist: „<praefix><name>“, Feld Waggon.kennung. Eine Unterklasse (etwa aus
+    einem Plugin) nennt praefix („<art>:“), titel, ordner und das MUSTER des Namens; Seite unter /<art>/<name>."""
     MUSTER = r"[\w][\w.+-]*"  # Name hinter dem Präfix; „..“ ist nie erlaubt
 
     def erkennt(self, d):
@@ -143,20 +143,8 @@ class KennungArt(Art):
         return f"/{self.praefix.rstrip(':')}/" + urllib.parse.quote(self.name(w), safe="/")
 
 
-class MyrlingArt(KennungArt):
-    """Myrling: der Agent im Repo des Skripts darf es ändern; die Entscheidung über den Lauf trifft der Nutzer. Ältere
-    Akten nennen den Lauf im Feld „myrling“."""
-    praefix, titel, ordner = "myrling:", "Myrling", "myrling"
-
-    def erkennt(self, d):
-        return bool(d.get("myrling")) or super().erkennt(d)
-
-    def aus_dict(self, d):
-        return self.waggon(d["myrling"]) if d.get("myrling") else super().aus_dict(d)
-
-
-BRANCH_ART, MYRLING_ART = BranchArt(), MyrlingArt()
-ARTEN = (MYRLING_ART, BRANCH_ART)
+BRANCH_ART = BranchArt()
+ARTEN = [BRANCH_ART]  # dazu die Arten der geladenen Plugins (plugins.laden)
 
 
 # Abkürzungen: kennung → Waggon oder None (nicht meine). Tragen ein: quellen.py (projekt:<name>), gitlab.py (MR).

@@ -103,8 +103,9 @@
       '✎'
     );
   }
-  /** Stand von merge-train selbst: Commit, Zeit, * bei nicht committeten Änderungen in src/. */
+  /** Stand von merge-train selbst: Commit, Zeit, * bei nicht committeten Änderungen in src/, ⚠ bei nicht geladenen Plugins. */
   function hudStand() {
+    const plugins = (serverStand && serverStand.plugins) || [];
     return el(
       'span',
       {
@@ -114,11 +115,17 @@
             serverStand.commit +
             ' vom ' +
             serverStand.zeit +
-            (serverStand.geaendert ? ' – dazu Änderungen in src/, die noch nicht committet sind' : '')
+            (serverStand.geaendert ? ' – dazu Änderungen in src/, die noch nicht committet sind' : '') +
+            plugins.map(p => '\n⚠ ' + p).join('')
           : 'Stand von merge-train'
       },
       serverStand
-        ? 'merge-train ' + serverStand.commit + (serverStand.geaendert ? '*' : '') + ' · ' + serverStand.zeit
+        ? 'merge-train ' +
+            serverStand.commit +
+            (serverStand.geaendert ? '*' : '') +
+            ' · ' +
+            serverStand.zeit +
+            (plugins.length ? ' · ⚠ Plugin' : '')
         : 'merge-train'
     );
   }

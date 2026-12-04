@@ -12,20 +12,19 @@ Syntax der Bündel (node --check), sonst Hinweis und Exit 0. Biome über node: `
 
 Vorher (immer, auch ohne Biome): werkzeug/app_pruefen.py – App-Namen, Ladereihenfolge und Kopfkommentare der Dateien.
 """
-import ast, json, os, re, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 
 HIER = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HIER, "werkzeug"))
+import app_pruefen  # noqa: E402 (Bündel je Seite, Plugin-Ordner)
 WEB = os.path.join(HIER, "src", "merge_train", "web")
 KONFIG = os.path.join(HIER, "biome.json")
 VORSPANN = "const MR={};"  # setzt die Seite vor den Skripten
 
 
 def buendel_aus_web_py():
-    """(Name, Dateien) je Seite, aus den Listen in web.py."""
-    baum = ast.parse(open(os.path.join(HIER, "src", "merge_train", "web.py"), encoding="utf-8").read())
-    listen = {z.targets[0].id: ast.literal_eval(z.value) for z in baum.body
-              if isinstance(z, ast.Assign) and isinstance(z.targets[0], ast.Name) and z.targets[0].id.endswith("_DATEIEN")}
-    return [("diffseite", listen["JS_DATEIEN"]), ("startseite", listen["JS_START_DATEIEN"])]
+    """(Name, Dateien) je Seite, aus den Listen in web.py, dazu die Diff-Seite je Plugin (app_pruefen.buendel)."""
+    return [(re.sub(r"\W+", "-", name), dateien) for name, dateien in app_pruefen.buendel().items()]
 
 
 def buendel_schreiben(ziel, dateien):
@@ -65,7 +64,7 @@ def zeile_von(d):
 def ausgeben(d, datei, z):
     regel = (d.get("category") or "").removeprefix("lint/")
     text = re.sub(r"\s+", " ", d.get("message") or "").strip()
-    print(f"src/merge_train/web/{datei}:{z}  {regel}  {text}")
+    print(f"{app_pruefen.zeigen(datei)}:{z}  {regel}  {text}")
 
 
 def syntax_mit_node():
@@ -80,7 +79,7 @@ def syntax_mit_node():
                 m = re.search(re.escape(pfad) + r":(\d+)", r.stderr)
                 f, z = zurueck(karte, int(m.group(1))) if m else ("?", 0)
                 zeilen = [l for l in r.stderr.splitlines() if "Error" in l]
-                print(f"src/merge_train/web/{f}:{z}  {zeilen[0] if zeilen else r.stderr.strip()}")
+                print(f"{app_pruefen.zeigen(f)}:{z}  {zeilen[0] if zeilen else r.stderr.strip()}")
                 fehler = 1
     print("biome nicht gefunden – nur Syntax mit node geprüft" + (" (Fehler)" if fehler else ", ok")
           + "; Lint: npm install -g @biomejs/biome")
@@ -107,11 +106,11 @@ def main():
                 gesehen.add(schluessel)
                 ausgeben(d, f, z)
                 n += 1
-    css = [os.path.join(WEB, f) for f in sorted(os.listdir(WEB)) if f.endswith(".css")]
+    css = [os.path.join(o, f) for o in [WEB] + app_pruefen.plugin_ordner() for f in sorted(os.listdir(o)) if f.endswith(".css")]
     if "--fix" in sys.argv:
         subprocess.run(["biome", "lint", "--write", "--config-path", KONFIG, *css], cwd=HIER, capture_output=True)
     for d in biome("lint", *css):
-        ausgeben(d, os.path.basename((d.get("location") or {}).get("path") or "?"), zeile_von(d))
+        ausgeben(d, os.path.join(HIER, (d.get("location") or {}).get("path") or "?"), zeile_von(d))
         n += 1
     if n:
         sys.exit(f"\n{n} Befund(e)")

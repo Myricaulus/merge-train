@@ -20,10 +20,29 @@ WEB = os.path.join(HIER, "src", "merge_train", "web")
 
 
 def buendel():
+    """Seite → Dateien ihres Bündels (Pfade relativ zu web/): aus web.py, dazu je Plugin die Diff-Seite mit seinen *.js
+    dahinter (src/merge_train/plugins/<name>/ und das Beispiel tests/plugin_beispiel/; plugins.laden hängt sie so an)."""
     baum = ast.parse(open(os.path.join(HIER, "src", "merge_train", "web.py"), encoding="utf-8").read())
     listen = {z.targets[0].id: ast.literal_eval(z.value) for z in baum.body
               if isinstance(z, ast.Assign) and isinstance(z.targets[0], ast.Name) and z.targets[0].id.endswith("_DATEIEN")}
-    return {"Diff-Seite": listen["JS_DATEIEN"], "Startseite": listen["JS_START_DATEIEN"]}
+    seiten = {"Diff-Seite": listen["JS_DATEIEN"], "Startseite": listen["JS_START_DATEIEN"]}
+    for o in plugin_ordner():
+        js = sorted(f for f in os.listdir(o) if f.endswith(".js"))
+        if js:
+            seiten["Diff-Seite + " + os.path.basename(o)] = list(listen["JS_DATEIEN"]) + [
+                os.path.relpath(os.path.join(o, f), WEB) for f in js]
+    return seiten
+
+
+def plugin_ordner():
+    plugins = os.path.join(HIER, "src", "merge_train", "plugins")
+    return [os.path.join(plugins, n) for n in sorted(os.listdir(plugins)) if os.path.isdir(os.path.join(plugins, n))
+            and n != "__pycache__"] + [os.path.join(HIER, "tests", "plugin_beispiel")]
+
+
+def zeigen(datei):
+    """Pfad einer Datei aus buendel() für Meldungen, relativ zum Repo."""
+    return os.path.relpath(os.path.join(WEB, datei), HIER)
 
 
 def ohne_kommentare(text):
@@ -125,7 +144,8 @@ def main():
             befunde.append(f"{f}: Kopf nennt {n} unter „Stellt bereit“, die Datei setzt es nicht")
 
     for b in befunde:
-        print("src/merge_train/web/" + b)
+        datei, rest = re.match(r"(\S+?)(:| \().*", b).group(1), b
+        print(zeigen(datei) + rest[len(datei):])
     if befunde:
         sys.exit(f"\n{len(befunde)} Befund(e) zu App")
     print(f"App: {len(alle)} Namen, {len(dateien)} Dateien, Kopfkommentare und Ladereihenfolge stimmen")

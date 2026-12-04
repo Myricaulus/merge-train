@@ -21,8 +21,7 @@ STANDARD = {
     "gitlab": True,           # GitLab-MRs über glab
     "gitlab_host": "",        # leer: Host aus MR-URL bzw. git-Remote, sonst glab-Standard
     "glab": "glab",
-    "myrling": True,          # Läufe des Myrlings, die auf eine Prüfung warten (ein Waggon je Skript); aus, wenn der Befehl fehlt
-    "myrling_befehl": "nas-lauf",  # liefert sie (--anstehend --json), z. B. "~/Projects/newterminal/nas-setup/werkzeuge/nas-lauf"
+    "plugins": [],            # Plugins aus src/merge_train/plugins/<name>/, z. B. ["…"]; Einstellungen je Plugin in [<name>]
     "mr_liste": "reviewer,author",  # Zug im GitLab-Modus: reviewer, assignee, author (mehrere mit Komma) | keine
     "hinweise": [],           # Globs für Agent-Hinweis-Dateien, z. B. "~/src/*/tasks/*-review-markers.json"
     "repos": {},              # "gruppe/projekt" = "~/pfad/zum/klon" (schneller als Dateien über die API)
@@ -87,8 +86,9 @@ KONF = konfig_laden()
 def konfig_maengel():
     """Was an der Einstellung nicht stimmt (für merge-train status): unbekannte Schlüssel (Tippfehler, sonst still
     übergangen), Werte vom falschen Typ, Ordner unter projekte, die es nicht gibt. Je Mangel ein Text."""
-    out = [f"unbekannte Einstellung „{k}“ (Tippfehler? bekannt sind die in config.example.toml)"
-           for k in sorted(set(KONF) - set(STANDARD))]
+    plugins = {p for p in (KONF["plugins"] if isinstance(KONF["plugins"], list) else [KONF["plugins"]]) if isinstance(p, str)}
+    out = [f"unbekannte Einstellung „{k}“ (Tippfehler? bekannt sind die in config.example.toml und die Abschnitte der "
+           "Plugins aus „plugins“)" for k in sorted(set(KONF) - set(STANDARD) - plugins)]
     for k, std in STANDARD.items():
         v = KONF[k]
         typen = (str, list) if k == "projekte" else (int,) if type(std) is int else (type(std),)

@@ -19,6 +19,7 @@ from .zuhoerer import SEITE_WEG_S, _prozess, agent_datei, agent_session, horcht_
 from .review import review_daten
 from .gespraech import alle_gespraeche, neue_nachricht
 from .prozess import im_browser
+from .plugins import FEHLER as PLUGIN_FEHLER  # der Import lädt die eingeschalteten Plugins
 
 # Wer ruft an? Harnesses setzen Umgebungsvariablen: AI_AGENT (z. B. „claude-code_2-1-322_agent“, Konvention mehrerer
 # Werkzeuge) oder eigene. Was davon nicht erkannt wird, stellt sich mit --als vor (oder MERGE_TRAIN_AGENT).
@@ -990,9 +991,10 @@ def fehlende_hooks(wurzel):
 
 
 def einrichtung_teile(wurzel, zweige=True):
-    """Für status, ganz oben: was an der Einrichtung nicht stimmt – Einstellung (konfig_maengel), im Klon fehlende
+    """Für status, ganz oben: was an der Einrichtung nicht stimmt – Einstellung (konfig_maengel, nicht geladene
+    Plugins), im Klon fehlende
     von/bis (zweige), im merge-train-Klon selbst fehlende Git-Hooks. Leer, wenn alles stimmt."""
-    konfig = konfig_maengel()
+    konfig = konfig_maengel() + PLUGIN_FEHLER
     maengel = [f"Einstellung {kurzpfad(KONFIG_DATEI)}:\n" + "\n".join(f"      · {m}" for m in konfig)] if konfig else []
     if zweige:
         maengel += [f"Branch {b} fehlt im Klon (von/bis des Projekts: auf der Seite am Waggon wählen oder [zweige.<projekt>] "

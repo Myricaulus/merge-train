@@ -1,9 +1,9 @@
-"""Die Quellen der Waggons – Branches (in den Klonen, mit GitLab als Schicht: docs/branch-waggon.md) und Myrling (Läufe,
-die auf eine Prüfung warten) – und was sie können."""
+"""Die Quellen der Waggons – Branches (in den Klonen, mit GitLab als Schicht: docs/branch-waggon.md) und die der Plugins
+(plugins/) – und was sie können."""
 import json, os, re, subprocess
 from datetime import datetime
 from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, melden, projektname
-from .waggon import BRANCH_ART, MYRLING_ART, Fehler, Waggon, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
+from .waggon import BRANCH_ART, Fehler, Waggon, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
 from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlende_zweige, finde_repos, finde_repos_vergessen,
                   git, git_oder_fehler, haupt_klon, kurzpfad, ohne_basis, projekt_wurzel, repo_kennung, stand_zu_gitlab,
                   statistik, wip_name, wip_sha, worktrees)
@@ -13,10 +13,9 @@ from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, mr_anlegen, mr_index,
                      mr_von, mr_waggon, mrs_zum_branch)
 from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
 from .abhaken import abhaken, haken_weg, teil_abgeben
-from .seite import LAUF_STAND, branch_seite, myrling_seite
+from .seite import branch_seite
 from .beobachter import repo_bewegt
 from .frachtbrief import FRACHTBRIEFE, frachtbrief_wagen, frachtbriefe
-from . import myrling
 
 def runde_laden():
     try:
@@ -298,16 +297,18 @@ def branch_wagen(akt=None):
     return sorted(wagen, key=lambda x: ("projekt" not in x, -(x["plus"] + x["minus"]) if "projekt" in x else 0)) + ohne
 
 
-# Quellen der Waggons: Branches (in den Klonen, mit GitLab als Schicht) und der Myrling. Der Zug mischt die Waggons
+# Quellen der Waggons: Branches (in den Klonen, mit GitLab als Schicht) und die der Plugins. Der Zug mischt die Waggons
 # aller eingeschalteten Quellen. Eine Quelle weiß, wo der Klon und Stand eines Waggons liegt (ort), baut seine Seite
 # (seite), zählt ihre Waggons auf (wagen), sagt, was ein Waggon kann (kann), und dem Agenten, was zu tun ist (prompt).
 
 class Quelle:
     name = titel = art = None
     logo = None  # Logo (Datei in web/) für Einträge von außen („wer“ = extern); ohne: kein außen
+    schaut_nach = None  # „↻ Änderungen“ im Leitstand schaut nach neuen … (Tooltip, Dativ, etwa „Läufen“); None: kein Knopf
 
     def an(self):
-        return bool(KONF[self.name])
+        """Eingeschaltet? Eine Quelle aus einem Plugin ist an, solange es geladen ist; sie kann mehr verlangen (Befehl da)."""
+        return True
 
     def ort(self, waggon):
         """(Klon, Stand), wie ihn die Seite zuletzt gebaut hat (sonst neu)."""
@@ -403,88 +404,6 @@ class Branch(Quelle):
                 f"`merge-train agent feedback {z}` ab. {tun}; zu jedem Faden mit `merge-train agent antworten <id> \"…\"` "
                 f"antworten (umgesetzt: --erledigt). Danach mit `merge-train agent horchen {z}` (im Hintergrund, nach "
                 "jeder Ausgabe neu) auf weitere Nachrichten warten.")
-
-
-def myrling_wagen(akt=None):
-    """Ein Waggon je anstehendem Lauf (myrling.anstehend; vorher_holen holt die Liste im Hintergrund neu). Die Statistik
-    kommt aus dem Diff Basis → Stand; abgelehnte warten auf eine neue Fassung."""
-    laeufe, _ = myrling.gepuffert()
-    if laeufe is None:
-        try:
-            laeufe = myrling.anstehend()
-        except Fehler as e:
-            return [wagen_eintrag("myrling:", "Myrling", str(e), "", "⚠ Fehler", zeile2="Befehl scheitert", status="fehlt")]
-    wagen = []
-    for lauf in laeufe:
-        waggon = MYRLING_ART.waggon(lauf["skript"])
-        plus = minus = dateien = 0
-        try:
-            wurzel, basis, head, fehlen = myrling.lauf_ort(lauf)
-            for z in git(wurzel, "diff", "--numstat", basis, head).splitlines():
-                a, b, _ = z.split("\t", 2); dateien += 1
-                if a != "-": plus += int(a); minus += int(b)
-            dateien += len(fehlen)
-            branch = MYRLING.branch(waggon)
-        except Fehler as e:
-            wurzel, fehlen, branch = None, [], None
-            lauf = dict(lauf, stand="fehlt", grund=str(e))
-        gs, gs_neu = faeden_zaehlen(waggon, branch)
-        kurz, lang = LAUF_STAND.get(lauf["stand"], (lauf["stand"], lauf.get("grund") or lauf["stand"]))
-        marke = faeden_marke(gs_neu, "✗ abgelehnt" if lauf["stand"] == "abgelehnt" else f"● {kurz}")
-        titel = "\n".join(t for t in (
-            f'{lauf["skript"]}: {lang}', f'braucht {lauf["braucht"]}' if lauf["braucht"] else "",
-            f'abgelehnt: {(lauf["abgelehnt"] or {}).get("grund") or "?"}' if lauf["abgelehnt"] else "",
-            f"{len(fehlen)} Datei(en) aus anderen Repos fehlen im Diff" if fehlen else "", faeden_text(gs, gs_neu)) if t)
-        wagen.append(wagen_eintrag(waggon.id, "⛭ " + lauf["skript"], titel, waggon.url, marke,
-                                   zeile2=None if plus + minus else kurz, plus=plus, minus=minus, dateien=dateien,
-                                   status="fehlt" if lauf["stand"] == "fehlt" else "offen", gs=gs, gs_neu=gs_neu))
-    return wagen
-
-
-class Myrling(Quelle):
-    name, titel, art = "myrling", "Myrling", MYRLING_ART
-
-    def an(self):
-        return super().an() and myrling.befehl_da()
-
-    def ziel(self, waggon):
-        """Ein Lauf hat keinen Zielbranch: jede Datei steht gegen ihre zuletzt angesehene Fassung."""
-        return None
-
-    def seite(self, waggon, ansicht=None):
-        return myrling_seite(waggon, ansicht=ansicht)
-
-    def branch(self, waggon):
-        """Fäden hängen am Skript, nicht an einem Branch: über neue Fassungen wandern sie mit (Zeilen vorwärts)."""
-        return "myrling"
-
-    def wagen(self, akt=None):
-        return myrling_wagen(akt)
-
-    def vorher_holen(self):
-        try:
-            myrling.anstehend()
-        except Fehler:
-            pass
-
-    def zug_nr(self):
-        return myrling.liste_nr()
-
-    def stand_kurz(self, waggon, branch, head, wurzel):
-        return f"Lauf {waggon.name} · Stand {head[:8]} · Repo {wurzel}"
-
-    def zeilen_stand(self, waggon, head):
-        return (f"den Stand {head[:8]} des Skripts; Änderungen im Repo committen, der Myrling führt erst die neu geprüfte "
-                "Fassung aus.")
-
-    def prompt(self, waggon, wurzel):
-        z = waggon.id
-        return (f"In merge-train liegen Fragen des Nutzers zum Skript {waggon.name}, das der Myrling ausführen soll "
-                f"(Repo {wurzel}; Diff gegen die zuletzt angesehene Fassung). Hol sie mit "
-                f"`merge-train agent feedback {z}` ab. Fragen beantworten, Änderungswünsche am Skript im Repo umsetzen "
-                f"und committen (das Skript läuft erst nach erneuter Prüfung); zu jedem Faden mit "
-                f"`merge-train agent antworten <id> \"…\"` antworten (umgesetzt: --erledigt). Danach mit "
-                f"`merge-train agent horchen {z}` (im Hintergrund, nach jeder Ausgabe neu) auf weitere Fragen warten.")
 
 
 # Aufräumen der Branch-Akten (docs/branch-waggon.md): Fäden gelöschter oder in von gemergter Branches verschwinden aus
@@ -628,11 +547,11 @@ class Schalter:
         return bool(KONF[self.name])
 
 
-BRANCH, MYRLING = Branch(), Myrling()
+BRANCH = Branch()
 LOKAL, GITLAB = Schalter("lokal", "lokal"), Schalter("gitlab", "GitLab", "gitlab.svg")
 
 
-QUELLEN = (BRANCH, MYRLING)
+QUELLEN = [BRANCH]  # dazu die Quellen der geladenen Plugins (plugins.laden)
 SCHICHTEN = (GITLAB,)
 
 
@@ -644,7 +563,7 @@ def quelle(waggon):
 
 
 def extern_von(waggon):
-    """Für die Seite: Titel und Logo-URL der Schicht (wer = extern), None ohne (kein MR, Myrling)."""
+    """Für die Seite: Titel und Logo-URL der Schicht (wer = extern), None ohne (kein MR, kein Branch)."""
     if not (waggon.branch and KONF["gitlab"] and mr_von(akte_lesen(waggon))):
         return None
     return {"titel": GITLAB.titel, "logo": f"/logo/{GITLAB.name}.svg"}

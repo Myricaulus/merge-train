@@ -11,14 +11,16 @@ Verhalten hier, die gehören in den Docstring.
 ## Funktionen
 
 ### 1. Mehrere Quellen für Waggons
-Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
-- Achsen: Quelle (lokal, Myrling, GitLab; geplant GitHub), Waggon-Art.
-- Ort: `quellen.py` (`Quelle`, `Branch`, `Myrling`, `quelle(waggon)`), `waggon.py` (`Art`, `BranchArt`, `KennungArt`, `MyrlingArt`),
-  `gitlab.py`, `myrling.py` (Vertrag oben im Modul), `cli.py`.
-- Bausteine: `von_bis(projekt)` für von/bis eines lokalen Projekts, `lauf_ort` (Basis je Datei eines Laufs),
-  Waggon-Karte `projekt_einstellung`/`projekt_einstellen`.
-- Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Unterklasse von `Quelle` und `KennungArt`
-  (Kennung `<praefix><name>` im Feld `Waggon.kennung`, Akten in ihrem `ordner`; `alle_gespraeche` findet sie über `Art.akten`).
+Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrlings), alle in einem Zug.
+- Achsen: Quelle (lokal, GitLab, Plugins; geplant GitHub), Waggon-Art.
+- Ort: `quellen.py` (`Quelle`, `Branch`, `QUELLEN`, `quelle(waggon)`), `waggon.py` (`Art`, `BranchArt`, `KennungArt`,
+  `ARTEN`), `gitlab.py`, `cli.py`; Plugins: `plugins/__init__.py` (`Plugin`, `laden`, `SCHNITTSTELLE`), Vertrag in
+  `docs/plugin-schnittstelle.md`.
+- Bausteine: `von_bis(projekt)` für von/bis eines lokalen Projekts, Waggon-Karte `projekt_einstellung`/`projekt_einstellen`.
+- Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Plugin: Unterklasse von `Quelle` und
+  `KennungArt` (Kennung `<praefix><name>` im Feld `Waggon.kennung`, Akten in ihrem `ordner`, Seiten in
+  `seiten_ordner(art)`; `alle_gespraeche` findet sie über `Art.akten`), Hooks der Quelle (`vorher_holen`, `zug_nr`,
+  `veraltet`, `schaut_nach`) statt Sonderfällen im Kern.
 - Ein Waggon je Branch (`docs/branch-waggon.md`): Kennung `repo@branch` (`BranchArt`), Repo aus origin
   (`repo_kennung`), seine Klone und Worktrees (`repo_klone`, `worktrees`), Haupt-Klon (`haupt_klon`, `git.py`);
   welchen Branch ein Ordner zeigt (`projekt_waggon`, `klon_waggon`), aus welchem Klon ein Branch gezeigt wird
@@ -43,11 +45,11 @@ Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
 
 ### 2. Fähigkeiten je Waggon (`kann`)
 `review`, `fertig`, `committen`, `schicht` (kann eine Schicht tragen: „↻ MR-Daten“).
-- Ort: `Waggon.kann` (`waggon.py`) fragt die Quelle: `Branch.kann`, `Myrling.kann` (`quellen.py`); in JS `App.kann`.
+- Ort: `Waggon.kann` (`waggon.py`) fragt die Quelle: `Quelle.kann`, `Branch.kann` (`quellen.py`); in JS `App.kann`.
 - Erweitern: Verhalten, das nur manche Waggons haben, als weitere Fähigkeit.
 
 ### 3. Vergleichs-Modi (was gegen was)
-- Achsen: lokal, Arbeitsstand, MR, Myrling, Beobachten (16).
+- Achsen: lokal, Arbeitsstand, MR, Plugin-Quelle, Beobachten (16).
 - Ort: `einstellungen.py` (`VON`, `BIS`, `ARBEITSSTAND`), `git.py` (`arbeitsstand`, `stand_mit`), `Quelle.ort`.
 
 ### 4. Diff-Seite (gemeinsam für alle Quellen)
@@ -172,8 +174,10 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 ### 21. Tests (Mini-CI)
 `./testen` wählt nach den geänderten Dateien aus; Einzelheiten oben in `testen`.
 - Achsen: Auswahl (`--seit`, `--voll`, `--liste`, `--push`), Teil.
-- Ort: `testen` (`MODUL_TEILE`), `TEILE` in `tests/test_gitlab.py` und `tests/test_ui.py`.
-- Erweitern: neues Modul in `MODUL_TEILE`; neuer Teil in `TEILE`, `ALLE_TEILE` und `main()` von `test_gitlab.py`.
+- Ort: `testen` (`MODUL_TEILE`, `plugin_tests`, `wache`), `TEILE` in `tests/test_gitlab.py` und `tests/test_ui.py`;
+  Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`.
+- Erweitern: neues Modul in `MODUL_TEILE`; neuer Teil in `TEILE`, `ALLE_TEILE` und `main()` von `test_gitlab.py`;
+  Tests eines Plugins in `plugins/<name>/tests/test_*.py` (findet `testen` selbst).
   Tests rufen nie das echte `todo`/`notify-send`.
 
 ## Stände der Listen (wer ist dran)

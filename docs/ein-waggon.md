@@ -9,7 +9,7 @@ Hat er einen MR, kommen dessen Diskussionen, Agent-Hinweise und „Review abschl
 den Fäden und „fertig“. So gibt es für einen Branch genau einen Ort für Fäden und Kommentare, egal ob der Agent sie im
 Klon anlegt oder eine Quelle sie liefert.
 
-Läufe des Myrlings sind Skripte, keine Branches. Sie bleiben eine eigene Art.
+Läufe des Myrlings (Plugin myrbote) sind Skripte, keine Branches. Sie bleiben eine eigene Art.
 
 ## Regeln
 

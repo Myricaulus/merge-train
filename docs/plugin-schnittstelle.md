@@ -1,0 +1,128 @@
+# Plugin-Schnittstelle 1.0
+
+Was ein Plugin vom Kern nutzen darf. Alles, was hier nicht steht, ist kein Vertrag und kann sich ohne neue Version
+ändern. Warum es Plugins gibt und wie Kern und Plugin-Branches nebeneinander leben: [`plugins.md`](plugins.md).
+Jeder Teil hier ist im **Beispiel-Plugin** [`tests/plugin_beispiel/`](../tests/plugin_beispiel/__init__.py) einmal
+benutzt; der Teil `plugin` von `tests/test_gitlab.py` prüft ihn (Vertragstest).
+
+## Version
+
+`SCHNITTSTELLE = (1, 0)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 0)`).
+Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
+
+- **Zweite Zahl hoch:** Neues mit Standard (Hook, Platz auf der Seite, Baustein, Feld von `Plugin`).
+- **Erste Zahl hoch:** was ein Plugin brechen kann (Hook umbenannt, Signatur anders, Baustein weg).
+
+Braucht ein Plugin etwas Neues, kommt es zuerst auf `claude`: Schnittstelle, diese Datei, Beispiel-Plugin und
+Vertragstest. Danach `git merge claude` auf dem Plugin-Branch.
+
+## Ort und Laden
+
+Ein Plugin ist der Ordner `src/merge_train/plugins/<name>/` (`<name>` aus `a–z` und `_`) mit `__init__.py`, das
+`PLUGIN` bereitstellt, dazu JS, CSS, `README.md` (Begriffe, Einstellungen) und `tests/test_*.py`. `./bauen` bündelt den
+Ordner ohne `tests/`.
+
+Geladen wird nur, was in der Einstellung steht:
+
+```toml
+plugins = ["myrbote"]
+
+[myrbote]          # Abschnitt des Plugins, Standardwerte aus Plugin(einstellungen=…)
+befehl = "myrbote"
+```
+
+Der Import von `merge_train.plugins` lädt sie (`laden`). Ein Plugin, das nicht lädt (Ordner fehlt, Fehler beim Import,
+`braucht` passt nicht), hält nichts auf: Seine Routen werden zurückgenommen, der Grund steht im HUD (⚠ am Stand von
+merge-train), in `merge-train status` und im Log des Servers.
+
+## `PLUGIN`
+
+```python
+from .. import Plugin
+
+PLUGIN = Plugin(
+    name="beispiel", titel="Beispiel", braucht=(1, 0),
+    einstellungen={"datei": ""},     # Standardwerte von [beispiel]; lesen mit PLUGIN.einstellung("datei")
+    arten=[ART],                     # Unterklassen von KennungArt
+    quellen=[QUELLE],                # Unterklassen von Quelle
+    frachtbriefe=[BeispielBrief()],  # Unterklassen von Frachtbrief
+    js=["beispiel.js"], css=["beispiel.css"],  # aus dem Ordner, hinter das Bündel der Diff-Seiten
+)
+```
+
+Routen trägt das Modul beim Import ein: `server.route(methode, pfad, …, quelle=QUELLE)`. Mit `quelle=` antwortet die
+Route nur, solange die Quelle an ist. Pfade beginnen mit dem Namen der Art (`beispiel/…`) oder `api/<name>`.
+
+## Waggon-Art (`KennungArt`, `waggon.py`)
+
+Der Waggon ist seine Kennung `<praefix><name>` im Feld `Waggon.kennung`; `Waggon.name` ist der Teil hinter dem Präfix.
+
+| Attribut | Bedeutung |
+|---|---|
+| `praefix` | `"<art>:"`, eindeutig unter allen Arten |
+| `titel` | Name für Menschen |
+| `ordner` | Akten unter `DATEN/<ordner>/`, Seiten unter `seiten_ordner(art)` (Cache) |
+| `MUSTER` | Regex für den Namen (Standard `[\w][\w.+-]*`); `..` ist nie erlaubt |
+
+Daraus folgen Kennung, URL (`/<art>/<name>`), Dateiname (`quote`), Akten-Ordner. `art.waggon(name)` baut einen Waggon
+und prüft den Namen.
+
+## Quelle (`Quelle`, `quellen.py`)
+
+Pflicht:
+
+| Hook | Bedeutung |
+|---|---|
+| `name`, `titel`, `art` | Name (im Zug `quelle`), Titel, ihre `KennungArt` |
+| `wagen(akt)` | Wagen im Zug: Liste aus `wagen_eintrag(…)`; nur Gepuffertes lesen |
+| `seite(waggon, ansicht)` | Seite bauen (`seite_bauen` + `diff_seite`), `akte["struktur"]` setzen; Rückgabe `(html-pfad, struktur)` |
+| `branch(waggon)` | woran Fäden hängen (ein fester Name, wenn es keinen Branch gibt) |
+| `ziel(waggon)` | Ref des Ziels für `see_also` oder `None` |
+| `stand_kurz(waggon, branch, head, wurzel)` | Kopf von `agent feedback` |
+| `zeilen_stand(waggon, head)` | „Code-Zeilen beziehen sich auf …“ in `agent feedback` |
+| `prompt(waggon, wurzel)` | Prompt an den Agenten, wenn niemand zuhört |
+
+Mit Standard:
+
+| Hook | Standard | Bedeutung |
+|---|---|---|
+| `an()` | `True` | eingeschaltet (etwa: Befehl vorhanden) |
+| `kann(waggon)` | `review`/`fertig`/`schicht` aus, `committen` an | Fähigkeiten (`Waggon.kann`) |
+| `ort(waggon)` | aus der zuletzt gebauten Seite | `(Klon, Stand)` |
+| `veraltet(waggon, struktur, akte)` | `repo_bewegt` | hat sich der Waggon seit dem Bau der Seite bewegt? |
+| `vorher_holen()` | nichts | im Hintergrund vor dem Zugbau: Daten von außen holen und puffern |
+| `zug_nr()` | `0` | wächst, wenn sich ihre Wagen von außen ändern; die Seiten holen dann den Zug |
+| `schaut_nach` | `None` | Text für „↻ Änderungen“ im Leitstand (Dativ: „nach neuen Läufen“) |
+
+Ein Waggon, der kein Branch ist und dessen Seite aus einem Klon gebaut wurde, gehört zu den Gesprächen dieses Klons
+(`agent feedback` ohne Kennung).
+
+## Frachtbrief (`Frachtbrief`, `frachtbrief.py`)
+
+`frachtbrief(waggon)` → `None` oder `{titel, text, link, stand, marke, leer}`; nur `titel` muss sein. Läuft bei jedem
+Zug- und Seitenbau: nur Gepuffertes lesen. `an()` mit Standard `True`.
+
+## Seite
+
+`diff_seite(…)` mit den Plätzen `h1`, `sub_vor`, `nach_sub`, `nach_h1`, `nach_commits`, `unter_commits`,
+`knoepfe_mehr` (Knöpfe im Kopf, Tausch-Teil), `liste_mehr` (unter der Dateiliste), `leer`, `hilfe`. Die Frachtbriefe
+setzt der Kern über den Diff.
+
+JS: jede Datei in einer eigenen Funktion, spricht nur über `App`, Kopfkommentar „Braucht von App: …“ (`./pruefen`
+prüft das Bündel je Plugin). Knöpfe aus `knoepfe_mehr` verdrahtet eine Funktion, die sich in `App.knoepfeEinrichten`
+einträgt und einmal selbst läuft. Kein Kern-Skript nennt eine Funktion eines Plugins.
+
+## Bausteine
+
+| Baustein | Modul |
+|---|---|
+| `KONF`, `ORDNER`, `DATEN`, `ersetzen`, `melden`, `projektname` | `einstellungen` |
+| `Fehler`, `Ungueltig`, `KennungArt` | `waggon` |
+| `git`, `stand_mit`, `aussen_log`, `kurzpfad`, `git_commits` | `git` |
+| `akte_lesen`, `akte_bearbeiten`, `faeden_zaehlen` | `akte` |
+| `seite_bauen`, `diff_seite`, `seiten_daten`, `commits_html`, `praefix_json`, `seiten_ordner`, `startseite` | `seite` |
+| `Quelle`, `wagen_eintrag`, `faeden_marke`, `faeden_text` | `quellen` |
+| `Frachtbrief` | `frachtbrief` |
+| `faden_senden` | `gespraech` |
+| `route`, `Antwort` | `server` |
+| `Plugin` | `plugins` |

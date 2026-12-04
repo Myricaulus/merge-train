@@ -40,7 +40,7 @@
   }
   setInterval(hoererTakt, 300);
   let hoererStand = {}; // Kennung → {wer, tut}
-  const kennung = w => w.p; // Kennung des Waggons (repo@branch, myrling:…, MR ohne MR-Daten: host/gruppe/projekt/42)
+  const kennung = w => w.p; // Kennung des Waggons (repo@branch, <art>:… aus einem Plugin, MR ohne MR-Daten: host/gruppe/projekt/42)
   function hoererSetzen() {
     document.querySelectorAll('#zug .hoerer-g').forEach(g => {
       const w = zugWagen[+g.dataset.i],

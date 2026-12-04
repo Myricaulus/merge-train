@@ -11,8 +11,8 @@
   Begriffe aus MyrSpace (Myrling, Lauf, Sichtung …) meinen dasselbe wie in `~/Projects/myrspace/GLOSSAR.md`.
 - **Spalte „Seite“:** wie es auf der Seite heißt, wenn das anders ist. Code-Namen stehen in `Schreibmaschine`.
 - Quellen kurz: **R** = `README.md`, **A** = `AGENTS.md`, **F** = `docs/funktionen.md`, **H** = `docs/agent-hinweise.md`,
-  **G** = `docs/gueterbahnhof.md`, **S** = `skill/merge-train/SKILL.md`, **M** = `src/merge_train/myrling.py` (Vertrag
-  mit der Quelle Myrling), **I** = `docs/ideen.md`.
+  **G** = `docs/gueterbahnhof.md`, **S** = `skill/merge-train/SKILL.md`, **P** = `docs/plugin-schnittstelle.md`,
+  **I** = `docs/ideen.md`. Begriffe eines Plugins stehen im README seines Ordners.
 
 ---
 
@@ -22,15 +22,17 @@
 |---|---|---|---|
 | **merge-train** | Code-Review im Browser aus dem lokalen Klon: ein Python-Skript ohne Abhängigkeiten, gebaut aus `src/`, mit kleinem Server auf `127.0.0.1:8771`. | | R |
 | **Zug** | Alle Waggons aller eingeschalteten Quellen, im Kopf jeder Seite. Zeigt auf einen Blick, was ansteht. | | R, F 14 |
-| **Waggon** | Ein Branch eines Repos (Kennung `repo@branch`, mit oder ohne MR) oder ein Lauf des Myrlings, verglichen mit seinem Ziel. Schlüssel für alles andere (Seite, Akte, Fäden). `Waggon` | | F, `docs/branch-waggon.md` |
+| **Waggon** | Ein Branch eines Repos (Kennung `repo@branch`, mit oder ohne MR) oder ein Waggon einer Plugin-Art (etwa ein Lauf des Myrlings), verglichen mit seinem Ziel. Schlüssel für alles andere (Seite, Akte, Fäden). `Waggon` | | F, `docs/branch-waggon.md` |
 | **Repo-Kennung** | Wer ein Repo ist: der Projektpfad aus origin, klein geschrieben, ohne Host (`gruppe/projekt`); ohne origin der Name des Ordners. Alle Klone und Worktrees mit diesem origin sind dasselbe Repo. `repo_kennung` | | `docs/branch-waggon.md` |
 | **Haupt-Klon** | Der eine Klon eines Repos, aus dem der Arbeitsstand kommt: der Eintrag in `[repos]`, sonst das Repo unter `projekte`, das kein Worktree ist, sonst der erste gefundene. Andere Klone zeigen den Commit-Stand. `haupt_klon` | | `docs/branch-waggon.md` |
 | **Wagen** | Die Zeichnung eines Waggons im Zug: Schüttgutwagen mit Ladezettel und Füllung. `wagen_fuer`, `alle_wagen` | | G, F 14 |
-| **Quelle** | Woher Waggons kommen: die Branches der Klone (`Branch`) und die Läufe des **Myrlings**. Auf der Seite einzeln schaltbar: **lokal**, **GitLab**, **Myrling**. `Quelle`, `Schalter` | | R, F 1 |
+| **Quelle** | Woher Waggons kommen: die Branches der Klone (`Branch`) und die Quellen der geladenen Plugins. Schaltbar: **lokal**, **GitLab** (Einstellung), eine Plugin-Quelle mit ihrem Plugin. `Quelle`, `Schalter` | | R, F 1, P |
 | **Schicht** | Was ein Git-Anbieter auf einen Branch legt: bei GitLab der MR mit Diskussionen, Agent-Hinweisen, Review-Kommentaren und „Review abschließen“ (geplant GitHub). Kommt erst mit den geholten MR-Daten, Feld `gitlab` der Branch-Akte. `mr_von` | | `docs/branch-waggon.md` |
-| **Plugin** | Vorschlag: ein eigener Ordner (`src/merge_train/plugins/<name>/`) mit Code, Seite, Tests und Doku, der dem Kern über eine versionierte Schnittstelle eine Quelle, eine Schicht oder einen Frachtbrief beisteuert; eingeschaltet über `plugins` in der Einstellung. Erstes: myrbote (Läufe des Myrlings). | | `docs/plugins.md` |
+| **Plugin** | Ein eigener Ordner (`src/merge_train/plugins/<name>/`) mit Code, Seite, Tests und Doku, der dem Kern über die **Plugin-Schnittstelle** Waggon-Arten, Quellen und Frachtbriefe beisteuert; geladen über `plugins` in der Einstellung. Lebt auf seinem **Plugin-Branch** (heißt wie das Plugin). Erstes: myrbote (Läufe des Myrlings, Branch `myrbote`). `Plugin`, `plugins.laden` | | P, `docs/plugins.md` |
+| **Plugin-Schnittstelle** | Was ein Plugin vom Kern nutzen darf: Hooks, Plätze auf der Seite, Bausteine. Version `SCHNITTSTELLE` (1.0); ein Plugin nennt, was es braucht (`braucht`), passt die erste Zahl nicht, lädt es nicht. | | P |
+| **Beispiel-Plugin** | `tests/plugin_beispiel/`: nutzt jeden Teil der Schnittstelle einmal, Vertragstest im Teil `plugin` von `test_gitlab.py`. | | P |
 | **Frachtbrief** | Was ein Waggon mitführt, ohne selbst Diff zu sein: Ticket (Jira), Anlass eines Laufs, todo-Eintrag. Steht über dem Diff, seine Marke als zweite Zeile am Wagen. `Frachtbrief` | | `docs/plugins.md`, F 14 |
-| **Art** (eines Waggons) | Wie ein Waggon gebaut ist: Kennung, Seite, Dateiname, Akten-Ordner. Ein Branch ist `repo` + `branch`, jede andere Art eine Kennung mit ihrem Präfix (`myrling:…`, Feld `Waggon.kennung`). `BranchArt`, `KennungArt`, `MyrlingArt` | | F 1 |
+| **Art** (eines Waggons) | Wie ein Waggon gebaut ist: Kennung, Seite, Dateiname, Akten-Ordner. Ein Branch ist `repo` + `branch`, jede andere Art (aus einem Plugin) eine Kennung mit ihrem Präfix (etwa `myrling:…`, Feld `Waggon.kennung`). `BranchArt`, `KennungArt` | | F 1 |
 | **Fähigkeit** | Was ein Waggon kann: `review` (Kommentare nach GitLab), `fertig` (Ziel-Branch setzen), `committen` (Agent darf umsetzen statt nur antworten), `schicht` (kann eine Schicht tragen, „↻ MR-Daten“). `kann` | | F 2 |
 | **Akte** | JSON-Datei je Waggon (siehe Branch-Akte) mit Kommentaren, Fäden, Hinweis-Status und Abhaken. Liegt im Aktenschrank. `akte.py` | | F, R „Wo liegt was“ |
 | **Branch-Akte** | Die eine Akte eines Branches, `zweige/<repo>/<branch>.json`, für alle Klone und Worktrees des Repos. Die MR-Schicht liegt darin (`gitlab`, `meta`, Diskussionen …); kommt ein neuer MR für denselben Branch, geht die alte Schicht nach `archiv/`, die Fäden bleiben. `akte_datei`, `zweig_datei` | | F, R „Wo liegt was“, `docs/branch-waggon.md` |
@@ -48,7 +50,7 @@
 | **Branches `claude`, `reviewed`, `main`** | Stand des Agenten, vom Nutzer gereviewter Stand, deployter Stand. Gleicher Commit heißt nur: alles gereviewt und deployt. | | A |
 | **Arbeitsstand** | `bis = "arbeitsstand"`: das Arbeitsverzeichnis samt nicht Committetem. „fertig“ gibt es dann nicht. | | R, F 3 |
 | **Quell-Branch, Ziel-Branch** | Bei einem MR: der Branch des MR und der, in den er soll. Verglichen wird gegen den gemeinsamen Vorgänger. | | R |
-| **Basis** | Wogegen verglichen wird: `von`, der gemeinsame Vorgänger, beim Myrling je Datei die zuletzt angesehene Fassung. | | R, M |
+| **Basis** | Wogegen verglichen wird: `von`, der gemeinsame Vorgänger; bei einer Plugin-Quelle, was sie nennt (beim Myrling je Datei die zuletzt angesehene Fassung). | | R |
 | **Stand** (eines Waggons) | Der Commit, der gezeigt wird (`bis`, Quell-Branch oder Stand des Laufs). | | R |
 | **Ansicht** | Sicht auf denselben Vergleich: `alles`, `commit:<sha>` („nur dieser“, nur lesen), `seit:<sha>` („seit diesem“). | nur dieser, seit diesem | F 5 |
 | **Kontext** | Ausgeblendete Zeilen zwischen den Hunks, nachladbar (▼ 20 / ▲ 20 / alle) und kommentierbar. | | R |
@@ -125,15 +127,15 @@
 | **abgeben** | Nur die abgehakten Dateien als Commit auf den **Teilstand** `<von>-wip`. | abgeben | F 15 |
 | **Runde** | Was heute fertig oder abgegeben ist, zählt für die **Abfahrt** des Zugs. `runde_eintragen` | | F 15 |
 
-## 7 · Quelle Myrling
+## 7 · Plugins
+
+Begriffe eines Plugins (myrbote: Myrling, Lauf, Begleitdateien, Lauf-Hash, Lauf-Stand) stehen im README seines Ordners
+auf seinem Branch. Die Plugin-Begriffe des Kerns stehen in Abschnitt 1 (Plugin, Plugin-Schnittstelle, Beispiel-Plugin,
+Frachtbrief).
 
 | Begriff | Bedeutung | Seite | Quelle |
 |---|---|---|---|
-| **Myrling** (Quelle) | Läufe, die der Myrling ausführen soll und die noch angesehen werden müssen. Der Befehl `myrling_befehl` liefert sie mit `--anstehend --json`. | | R, M |
-| **Lauf** | Ein Skript mit Begleitdateien, ein Waggon je Lauf. | ⛭ skript | M, F 1 |
-| **Begleitdateien** | Dateien, die ein Skript mitbringt, jede gegen ihre eigene Basis. | | M |
-| **Lauf-Hash** | SHA-256 über `<sha256> <name>`-Zeilen, Skript zuerst. Steht für genau einen Lauf samt Begleitdateien. Kein Fingerabdruck: der ist in MyrSpace immer der Hash eines Schlüssels. Im Code und im Vertrag heißt das Feld noch `fp` (Umbau steht als todo an). | fp | M |
-| **Lauf-Stand** | Was der Befehl über einen Lauf sagt: `neu`, `geaendert`, `abgelehnt`, `gesehen`. | | M |
+| **Plugin-Branch** | Branch eines Plugins (`myrbote`): `claude` und der Ordner des Plugins. Commits dort ändern nur diesen Ordner (Wache in `./testen`), den Kern holt `git merge claude`. | | A, `docs/plugins.md` |
 
 ## 8 · Seite und Betrieb
 
@@ -160,7 +162,7 @@ Wörter, die in merge-train heute zwei oder mehr Bedeutungen haben. Bis entschie
 |---|---|---|
 | **Stand** | Commit eines Waggons · `stand` (wer ist dran) · GitLab-Stand · Lauf-Stand · Stand von merge-train im HUD | nie allein: **Waggon-Stand**, **Listen-Stand** (`stand`), **GitLab-Stand**, **Lauf-Stand**; „wer ist dran“ beim Reden |
 | **Entwurf** | Faden-Nachricht, nicht gesendet · staged Kommentar („Entwurf (lokal)“) · Draft-Note in GitLab | in Doku: **ungesendet** (Faden), **staged**, **Draft-Note**; Seiten-Labels bleiben |
-| **Quelle** | Quelle von Waggons (lokal, Myrling, GitLab) · Quell-Branch („Quelle → Ziel“) | „Quelle“ nur für die Waggon-Quelle, sonst immer **Quell-Branch** |
+| **Quelle** | Quelle von Waggons (lokal, GitLab, Plugins) · Quell-Branch („Quelle → Ziel“) | „Quelle“ nur für die Waggon-Quelle, sonst immer **Quell-Branch** |
 | **Faden / Thread** | dasselbe, Seite sagt „KI-Thread“, Doku „Faden“, CLI `thread` | Vorschlag: **Faden** in Doku, „Thread“ nur in Seite und CLI |
 | **Hinweis** | Agent-Hinweis (draft) · Meldung oben („sagt das ein Hinweis oben“) | „Hinweis“ nur für Agent-Hinweise, sonst **Meldung** |
 | **prüfen** | `agent pruefen` (Review-JSON anmelden) · `./pruefen` (Lint) · Lauf, der „auf eine Prüfung wartet“ | Myrling: **Sichtung** (wie MyrSpace); die beiden Befehle behalten ihren Namen |
@@ -182,8 +184,8 @@ beim **Einlass einer Myrte** (nur das Neue gegen den letzten Befund sichten). Vo
 |---|---|
 | **Agent-Hinweis** und **Befund** | Zwei Ebenen. Ein Agent-Hinweis ist ein einzelner Vorschlag eines Agenten. Ein **Befund** (MyrSpace) ist das Ergebnis der Arbeit des Nutzers mit den Agent-Hinweisen und dem Code. merge-train behält „Agent-Hinweis“. |
 | **Nutzer** und **PO** | Derselbe Mensch in zwei Rollen: in merge-train der Nutzer des Werkzeugs, in MyrSpace der PO des Projekts. Beide Wörter bleiben. |
-| **Myrling** | merge-train spricht nur vom Myrling. Welcher Befehl ihn heute vertritt, steht nur in der Einstellung. |
-| **Lauf, Begleitdateien, Lauf-Hash** | Wie in MyrSpace (siehe Abschnitt 7). |
+| **Myrling** | merge-train spricht nur vom Myrling, und nur im Plugin myrbote. Welcher Befehl ihn vertritt, steht in dessen Einstellung. |
+| **Lauf, Begleitdateien, Lauf-Hash** | Wie in MyrSpace (README des Plugins myrbote). |
 
 **Offen** (Kollisionen, werden später aufgeräumt; bis dahin gilt die Unterscheidung rechts)
 

@@ -18,6 +18,14 @@ JS_START = "".join(_text(n) for n in JS_START_DATEIEN)
 FAVICON = _text("favicon.svg")
 
 
+def buendel_erweitern(js, css):
+    """JS und CSS eines geladenen Plugins an die Bündel der Diff-Seiten hängen (plugins.laden; die Seiten lesen
+    web.JS und web.CSS_REVIEW beim Bauen)."""
+    global JS, CSS_REVIEW
+    JS += js
+    CSS_REVIEW += css
+
+
 def bild(name):
     """Bild aus web/ als Text (SVG), z. B. das Logo einer Quelle."""
     return _text(name).strip()

@@ -109,69 +109,38 @@ Jede Gruppe braucht im Kern eine Schnittstelle statt eines Namens:
 
 ## Die Plugin-Schnittstelle (Version 1.0)
 
-**Ort:** `src/merge_train/plugins/<name>/` mit `__init__.py`, `*.js`, `*.css`, `tests/`, `README.md`. `./bauen`
-bündelt alles mit (`os.walk` über `src/`). merge-train bleibt eine Datei ohne Abhängigkeiten.
+Gebaut in Schritt 3, festgeschrieben in [`plugin-schnittstelle.md`](plugin-schnittstelle.md) (Ort, Laden, `PLUGIN`,
+Waggon-Art, Hooks der Quelle, Frachtbrief, Plätze auf der Seite, Bausteine). Hier nur, was für myrbote daraus folgt
+und wo der Bau vom ersten Entwurf abweicht.
 
-**Einschalten:**
+**myrbote einschalten:**
 
 ```toml
-plugins = ["myrbote"]          # Standard: [] (GitLab, wenn es Plugin ist: Standard ["gitlab"])
+plugins = ["myrbote"]
 
 [myrbote]
-befehl = "myrbote"             # heute myrling_befehl
+befehl = "myrbote"
 ```
 
-`myrling = true` und `myrling_befehl` liest das Plugin eine Übergangszeit lang als Ersatz, mit Hinweis im Log. Ist
-das Plugin geladen, aber sein Befehl fehlt, ist die Quelle aus (`Quelle.an`), wie heute.
+Das Plugin heißt `myrbote`, die Waggon-Art bleibt der **Lauf des Myrlings** (Begriff aus MyrSpace): eine
+`KennungArt` mit Präfix `myrling:`, Kennung `myrling:<gerät>/<kennung>`, Akten-Ordner `myrling/`. Für Schritt 4:
 
-**Python:** Das Modul stellt `PLUGIN` bereit:
+- Ältere Akten nennen den Lauf im Feld `{"myrling": …}` statt `{"kennung": "myrling:…"}`: Die Art des Plugins liest
+  beides (`erkennt`, `aus_dict` überschreiben).
+- `myrling = true` und `myrling_befehl` meldet `merge-train status` als unbekannte Einstellung; das Plugin kann
+  `myrling_befehl` eine Übergangszeit lang als Ersatz für `[myrbote] befehl` lesen.
+- Ist das Plugin geladen, aber sein Befehl fehlt, ist die Quelle aus (`Quelle.an`).
 
-```python
-PLUGIN = Plugin(
-    name="myrbote", titel="myrbote", braucht=(1, 0),
-    einstellungen={"befehl": "myrbote"},   # Standardwerte des Abschnitts [myrbote]
-    arten=[MyrlingArt()],                  # Waggon-Art „Lauf des Myrlings“: Kennung myrling:<gerät>/<kennung>
-    quellen=[Myrling()],                   # Unterklasse von Quelle, mit den Hooks unten
-    frachtbriefe=[],                       # Jira: [Ticket()]
-    schichten=[],                          # GitLab: [GitLab()]
-    js=["lauf.js"], css=["lauf.css"],
-)
-```
+**Abweichungen vom Entwurf:**
 
-Das Plugin heißt `myrbote`, die Waggon-Art bleibt der **Lauf des Myrlings** (Begriff aus MyrSpace). Kennungen
-(`myrling:<gerät>/<kennung>`) und der Akten-Ordner `myrling/` bleiben, bestehende Akten gelten weiter.
-
-Die Routen trägt das Modul beim Import mit dem Dekorator `route` ein (`quelle=<seine Quelle>`). Ohne geladenes
-Plugin gibt es also keine Route. `plugins.py` im Kern lädt nur Namen aus dem Ordner (`[a-z_]+`, kein Pfad aus der
-Einstellung), prüft `braucht` und setzt `ARTEN`, `QUELLEN`, Frachtbriefe, Schichten, das JS- und das CSS-Bündel
-zusammen. `VERSION` bezieht die geladenen Plugins ein, damit offene Seiten neu laden, wenn sich die Liste ändert.
-
-**Hooks** (mit Standard; `Branch` behält ihn):
-
-| Hook | an | Standard | myrbote | Jira |
-|---|---|---|---|---|
-| `vorher_holen()` | Plugin | nichts | `anstehend()` (im Hintergrund vor dem Zugbau) | Tickets der Waggons holen (gepuffert) |
-| `zug_nr()` | Plugin | `0` | `liste_nr()` | ändert sich mit Ticket-Ständen |
-| `veraltet(waggon, struktur, akte)` | Quelle | `repo_bewegt(…)` | `lauf_veraltet(…)` | – |
-| `frachtbrief(waggon)` | Frachtbrief | `None` | Anlass des Laufs | Ticket zum Branch: `{titel, text, link, stand, marke}` |
-
-Dazu die bestehenden an `Quelle`: `an`, `ort`, `kann`, `ziel`, `seite`, `branch`, `wagen`, `stand_kurz`,
-`zeilen_stand`, `prompt`. Auf der Seite die Plätze in `diff_seite` (`sub_vor`, `nach_sub`, `nach_commits`,
-`knoepfe_mehr`, `liste_mehr`, `leer`, `hilfe`, neu der Frachtbrief über dem Diff). Bausteine, die ein Plugin rufen
-darf: `seite_bauen`, `seiten_daten`, `git`, `stand_mit`, `akte_lesen`/`akte_bearbeiten`, `faden_senden`, `melden`,
-`aussen_log`. Alles andere im Kern ist kein Vertrag. Die Schnittstelle der Schicht schreibt erst GitLab Stufe B fest
-(siehe unten). Bis dahin ist `schichten` in 1.x leer.
-
-**Waggon:** Aus `myrling: Optional[str]` wird das allgemeine Feld `kennung: Optional[str]` mit der ganzen Kennung
-(`myrling:<gerät>/<kennung>`); die Art steht im Präfix. `name` war schon vergeben (kurzer Name, bei diesen Arten die
-Kennung ohne Präfix). Eine Plugin-Art ist eine Unterklasse von `KennungArt` (`praefix`, `titel`, `ordner`, `MUSTER`);
-`Waggon(repo, branch)` für Branches bleibt. Ältere Akten mit `{"myrling": …}` liest `MyrlingArt` selbst.
-
-**JS:** Ein Plugin-Skript ist eine eigene Funktion wie die Kern-Dateien und spricht nur über `App`. Es trägt sich ein
-(`App.knoepfeEinrichten.push(laufEinrichten)`). Kein Kern-Skript nennt eine Funktion eines Plugins.
-
-**Prüfung:** Ein Einzeltest stellt sicher, dass `git grep -i -E "myrling|myrbote" -- src/merge_train ':!src/merge_train/plugins'`
-nichts findet.
+- Der Lader ist das Paket `plugins/__init__.py` (ein Modul `plugins.py` neben dem Ordner `plugins/` ginge nicht).
+- `vorher_holen` und `zug_nr` hängen an der Quelle, nicht am Plugin; dazu `schaut_nach` für den Leitstand.
+- `Plugin` hat in 1.0 kein Feld `schichten`: das kommt mit GitLab Stufe B (neues Feld mit Standard = 1.x).
+- Den Hook `gespraech_im_klon` braucht es nicht: Jeder Waggon, der kein Branch ist und dessen Seite aus dem Klon
+  gebaut wurde, gehört zu den Gesprächen des Klons.
+- `VERSION` hängt schon an der ganzen Einstellung, also auch an `plugins`.
+- Ein Einzeltest (`test_kern_ohne_plugin_namen`) stellt sicher, dass `git grep -i -E "myrling|myrbote"` in
+  `src/merge_train` außerhalb von `plugins/*/` nichts findet.
 
 ## Schritte
 
@@ -186,7 +155,7 @@ Jeder Schritt ist ein Commit (bzw. einer je Teil) und läuft durch den pre-commi
    - f) Frachtbrief: Platz über dem Diff und Zeile am Wagen, Hook `frachtbrief(waggon)` (nach `anlass_html`).
 2. **Waggon und Register allgemein:** Feld `kennung` statt `myrling` (`KennungArt`); `alle_gespraeche` über die Akten aller Arten (`Art.akten`);
    `bahnhof.js` fragt `App.kann.schicht` statt Präfixe.
-3. **Plugin-Mechanik:** `plugins.py`, `SCHNITTSTELLE`, Einstellung `plugins` und Abschnitte, JS/CSS-Bündel, Version,
+3. **Plugin-Mechanik:** `plugins/__init__.py`, `SCHNITTSTELLE`, Einstellung `plugins` und Abschnitte, JS/CSS-Bündel, Version,
    `testen` findet Plugin-Tests und hat die Wache, Beispiel-Plugin mit Vertragstest, `docs/plugin-schnittstelle.md`.
    Allgemeine Verweise in Glossar, `funktionen.md`, README, `config.example.toml` auf `plugins/*/`.
    **Der alte Myrling (`nas-lauf`) verlässt den Kern:** Er ist durch myrbote abgelöst, `claude` hat danach keine

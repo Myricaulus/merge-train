@@ -29,10 +29,11 @@ alle eingeschalteten fahren im selben Zug):
   von/bis gibt es auch je Projekt: `[zweige.<projekt>]` in der Einstellung, oder im Zug den Waggon mit „▾“ aufklappen
   (Projektinfos, Branches zur Auswahl, „↺ Standard“). Repos, denen ein Branch fehlt, fahren als gestrichelter
   Waggon „⚠ fehlt“ mit, wenn sie ausdrücklich unter `projekte` stehen.
-- **Myrling** (`myrling = true`, Befehl `myrling_befehl`): Skripte, die der Myrling ausführen soll und die auf eine
-  Prüfung warten. Ein Waggon „⛭ skript“ je Skript. Der Diff zeigt das Skript und
-  seine Begleitdateien, jede gegen die Fassung, die du zuletzt angesehen hast. Fragen an der Zeile gehen an den Agenten
-  im Repo der Skripte, der sie ändern und committen darf. Fehlt der Befehl, ist die Quelle aus.
+- **Plugins** (`plugins = ["…"]`): weitere Quellen mit eigenen Waggons, Frachtbriefe (etwa ein Ticket über dem
+  Diff), Seiten und Knöpfe, je ein Ordner `src/merge_train/plugins/<name>/` mit README. Ein Plugin lebt auf seinem
+  eigenen Branch (myrbote: Läufe des Myrlings, Branch `myrbote`). Wie ein Plugin gebaut ist und was es vom Kern nutzen
+  darf: [`docs/plugin-schnittstelle.md`](docs/plugin-schnittstelle.md). Lädt ein Plugin nicht, sagt das HUD (⚠) und
+  `merge-train status` warum.
 - **GitLab** (`gitlab = true`): ein MR mit eigenen Review-Kommentaren und Agent-Hinweisen. „Review abschließen“ legt
   die Kommentare als **Entwürfe** im MR an, veröffentlicht wird danach in GitLab. Dazu private Fragen an Agenten
   (siehe [Fragen an einen Agenten](#fragen-an-einen-agenten-gitlab-modus)), die nur antworten, nichts ändern.
@@ -335,7 +336,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | Was | Ort | im Repo |
 |---|---|---|
 | Einstellung | `~/.config/merge-train/config.toml` (`$XDG_CONFIG_HOME`, `$MERGE_TRAIN_CONFIG`) | `config/` |
-| Akten: Fäden, Nachrichten, Review-Stände, gewählte von/bis | `~/.local/share/merge-train/` (`$XDG_DATA_HOME`): `lokal/<projekt>.json` (von/bis), `zweige/<repo>/<branch>.json` (samt MR-Schicht), `myrling/`, `beobachten/` | `aktenschrank/` |
+| Akten: Fäden, Nachrichten, Review-Stände, gewählte von/bis | `~/.local/share/merge-train/` (`$XDG_DATA_HOME`): `lokal/<projekt>.json` (von/bis), `zweige/<repo>/<branch>.json` (samt MR-Schicht), je Plugin-Art ein Ordner (`<art>/`), `beobachten/` | `aktenschrank/` |
 | Seiten-Cache, MR-Liste, Log der Anfragen | `~/.cache/merge-train/` (`$XDG_CACHE_HOME`) | – |
 
 ## Einstellungen
@@ -347,8 +348,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | `lokal` | `true` | Quelle „lokal“ (Projekt-Diff `claude` → `reviewed`) an/aus |
 | `projekte` | `~/Projects` | Ordner mit Repos oder Liste aus Ordnern/einzelnen Repos für „lokal“ |
 | `von`, `bis` | `reviewed`, `claude` | „lokal“ vergleicht `bis` gegen `von`. `bis = "arbeitsstand"`: das Arbeitsverzeichnis samt nicht Committetem (z. B. was ein Agent gerade baut) gegen `von = "origin/main"`; Index und Branch bleiben unberührt, „fertig“ gibt es dann nicht |
-| `myrling` | `true` | Quelle „Myrling“ (Skripte, die auf eine Prüfung warten) an/aus; aus, wenn `myrling_befehl` fehlt |
-| `myrling_befehl` | `nas-lauf` | liefert die anstehenden Läufe (`--anstehend --json`), darf `~` und Argumente enthalten |
+| `plugins` | `[]` | Plugins, die geladen werden (Ordner unter `src/merge_train/plugins/`); ihre Einstellungen je in `[<name>]` (siehe README des Plugins) |
 | `gitlab` | `true` | Quelle „GitLab“ (MRs) an/aus |
 | `gitlab_host` | leer | Host, wenn ihn weder URL noch Remote liefern |
 | `mr_liste` | `reviewer,author` | welche MRs der Zug zeigt: `reviewer`, `author`, `assignee` (mehrere mit Komma) oder `keine` |

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Baut merge-train aus src/ zusammen.
 
-  ./bauen            src/ (__main__.py, Paket merge_train/ samt web/) zu einer ausführbaren Datei bündeln → ./merge-train
+  ./bauen            src/ (__main__.py, Paket merge_train/ samt web/ und plugins/, ohne deren tests/) zu einer
+                     ausführbaren Datei bündeln → ./merge-train
   ./bauen --pruefen  nur vergleichen: Exit 1, wenn ./merge-train nicht zum Stand in src/ passt
   ./bauen --ziel P   nach P bauen statt ./merge-train (Tests: der laufende Server des Nutzers bleibt unberührt)
 
@@ -21,7 +22,8 @@ if "--ziel" in sys.argv:
 def bauen():
     pfade = []
     for ordner, unterordner, dateien in os.walk(SRC):
-        unterordner[:] = sorted(u for u in unterordner if u != "__pycache__")
+        plugin = os.path.dirname(ordner) == os.path.join(SRC, "merge_train", "plugins")  # tests/ eines Plugins nicht mit
+        unterordner[:] = sorted(u for u in unterordner if u != "__pycache__" and not (plugin and u == "tests"))
         pfade += [os.path.join(ordner, d) for d in sorted(dateien)]
     puffer = io.BytesIO()
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:

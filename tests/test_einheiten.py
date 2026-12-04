@@ -20,7 +20,7 @@ for _p in ("notify-send", "todo"):  # keine Desktop-Meldungen, keine todo-Eintr�
 os.environ.update(PATH=f"{T}/bin:" + os.environ["PATH"], TODO_DIR=f"{T}/todo")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from merge_train.waggon import Fehler, Waggon
+from merge_train.waggon import ARTEN, Fehler, KennungArt, Waggon
 from merge_train.git import branch_aktualisieren, branch_pushen, origin_voraus, stand_zu_gitlab, zerlegen
 from merge_train.zeilen import (alt_zeile, bereich_anfang_vorwaerts, bereich_vorwaerts, im_diff, kontext_zeile, paare_und_hunks, zeile_vorwaerts,
                                 zurueck_diffs)
@@ -253,13 +253,23 @@ class FrachtbriefTest(unittest.TestCase):
         self.assertEqual((w["zeile2"], w["titel"]), ("DEMO-1 · In Arbeit", "Branch\nDEMO-1 <b> (In Arbeit)"))
 
 
+class TestArt(KennungArt):
+    """Waggon-Art wie aus einem Plugin (WaggonTest trägt sie für die Dauer des Tests in ARTEN ein)."""
+    praefix, titel, ordner = "testart:", "Testart", "testart"
+    MUSTER = r"[a-z][a-z.]*(/[a-z.]+)?"
+
+
 class WaggonTest(unittest.TestCase):
+    def setUp(self):
+        ARTEN.append(TEST_ART)
+        self.addCleanup(ARTEN.remove, TEST_ART)
+
     def test_kennung_hin_und_zurueck(self):
-        for kennung in ("merge-train@claude", "gruppe/sub@feature/x", "myrling:skript.sh"):
+        for kennung in ("merge-train@claude", "gruppe/sub@feature/x", "testart:skript.sh", "testart:geraet/x"):
             self.assertEqual(Waggon.aus_id(kennung).id, kennung)
-        w = Waggon.aus_id("myrling:skript.sh")
-        self.assertEqual((w.kennung, w.name, w.url, w.dateiname), ("myrling:skript.sh", "skript.sh", "/myrling/skript.sh", "skript.sh"))
-        self.assertEqual(Waggon.aus_dict({"myrling": "skript.sh"}), w)  # ältere Akten
+        w = Waggon.aus_id("testart:geraet/skript.sh")
+        self.assertEqual((w.kennung, w.name, w.url, w.dateiname, w.art),
+                         ("testart:geraet/skript.sh", "geraet/skript.sh", "/testart/geraet/skript.sh", "geraet%2Fskript.sh", TEST_ART))
         w = Waggon.aus_id("gruppe/sub/projekt@a@b")
         self.assertEqual((w.repo, w.branch, w.name), ("gruppe/sub/projekt", "a@b", "projekt@a@b"))
 
@@ -272,12 +282,13 @@ class WaggonTest(unittest.TestCase):
             Waggon.aus_id("gitlab.example/G/Kennung/5")
 
     def test_ungueltig(self):
-        for kennung in ("@x", "a@", "a/../b@x", "a//b@x", "a@x/../y", "kaputt", "projekt:gibts-nicht", "h/g/p/1"):
+        for kennung in ("@x", "a@", "a/../b@x", "a//b@x", "a@x/../y", "kaputt", "projekt:gibts-nicht", "h/g/p/1",
+                        "testart:A", "testart:a/..", "testart:", "andere:x@y"):
             with self.assertRaises(Fehler, msg=kennung):
                 Waggon.aus_id(kennung)
 
     def test_dict(self):
-        for w in (Waggon(repo="g/p", branch="feature/x"), Waggon(kennung="myrling:s"), Waggon.aus_dict({"myrling": "s"})):
+        for w in (Waggon(repo="g/p", branch="feature/x"), Waggon(kennung="testart:s")):
             self.assertEqual(Waggon.aus_dict(w.als_dict()), w)
 
     def test_dateiname(self):
@@ -288,6 +299,16 @@ class WaggonTest(unittest.TestCase):
     def test_kann(self):
         self.assertTrue(mr_akte("g/kann", 1).kann["review"])
         self.assertFalse(Waggon(repo="g/ohne", branch="x").kann["review"])
+
+    def test_kern_ohne_plugin_namen(self):
+        """Der Kern nennt kein Plugin (docs/plugins.md): nichts davon außerhalb von plugins/<name>/."""
+        r = subprocess.run(["git", "grep", "-n", "-i", "-E", "myrling|myrbote", "--", "src/merge_train",
+                            ":!src/merge_train/plugins/*/"], capture_output=True, text=True,
+                           cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        self.assertEqual(r.stdout, "")
+
+
+TEST_ART = TestArt()
 
 
 class Abschliessen(unittest.TestCase):

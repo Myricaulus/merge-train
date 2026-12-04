@@ -63,7 +63,7 @@ with `MR gruppe/projekt!42 · ` in front if the branch has a MR. Without a MR �
 repo's AGENTS.md/CLAUDE.md. With a MR – **answer only**, change nothing; read the code at `<sha>` with `git show` if
 the tree is elsewhere. Exception: the user's **own MR** (the last line of `feedback` says "dein eigener MR") –
 implement and commit there, push only on request. A branch has one conversation, MR or not, in every clone and
-worktree. Several conversations in one clone (other branches with a MR, Myrling runs): pass `repo@branch` or the MR
+worktree. Several conversations in one clone (other branches with a MR, waggons of plugins such as Myrling runs): pass `repo@branch` or the MR
 as argument.
 
 **"hör zu", "hör auf merge-train":** start `merge-train agent feedback --horchen` **in the background** (Claude Code:

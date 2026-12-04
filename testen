@@ -24,10 +24,16 @@ Auswahl:
                                     + die Klassen von tests/test_einheiten.py, deren Module (samt allem, was diese aus
                                       src/ importieren) sich geändert haben – automatisch aus den Imports ermittelt
                                     + die Teile von tests/test_gitlab.py laut MODUL_TEILE (unbekanntes Modul: alle)
-  • tests/…                       → die geänderte Testdatei ganz (tests/test_ui.py: nichts, läuft nur mit --voll)
+  • src/merge_train/plugins/<name>/ → Smoke (importiert auch die Plugins) + plugins/<name>/tests/test_*.py
+                                    (--voll: die aller Plugins); der Lader plugins/__init__.py wie ein Modul „plugins“
+  • tests/…                       → die geänderte Testdatei ganz (tests/test_ui.py: nichts, läuft nur mit --voll;
+                                    tests/plugin_beispiel/: Teil „plugin“, der Vertragstest der Schnittstelle)
   • docs/, *.md, skill/ …         → nichts
   • alles andere                  → --voll
 Ausgabe nur bei Fehlern ausführlich, sonst eine Zeile je Schritt. Exit 1 beim ersten Fehler.
+
+Wache (pre-commit): Auf einem Plugin-Branch (heißt wie sein Ordner plugins/<name>/) bricht ein Commit ab, der Dateien
+außerhalb dieses Ordners ändert; Merges ausgenommen (docs/plugins.md, „Nebeneinander ohne Konflikte“).
 """
 import ast, os, subprocess, sys, tempfile, time
 
@@ -39,17 +45,18 @@ TESTS = os.path.join(HIER, "tests")
 # [] = Einzeltests genügen. Teile setzen ggf. andere voraus (TEILE in test_gitlab.py).
 MODUL_TEILE = {
     "__init__": ["lokal"], "__main__": ["lokal"],
-    "abhaken": ["lokal"], "agent_cli": ["gitlab", "lokal", "arbeitsstand", "myrling"], "akte": ["myrling"], "ansichten": ["lokal"],
-    "beobachter": ["lokal"], "cli": ["lokal", "gitlab"], "diff_html": ["lokal"], "einstellungen": ["lokal", "gitlab", "myrling"],
-    "frachtbrief": ["lokal"],
-    "gespraech": ["lokal", "arbeitsstand", "gitlab", "myrling"], "git": ["lokal", "arbeitsstand", "myrling"], "gitlab": ["gitlab", "gemischt"],
-    "hinweise": ["gitlab"], "instanz": [], "myrling": ["myrling"], "prozess": ["lokal"],
-    "quellen": ["lokal", "arbeitsstand", "gemischt", "myrling"], "review": ["gitlab", "myrling"],
-    "seite": ["lokal", "gitlab", "gemischt", "myrling"], "server": ["lokal", "gitlab", "myrling"], "syntax": ["lokal"],
-    "waggon": ["lokal", "gitlab", "myrling"], "web": [], "zeilen": [], "zuhoerer": ["lokal", "horchen"],
+    "abhaken": ["lokal"], "agent_cli": ["gitlab", "lokal", "arbeitsstand", "plugin"], "akte": ["plugin"], "ansichten": ["lokal"],
+    "beobachter": ["lokal"], "cli": ["lokal", "gitlab"], "diff_html": ["lokal"], "einstellungen": ["lokal", "gitlab", "plugin"],
+    "frachtbrief": ["lokal", "plugin"],
+    "gespraech": ["lokal", "arbeitsstand", "gitlab", "plugin"], "git": ["lokal", "arbeitsstand", "plugin"], "gitlab": ["gitlab", "gemischt"],
+    "hinweise": ["gitlab"], "instanz": [], "plugins": ["plugin"], "prozess": ["lokal"],
+    "quellen": ["lokal", "arbeitsstand", "gemischt", "plugin"], "review": ["gitlab", "plugin"],
+    "seite": ["lokal", "gitlab", "gemischt", "plugin"], "server": ["lokal", "gitlab", "plugin"], "syntax": ["lokal"],
+    "waggon": ["lokal", "gitlab", "plugin"], "web": ["plugin"], "zeilen": [], "zuhoerer": ["lokal", "horchen"],
     "zweig": ["lokal", "arbeitsstand", "gitlab", "gemischt"],
 }
-ALLE_TEILE = ["gitlab", "lokal", "horchen", "arbeitsstand", "gemischt", "myrling"]
+ALLE_TEILE = ["gitlab", "lokal", "horchen", "arbeitsstand", "gemischt", "plugin"]
+PLUGINS = os.path.join(SRC, "plugins")  # plugins/<name>/: eigene Tests in tests/test_*.py, auf Branch <name> nur dort ändern
 NICHTS = ("docs/", "skill/", "completions/", "perf/", "README.md", "AGENTS.md", "CLAUDE.md", "refactor.md", ".gitignore",
           "config.example.toml")
 
@@ -136,17 +143,32 @@ def einheiten_klassen(module, huelle):
 
 
 def auswahl(pfade, voll):
-    """(pruefen?, smoke?, Einzeltest-Klassen oder 'alle', Teile, Gründe)."""
+    """(pruefen?, smoke?, Einzeltest-Klassen oder 'alle', Teile, Plugins, deren Tests laufen, Gründe)."""
     module, huelle = modul_graph()
     if voll:
-        return True, True, "alle", list(ALLE_TEILE), ["--voll"]
+        return True, True, "alle", list(ALLE_TEILE), plugins_mit_tests(), ["--voll"]
     pruefen = smoke = False
+    plugin_tests = set()
     geaenderte_module, klassen_alle, teile, gruende = set(), False, set(), []
     for p in pfade:
         if p.startswith(NICHTS) or (p.endswith(".md") and "/" not in p):
             continue
         if p.startswith("src/merge_train/web/") or p in ("pruefen", "biome.json") or p.startswith("werkzeug/"):
             pruefen = True
+            continue
+        plugin = plugin_von(p)
+        if plugin and p.endswith(".md"):
+            continue
+        if plugin:  # Datei eines Plugins: Bau und Import, seine Tests (JS/CSS: auch ./pruefen)
+            smoke = True
+            pruefen = pruefen or p.endswith((".js", ".css"))
+            plugin_tests.add(plugin)
+            continue
+        if p == "src/merge_train/plugins/__init__.py":  # der Lader im Kern
+            smoke = True; geaenderte_module.add("plugins"); teile |= set(MODUL_TEILE["plugins"])
+            continue
+        if p.startswith("tests/plugin_beispiel/"):
+            smoke = True; teile.add("plugin")
             continue
         if p.startswith("src/") and p.endswith(".py"):
             smoke = True
@@ -167,16 +189,13 @@ def auswahl(pfade, voll):
         if p in ("tests/test_gitlab.py", "tests/fake-glab", "bauen"):
             smoke = True; teile |= set(ALLE_TEILE)
             continue
-        if p == "tests/fake-nas-lauf":
-            teile.add("myrling")
-            continue
         if p == "testen":
             smoke = pruefen = klassen_alle = True
             continue
         if p.endswith(".idem.sh"):
             continue  # nur sh -n, siehe main
         gruende.append(f"{p}: unbekannt → --voll")
-        return True, True, "alle", list(ALLE_TEILE), gruende
+        return True, True, "alle", list(ALLE_TEILE), plugins_mit_tests(), gruende
     if klassen_alle:
         klassen = "alle"
     else:
@@ -184,7 +203,45 @@ def auswahl(pfade, voll):
         klassen = sorted(k for k, mods in alle.items() if mods is None or mods & geaenderte_module) if geaenderte_module else []
         if len(klassen) == len(alle):
             klassen = "alle"
-    return pruefen, smoke, klassen, [t for t in ALLE_TEILE if t in teile], gruende
+    return (pruefen, smoke, klassen, [t for t in ALLE_TEILE if t in teile],
+            [n for n in plugins_mit_tests() if n in plugin_tests], gruende)
+
+
+def plugin_von(pfad):
+    """Name des Plugins, zu dessen Ordner src/merge_train/plugins/<name>/ der Pfad gehört, sonst None."""
+    teile = pfad.split("/")
+    return teile[3] if len(teile) > 4 and teile[:3] == ["src", "merge_train", "plugins"] else None
+
+
+def plugin_tests(name):
+    """Tests eines Plugins: plugins/<name>/tests/test_*.py, jede für sich mit python3 aufgerufen (Umgebung wie
+    tests/test_gitlab.py, MERGE_TRAIN_SKRIPT = der Bau)."""
+    ordner = os.path.join(PLUGINS, name, "tests")
+    if not os.path.isdir(ordner):
+        return []
+    return sorted(os.path.join(ordner, f) for f in os.listdir(ordner) if f.startswith("test_") and f.endswith(".py"))
+
+
+def plugins_mit_tests():
+    """Plugins dieses Branches, die Tests haben."""
+    return sorted(n for n in (os.listdir(PLUGINS) if os.path.isdir(PLUGINS) else []) if plugin_tests(n))
+
+
+def wache():
+    """pre-commit auf einem Plugin-Branch (heißt wie ein Ordner unter plugins/): nur dessen Ordner ändern. Kern-Änderungen
+    gehören auf claude (docs/plugins.md, „Nebeneinander ohne Konflikte“). Ein Merge (git merge claude) darf alles."""
+    branch = git("branch", "--show-current")[0]
+    if not branch or not os.path.isdir(os.path.join(PLUGINS, branch)):
+        return
+    if subprocess.run(["git", "-C", HIER, "rev-parse", "-q", "--verify", "MERGE_HEAD"], capture_output=True).returncode == 0:
+        return
+    fremd = [p for p in git("diff", "--cached", "--name-only") if p and plugin_von(p) != branch]
+    if fremd:
+        print(f"✗ {branch} ist ein Plugin-Branch: ein Commit hier ändert nur src/merge_train/plugins/{branch}/.\n"
+              "  Außerhalb geändert:\n" + "".join(f"    {p}\n" for p in fremd) +
+              "  Weg: die Kern-Änderung auf claude committen (eigener Worktree: git worktree add ../mt-claude claude),\n"
+              "  danach hier git merge claude. Bis dahin aus diesem Commit nehmen: git restore --staged <datei>")
+        sys.exit(1)
 
 
 def merkzettel():
@@ -303,6 +360,8 @@ def main():
         os.environ.pop(v, None)  # aus dem Hook: sonst arbeiten die git-Aufrufe der Tests in ihren Temp-Repos mit unserem Index
     if "--push" in args:
         return push(sys.stdin.read().splitlines())
+    if not args:  # pre-commit
+        wache()
     voll = "--voll" in args
     takt = not args  # pre-commit
     grund = voll_faellig() if takt else None
@@ -313,7 +372,7 @@ def main():
     baum = getesteter_baum(takt) if voll else None  # vor dem Lauf: danach eintragen
     seit = args[args.index("--seit") + 1] if "--seit" in args else "HEAD"
     pfade = geaendert(seit)
-    pruefen, smoke, klassen, teile, gruende = auswahl(pfade, voll)
+    pruefen, smoke, klassen, teile, plugins, gruende = auswahl(pfade, voll)
     idem = [p for p in pfade if p.endswith(".idem.sh") and os.path.exists(p)]
     if idem:
         gruende.append(" ".join(idem) + ": sh -n")
@@ -321,7 +380,8 @@ def main():
         print("•", g)
     plan = [x for x in (pruefen and "pruefen", smoke and "Smoke",
                         klassen and ("Einzeltests: " + (klassen if klassen == "alle" else " ".join(klassen))),
-                        teile and ("test_gitlab: " + " ".join(teile))) if x]
+                        teile and ("test_gitlab: " + " ".join(teile)),
+                        plugins and ("Plugin-Tests: " + " ".join(plugins))) if x]
     if "--liste" in args:
         print("\n".join(plan) or "nichts zu testen")
         return
@@ -340,17 +400,21 @@ def main():
         env = dict(os.environ, MERGE_TRAIN_CONFIG=f"{tmp}/leer.toml", XDG_CACHE_HOME=f"{tmp}/cache",
                    XDG_DATA_HOME=f"{tmp}/data", XDG_CONFIG_HOME=f"{tmp}/config", MERGE_TRAIN_SKRIPT=bau)
         try:
-            schritt("Smoke: Bau und Import aller Module", [sys.executable, "-c",
+            schritt("Smoke: Bau und Import aller Module (samt Plugins)", [sys.executable, "-c",
                     "import subprocess, sys, importlib, pkgutil\n"
                     "subprocess.run([sys.executable, 'bauen', '--ziel', sys.argv[1]], check=True, capture_output=True)\n"
-                    "sys.path.insert(0, sys.argv[1]); import merge_train\n"
-                    "for i in pkgutil.iter_modules(merge_train.__path__): importlib.import_module('merge_train.' + i.name)",
+                    "sys.path.insert(0, sys.argv[1]); import merge_train, merge_train.plugins as p\n"
+                    "for i in pkgutil.iter_modules(merge_train.__path__): importlib.import_module('merge_train.' + i.name)\n"
+                    "for i in pkgutil.iter_modules(p.__path__): importlib.import_module('merge_train.plugins.' + i.name)",
                     bau], env)
             if klassen:
                 schritt("Einzeltests" + ("" if klassen == "alle" else f" ({len(klassen)} Klassen)"),
                         [sys.executable, "tests/test_einheiten.py"] + ([] if klassen == "alle" else klassen))
             if teile:
                 schritt("test_gitlab: " + " ".join(teile), [sys.executable, "tests/test_gitlab.py", *teile], env)
+            for name in plugins:
+                for t in plugin_tests(name):
+                    schritt(f"Plugin {name}: {os.path.basename(t)}", [sys.executable, t], env)
             if voll:
                 schritt("UI-Tests (Browser)", [sys.executable, "tests/test_ui.py"])
             if baum:

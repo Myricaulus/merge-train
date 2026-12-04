@@ -12,8 +12,8 @@ from .abhaken import abhaken
 from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import GitLabFehler, mr_aus_kennung, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
-from .seite import VERSION, branch_seite, myrling_seite, seiten_teile, startseite
-from .quellen import (BRANCH, GITLAB, LOKAL, MYRLING, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
+from .seite import VERSION, branch_seite, seiten_teile, startseite
+from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
                       projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
@@ -201,7 +201,7 @@ def start(anfrage):
         offen = [w for w in BRANCH.wagen() if w.get("projekt") and w["status"] == "offen"]
         if offen:
             return weiterleitung(offen[0]["datei"])
-        if not (GITLAB.an() or MYRLING.an()):
+        if not (GITLAB.an() or any(q.an() for q in QUELLEN if q is not BRANCH)):
             return Antwort(200, ALLES_DURCH)
     return Antwort(200, startseite())
 
@@ -245,17 +245,6 @@ def mr_seite_liefern(anfrage, kennung):
         return weiterleitung(w.url + (f"?{anfrage.abfrage}" if anfrage.abfrage else ""))
     return Antwort(200, startseite(f"Für {mr.name if mr else kennung} gibt es noch keine MR-Daten – „↻ MR-Daten“ im "
                                    "Güterbahnhof holt sie", kennung))
-
-
-@route("GET", re.compile(r"myrling/(.*)", re.S), mit_schluessel=False, quelle=MYRLING)
-def myrling_seite_liefern(anfrage, skript):
-    """Seite eines Laufs, der auf eine Prüfung wartet; steht er nicht (mehr) an: Güterbahnhof mit dem Grund."""
-    waggon = Waggon.aus_id("myrling:" + skript)
-    try:
-        datei, _ = myrling_seite(waggon)
-    except Fehler as e:
-        return Antwort(200, startseite(str(e), waggon.id))
-    return Antwort(200, open(datei, "rb").read())
 
 
 @route("GET", re.compile(r".*\.html", re.S), mit_schluessel=False, quelle=LOKAL)
@@ -753,9 +742,11 @@ _SERVER_STAND = [0, None]
 
 
 def server_stand():
-    """Stand von merge-train selbst fürs HUD: letzter Commit des Repos, Zeit, noch nicht committete Änderungen in src/.
+    """Stand von merge-train selbst fürs HUD: letzter Commit des Repos, Zeit, noch nicht committete Änderungen in src/,
+    Plugins, die nicht geladen sind.
     Höchstens alle 30 s neu ermittelt (die Seiten fragen alle 4 s)."""
     if time.time() - _SERVER_STAND[0] > 30:
+        from .plugins import FEHLER  # plugins braucht server
         repo = os.path.dirname(SKRIPT)
         roh = (git(repo, "log", "-1", "--format=%h%x1f%cd", "--date=format:%d.%m. %H:%M", check=False) or "").strip()
         if roh:
@@ -764,5 +755,6 @@ def server_stand():
         else:  # kein Git-Repo (z. B. kopierte Datei): Zeit der Datei
             akte = {"commit": "", "zeit": datetime.fromtimestamp(os.path.getmtime(SKRIPT)).strftime("%d.%m. %H:%M"),
                   "geaendert": False}
+        akte["plugins"] = list(FEHLER)  # nicht geladene Plugins: Warnung im HUD
         _SERVER_STAND[:] = [time.time(), akte]
     return _SERVER_STAND[1]

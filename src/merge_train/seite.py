@@ -1,13 +1,14 @@
-"""Die Seiten bauen: Diff-Seite eines Branches (mit oder ohne MR-Schicht) bzw. Myrling-Laufs, Güterbahnhof mit Zug,
+"""Die Seiten bauen: Diff-Seite eines Branches (mit oder ohne MR-Schicht) bzw. eines Waggons aus einem Plugin, Güterbahnhof mit Zug,
 Startseite."""
 import hashlib, html, json, os, re, shlex, shutil
 import urllib.parse
 from .einstellungen import KONF, ORDNER, SKRIPT, ersetzen, schluessel
-from .waggon import Fehler, Waggon
+from .waggon import BRANCH_ART, Fehler, Waggon
 from .git import INHALT, blobs, git, git_commits, inhalt, kurzpfad, STAND_TEXT, stand_zu_gitlab, wip_name, wip_sha, zerlegen
 from .syntax import vorab_lexen
 from .zeilen import paare_und_hunks
-from .web import BAHNHOF_BILD, CSS, CSS_REVIEW, ICON, JS, JS_START
+from . import web as web_dateien  # JS und CSS: beim Bauen lesen, Plugins hängen an (buendel_erweitern)
+from .web import BAHNHOF_BILD, CSS, ICON, JS_START
 from .diff_html import datei_html, datei_schluessel, spaeter_grund, zeilenzahl
 from .akte import STRUKTUR, akte_bearbeiten, akte_lesen, struktur_lesen
 from .gitlab import gitlab_klon, mr_von
@@ -142,10 +143,10 @@ def stand_html(ordner, branch, meta, head):
 
 def leitstand_html():
     """Knöpfe im Leitstand: je eingeschalteter Quelle."""
-    from .quellen import MYRLING  # quellen braucht seite
+    from .quellen import QUELLEN  # quellen braucht seite
     knoepfe = ""
-    wo = [t for t, an in (("lokalen Änderungen", KONF["lokal"]), ("Läufen des Myrlings", MYRLING.an())) if an]
-    if wo:  # lädt die Seite neu: lokal ist dann alles frisch, zug.js holt die Läufe neu
+    wo = (["lokalen Änderungen"] if KONF["lokal"] else []) + [q.schaut_nach for q in QUELLEN if q.schaut_nach and q.an()]
+    if wo:  # lädt die Seite neu: lokal ist dann alles frisch, zug.js holt die anderen Quellen neu
         knoepfe += f'<button data-l="neu" title="Nach neuen {" und ".join(wo)} schauen">↻ Änderungen</button>'
     if KONF["gitlab"]:
         fehlt = not shutil.which((shlex.split(KONF["glab"]) or ["glab"])[0])
@@ -172,7 +173,12 @@ def gleise_html():
 # Beide Modi bauen ihre Seite gleich: Diff, Commits und Inhalte aus dem Klon, Kontext und große Dateien nachladbar,
 # Commit-Ansichten. Sie unterscheiden sich nur im Kopf (MR-Daten/Kommentare bzw. „fertig“).
 
-BRANCH_ORDNER = os.path.join(ORDNER, "zweige")
+def seiten_ordner(art):
+    """Cache-Ordner der Seiten einer Waggon-Art (dort und nur dort liegen ihre Strukturen, struktur_der_seite)."""
+    return os.path.normpath(os.path.join(ORDNER, art.ordner))
+
+
+BRANCH_ORDNER = seiten_ordner(BRANCH_ART)
 
 
 # Stand des Skripts und der Einstellung (Leitstand-Knöpfe, Agenten): ändert sich eins, werden Seiten neu gebaut
@@ -238,7 +244,7 @@ def struktur_der_seite(waggon, seite):
     """Struktur der Seite mit Schlüssel seite (seiten_schluessel), None, wenn es sie nicht (mehr) gibt oder sie zu
     einem anderen Waggon gehört."""
     pfad = os.path.normpath(os.path.join(ORDNER, str(seite or "")))
-    if not pfad.endswith(".json") or os.path.dirname(pfad) not in SEITEN_ORDNER:
+    if not pfad.endswith(".json") or os.path.dirname(pfad) != seiten_ordner(waggon.art):
         return None
     struktur = struktur_lesen(pfad)
     return struktur if struktur and struktur.get("id") == waggon.id else None
@@ -343,7 +349,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
                    f'<span class="p">+{plus}</span> <span class="m">−{minus}</span> · Stand {html.escape(head[:8])}</span>{nach_sub}')
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">{ICON}
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{titel}</title>
-<style>{CSS}{CSS_REVIEW}</style><script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head><body class="diffseite">
+<style>{CSS}{web_dateien.CSS_REVIEW}</style><script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head><body class="diffseite">
 <header id="kopf">{gleise_html()}<div class="zeile"><div id="titel">{teil("titel", titel_zeile)}</div>
 <span id="rvstand" class="sub"></span><span id="meldung"></span>
 <span class="kopfknoepfe">{knoepfe}</span></div>
@@ -352,7 +358,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
 <div class="rahmen"><aside class="seite"><div class="box">{hilfe}<details id="kliste" class="kliste" open hidden><summary>GitLab-Kommentare</summary><div></div></details><details id="kliste-gl" class="kliste" open hidden><summary>GitLab-Diskussionen</summary><div></div></details><details id="kliste-ki" class="kliste" open hidden><summary>KI-Threads</summary><div></div></details></div>
 <nav id="liste"><h2>Dateien ({len(dateien)})</h2>{teil("liste", "".join(dateiliste_html(dateien)) + liste_mehr)}</nav></aside>
 <main>{teil("leer", leer)}{teil("dateien", dateien_html(dateien, texte))}</main></div>
-<script>const MR={daten};{JS}</script></body></html>"""
+<script>const MR={daten};{web_dateien.JS}</script></body></html>"""
 
 
 def teil(name, inhalt):
@@ -387,69 +393,6 @@ def ansicht_struktur(haupt, ansicht):
     return struktur
 
 
-# ---- Lauf des Myrlings (Skript und Begleitdateien, jede gegen ihre zuletzt angesehene Fassung)
-
-MYRLING_ORDNER = os.path.join(ORDNER, "myrling")
-SEITEN_ORDNER = {os.path.normpath(o) for o in (BRANCH_ORDNER, MYRLING_ORDNER)}  # nur dort liegen Strukturen
-
-
-# Lauf-Stand aus --anstehend → Text im Kopf der Seite und Marke am Waggon
-LAUF_STAND = {"neu": ("neu", "noch nie angesehen"), "geaendert": ("geändert", "seit der zuletzt angesehenen Fassung geändert"),
-              "abgelehnt": ("✗ abgelehnt", "diese Fassung ist abgelehnt"),
-              "gesehen": ("gesehen", "wie zuletzt angesehen, aber weder geprüft noch erfolgreich gelaufen")}
-
-
-def myrling_seite(waggon, ansicht=None):
-    """Seite eines Myrling-Laufs: Diff von der Basis (jede Datei auf ihrer zuletzt angesehenen Fassung, lauf_ort) zum
-    jetzigen Commit, Commits = die, die eine der Dateien seit ihrer Basis geändert haben. Fragt den Befehl der Quelle,
-    wenn seine Liste älter als ein paar Sekunden ist. Rückgabe (html-pfad, struktur)."""
-    from .myrling import lauf_ort, lauf_von
-    lauf = lauf_von(waggon.name)
-    wurzel, basis, head, fehlen = lauf_ort(lauf)
-    refs = {"base_sha": basis, "start_sha": basis, "head_sha": head}
-    kopf = {k: lauf[k] for k in ("fp", "stand", "braucht", "abgelehnt")}
-    mh = hashlib.sha1(json.dumps([kopf, fehlen], sort_keys=True).encode()).hexdigest()[:6]
-    praefix = os.path.join(MYRLING_ORDNER, f"{waggon.dateiname}-{head[:12]}-{basis[:12]}-{mh}")
-    hier = [d for d in lauf["dateien"] if d["repo"] == wurzel]
-    nur = set()
-    for d in hier:  # neue Datei: die Commits, die sie angelegt und geändert haben (höchstens 20)
-        bereich = [f'{d["basis"]}..{head}'] if d["basis"] else ["-n", "20", head]
-        nur |= set((git(wurzel, "rev-list", *bereich, "--", d["pfad"], check=False) or "").split())
-    pfad, struktur = seite_bauen(waggon.id, wurzel, refs, praefix, lambda *a: myrling_html(waggon, lauf, fehlen, *a),
-                                 ansicht, commits=git_commits(wurzel, nur=nur))
-    if not ansicht:
-        with akte_bearbeiten(waggon) as akte:  # Gespräch: Kommentare beziehen sich auf den ganzen Lauf
-            akte["struktur"] = praefix_json(praefix)
-            akte["lauf"] = {"fp": lauf["fp"], "repo": wurzel}
-    return pfad, struktur
-
-
-def myrling_html(waggon, lauf, fehlen, dateien, commits, texte, struktur):
-    e = html.escape
-    head = struktur["refs"]["head_sha"]
-    stand_kurz, stand_lang = LAUF_STAND.get(lauf["stand"], (lauf["stand"], lauf["stand"]))
-    warn = ""
-    if lauf["abgelehnt"]:
-        warn += (f'<div class="warn">Abgelehnt am {e(str(lauf["abgelehnt"].get("am") or "?"))}: '
-                 f'{e(str(lauf["abgelehnt"].get("grund") or "(ohne Begründung)"))}</div>')
-    if fehlen:
-        warn += ('<div class="warn">Fehlt im Diff (Begleitdateien aus anderen Repos zeigt der Waggon noch nicht): '
-                 + ", ".join(f'<code title="{e(d["repo"])}">{e(kurzpfad(os.path.join(d["repo"], d["pfad"])))}</code>' for d in fehlen)
-                 + "</div>")
-    leer = (f'<div class="leer">Keine Unterschiede zur zuletzt angesehenen Fassung – {e(stand_lang)}.</div>'
-            if not dateien else "")
-    daten = seiten_daten(struktur, len(dateien), projekt=waggon.id, fp=lauf["fp"])
-    hilfe = ('<div class="hilfe">Klick auf Zeilennummer: Frage an Claude<br><kbd>n</kbd> nächster Waggon<br>'
-             '<kbd>←</kbd>/<kbd>→</kbd> Datei · <kbd>i</kbd> inline<br><kbd>z</kbd> zu/auf · <kbd>c</kbd> Commits</div>')
-    braucht = f' · braucht {e(lauf["braucht"])}' if lauf["braucht"] else ""
-    return diff_seite(titel=f'Lauf {e(waggon.name)}', sid=waggon.id, lesen=False, daten=daten, head=head,
-                      dateien=dateien, texte=texte, commits=commits, h1=f'⛭ {e(waggon.name)}',
-                      commits_titel="Commits seit der zuletzt angesehenen Fassung", commits_liste=commits_html(commits),
-                      nach_commits=warn, hilfe=hilfe, leer=leer,
-                      sub_vor=f'<span class="lauf-stand" title="{e(stand_lang)}">{e(stand_kurz)}</span>{braucht} · Myrling ·\n',
-                      nach_sub=f'\n<span class="sub quelle-ok" title="Fingerabdruck {e(lauf["fp"])}">· {e(kurzpfad(struktur["ordner"]))} · fp {e(lauf["fp"][:8])}</span>')
-
-
 def startseite(text="", sid=""):
     """Start: Güterbahnhof und der gemischte Zug, mit GitLab dazu ein Feld zum Öffnen eines MR. sid: Kennung der Seite,
     die nicht kam (text sagt, warum); „↻ MR-Daten“ nur, wenn sie eine Schicht tragen kann (Branch, MR ohne MR-Daten)."""
@@ -465,7 +408,7 @@ def startseite(text="", sid=""):
                if KONF["gitlab"] else '<p class="sub">Waggon im Zug wählen.</p>')
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">{ICON}<title>merge-train</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>{CSS}{CSS_REVIEW}.uebersicht{{max-width:900px;margin:30px auto;padding:0 16px}}
+<style>{CSS}{web_dateien.CSS_REVIEW}.uebersicht{{max-width:900px;margin:30px auto;padding:0 16px}}
 .uebersicht input{{width:100%;font:14px ui-monospace,monospace;padding:6px 8px;border:1px solid var(--rand);border-radius:6px;background:var(--bg);color:var(--fg)}}</style>
 <script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head>
 <body class="start"><header id="kopf">{gleise_html()}<div class="zeile"><span id="meldung"></span></div></header>

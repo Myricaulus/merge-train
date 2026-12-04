@@ -8,7 +8,7 @@ merge-train kennt für Code nur noch **eine** Art Waggon: einen Branch eines Rep
 ist eine **Schicht** auf diesem Branch: Er bringt Diskussionen, Agent-Hinweise, Review-Kommentare und „Review
 abschließen“ mit. Ohne MR bleibt es beim Diff, den Fäden und „fertig“. Ob ein Branch einen MR hat, weiß merge-train
 erst, wenn MR-Daten geholt sind („↻ MRs“, „MR-Daten holen“, `agent zeigen`): Dann schaltet die Akte des Quell-Branches
-die Kommentare der Quelle frei. Der Myrling bleibt eine eigene Art (Läufe sind
+die Kommentare der Quelle frei. Der Myrling (Plugin myrbote) bleibt eine eigene Art (Läufe sind
 Skripte, keine Branches).
 
 Warum: Zwei Arten für denselben Branch brauchen Code, der sie wieder zusammenführt (zusammenlegen, ausblenden, Verweis,

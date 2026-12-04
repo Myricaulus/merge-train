@@ -18,6 +18,7 @@
   review         Review-Kommentare, Abgleich mit GitLab, abschließen
   gespraech      Gespräch mit dem Agenten
   server         HTTP-Server: Routen und Handler
+  plugins        Plugins laden (plugins/<name>/, Einstellung plugins): Arten, Quellen, Frachtbriefe, Routen, JS/CSS
   prozess        der Server als Prozess: starten, bewachen, beenden
   instanz        --beobachten: eigene Instanz je Repo (Port, Ordner), agent-Befehle dorthin
   agent_cli      merge-train agent …
