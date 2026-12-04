@@ -28,6 +28,8 @@
 | **Wagen** | Die Zeichnung eines Waggons im Zug: Schüttgutwagen mit Ladezettel und Füllung. `wagen_fuer`, `alle_wagen` | | G, F 14 |
 | **Quelle** | Woher Waggons kommen: die Branches der Klone (`Branch`) und die Läufe des **Myrlings**. Auf der Seite einzeln schaltbar: **lokal**, **GitLab**, **Myrling**. `Quelle`, `Schalter` | | R, F 1 |
 | **Schicht** | Was ein Git-Anbieter auf einen Branch legt: bei GitLab der MR mit Diskussionen, Agent-Hinweisen, Review-Kommentaren und „Review abschließen“ (geplant GitHub). Kommt erst mit den geholten MR-Daten, Feld `gitlab` der Branch-Akte. `mr_von` | | `docs/branch-waggon.md` |
+| **Plugin** | Vorschlag: ein eigener Ordner (`src/merge_train/plugins/<name>/`) mit Code, Seite, Tests und Doku, der dem Kern über eine versionierte Schnittstelle eine Quelle, eine Schicht oder einen Frachtbrief beisteuert; eingeschaltet über `plugins` in der Einstellung. Erstes: myrbote (Läufe des Myrlings). | | `docs/plugins.md` |
+| **Frachtbrief** | Vorschlag: was ein Waggon mitführt, ohne selbst Diff zu sein: Ticket (Jira), Anlass eines Laufs, todo-Eintrag. Steht über dem Diff und am Wagen. | | `docs/plugins.md` |
 | **Art** (eines Waggons) | Wie ein Waggon gebaut ist: Kennung, Seite, Dateiname, Akten-Ordner. `BranchArt`, `MyrlingArt` | | F 1 |
 | **Fähigkeit** | Was ein Waggon kann: `review` (Kommentare nach GitLab), `fertig` (Ziel-Branch setzen), `committen` (Agent darf umsetzen statt nur antworten). `kann` | | F 2 |
 | **Akte** | JSON-Datei je Waggon (siehe Branch-Akte) mit Kommentaren, Fäden, Hinweis-Status und Abhaken. Liegt im Aktenschrank. `akte.py` | | F, R „Wo liegt was“ |
