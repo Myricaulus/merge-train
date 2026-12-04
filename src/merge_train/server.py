@@ -14,7 +14,7 @@ from .gitlab import GitLabFehler, mr_aus_kennung, mr_index, mr_liste, mr_liste_h
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, myrling_seite, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, MYRLING, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
-                      projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen)
+                      projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
 from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, seiten_struktur, stand,
@@ -354,19 +354,21 @@ def api_stand(anfrage, waggon):
     """Alle 4 s von jeder offenen Seite. veraltet: die Seite zeigt nicht mehr den neuesten Stand (seite_veraltet: neu
     gebaut, etwa von der CLI oder nach MR-Daten, bzw. mit --beobachten das Repo bewegt) → neu laden; Commit-Ansichten
     nie. meldung: Text aus im_hintergrund (z. B. „… ausgecheckt“) für die Glocke, einmal. auschecken: Hinweis, dass der
-    Quell-Branch eines MR nicht ausgecheckt ist (auscheck_hinweis), mit Knopf."""
+    Quell-Branch eines MR nicht ausgecheckt ist (auscheck_hinweis), mit Knopf. zug: Nummer des Zugs (zug_nr; ändert
+    sie sich, holt die Seite den Zug neu)."""
     seite_lebt(waggon)
     akte = akte_lesen(waggon)
     return {"stand": stand(waggon, akte), "meldung": MELDUNGEN.pop(waggon.id, None), "version": VERSION,
             "server": server_stand(), "auschecken": auscheck_hinweis(waggon, akte) if waggon.branch else None,
+            "zug": zug_nr(),
             "veraltet": bool(anfrage.seite) and not anfrage.ansicht and seite_veraltet(waggon, anfrage.seite, akte)}
 
 
 @route("GET", "api/hud", mit_schluessel=False)
 def api_hud(anfrage):
     """HUD der Startseite (ohne Review): Stand des Servers und, wenn sie zu einem Waggon gehört (z. B. „kein lokaler
-    Klon“), wer dort zuhört und Meldungen für die Glocke (wie api/stand)."""
-    d = {"server": server_stand(), "version": VERSION, "horcht": None, "kontext": None}
+    Klon“), wer dort zuhört und Meldungen für die Glocke, Nummer des Zugs (wie api/stand)."""
+    d = {"server": server_stand(), "version": VERSION, "horcht": None, "kontext": None, "zug": zug_nr()}
     try:
         waggon = schluessel_von(anfrage.daten.get("mr", ""))
     except Fehler:  # Startseite ohne Waggon

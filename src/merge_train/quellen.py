@@ -322,6 +322,11 @@ class Quelle:
         """Läuft im Hintergrund vor dem Zugbau (zug_im_hintergrund in server.py): Daten von außen holen, die wagen() dann
         gepuffert nimmt. Fehler fängt die Quelle selbst ab (wagen zeigt sie)."""
 
+    def zug_nr(self):
+        """Zahl, die bei jeder Änderung ihrer Wagen von außen wächst (neuer Lauf, neues Ticket …); darf nicht warten.
+        Die 4-s-Abfrage jeder offenen Seite fragt sie (zug_nr), ändert sich die Summe, holt die Seite den Zug neu."""
+        return 0
+
 
 class Branch(Quelle):
     """Branches in den Klonen; GitLab ist eine Schicht darauf (Feld „gitlab“ der Akte, sobald MR-Daten geholt sind)."""
@@ -453,6 +458,9 @@ class Myrling(Quelle):
             myrling.anstehend()
         except Fehler:
             pass
+
+    def zug_nr(self):
+        return myrling.liste_nr()
 
     def stand_kurz(self, waggon, branch, head, wurzel):
         return f"Lauf {waggon.myrling} · Stand {head[:8]} · Repo {wurzel}"
@@ -647,6 +655,11 @@ def vorher_holen():
     for q in QUELLEN:
         if q.an():
             q.vorher_holen()
+
+
+def zug_nr():
+    """Summe der zug_nr aller eingeschalteten Quellen (api/stand, api/hud): ändert sie sich, holt die Seite den Zug."""
+    return sum(q.zug_nr() for q in QUELLEN if q.an())
 
 
 def alle_wagen(akt=None):

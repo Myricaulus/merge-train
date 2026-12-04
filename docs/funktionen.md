@@ -133,7 +133,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 - Ort: `quellen.py` (`alle_wagen`, `wagen_eintrag`, `faeden_marke`), `seite.py`, `web/zug.js`, `web/bahnhof.js`,
   `web/zeichnungen.js`; Spec: `docs/gueterbahnhof.md`.
 - Bausteine: Zug aus dem letzten Bau, neu gebaut im Hintergrund (`zug`, `zug_im_hintergrund` in `server.py`; die Seite
-  holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`.
+  holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Neue Wagen ohne
+  Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`).
 
 ### 15. „fertig“ / „abgeben“ (lokal)
 - Ort: `fertig_moeglich` (`waggon.py`), Route `fertig` (`server.py`), `fertig`, `abgeben`, `runde_eintragen`

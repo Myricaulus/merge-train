@@ -3,7 +3,7 @@
 // abweichenden Stand), danach holt zugHolen den Zug neu bzw. bei neu_laden den neuen Stand (neuHolen). Lokal (data-l):
 // zug.js liefert den zuletzt gebauten Zug; baut der Server ihn im Hintergrund neu (nachladen), fragt die Seite ihn
 // noch einmal, sobald er fertig ist. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
-// Braucht von App: waggon, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten). Stellt bereit: zugHolen.
+// Braucht von App: waggon, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten). Stellt bereit: zugHolen, zugNrPruefen.
 (() => {
   const {waggon} = App;
   const mitGitlab = !!document.querySelector('#bahnhof button[data-g]');
@@ -162,5 +162,12 @@
       f();
     }
   }
-  App.zugHolen = zugHolen;
+  let zugNr = null;
+  function zugNrPruefen(nr) {
+    // Nummer des Zugs aus der 4-s-Abfrage (api/stand, api/hud): ändert sie sich, kommt der Zug neu (neuer Lauf u. ä.)
+    if (nr == null || nr === zugNr) return;
+    if (zugNr != null) zugHolen();
+    zugNr = nr;
+  }
+  Object.assign(App, {zugHolen, zugNrPruefen});
 })();

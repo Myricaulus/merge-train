@@ -1,7 +1,8 @@
 // Diff-Seiten: Stellwerk-HUD im Kopf (rechts neben der Schurre): Server-LED, Stand von merge-train, Zähler, wer zuhört,
 // Kontext-Füllstand der Agenten-Session. Auch auf der Startseite (Güterbahnhof, auch mit Fehler wie „kein lokaler
-// Klon“): ohne review.js fragt es selbst alle 4 s api/hud (Server, wer zuhört) und zeigt keine Zähler.
-// Braucht von App: el, aufdecken, kann, waggon, melden, serverWeg, review (nur Diff-Seiten). Stellt bereit: hudZeichnen, serverLed, serverStandSetzen.
+// Klon“): ohne review.js fragt es selbst alle 4 s api/hud (Server, wer zuhört, Nummer des Zugs) und zeigt keine Zähler.
+// Braucht von App: el, aufdecken, kann, waggon, melden, serverWeg, review (nur Diff-Seiten), zugNrPruefen (nur
+// Startseite). Stellt bereit: hudZeichnen, serverLed, serverStandSetzen.
 (() => {
   const {el} = App;
   const ohneReview = {kommentare: [], hinweise: [], faeden: [], horcht: null, kontext: null};
@@ -227,6 +228,7 @@
         if (version && d.version !== version) return location.reload(); // neuer Server
         version = d.version;
         if (d.meldung) App.melden(d.meldung);
+        App.zugNrPruefen(d.zug);
         ohneReview.horcht = d.horcht;
         ohneReview.kontext = d.kontext;
         ledZustand = 'an';

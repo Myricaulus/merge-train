@@ -1,8 +1,9 @@
 // Diff-Seiten: Review-Kommentare, Agent-Hinweise (drafts) und Gesprächsfäden an den Zeilen; Eingabefelder, Senden,
-// Abschließen; fragt alle 4 s den Stand ab (neue Daten, neuer Stand: neuHolen, neuer Server). Braucht von App: waggon, kann,
+// Abschließen; fragt alle 4 s den Stand ab (neue Daten, neuer Stand: neuHolen, neue Nummer des Zugs: zugNrPruefen,
+// neuer Server). Braucht von App: waggon, kann,
 // el, uhrzeit, melden, meldung, serverWeg, dateien, dateiLinks, kopfhoeheSetzen, aus diff.js waggonAbfrage, nurLesen,
 // seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe; später geladen:
-// hudZeichnen, serverLed, serverStandSetzen (hud.js), zugHolen (bahnhof.js), neuHolen (tausch.js). Stellt bereit: review (Daten der Seite),
+// hudZeichnen, serverLed, serverStandSetzen (hud.js), zugHolen, zugNrPruefen (bahnhof.js), neuHolen (tausch.js). Stellt bereit: review (Daten der Seite),
 // zeichnen, STAENDE, werZeichen, direkt, fadenErledigen, kommentarAktion, reviewLaden.
 (() => {
   const {
@@ -1317,6 +1318,7 @@
         if (d.version && waggon.version && d.version !== waggon.version)
           return neuLaden('merge-train wurde aktualisiert – Seite neu geladen');
         if (d.veraltet) App.neuHolen();
+        App.zugNrPruefen(d.zug);
         App.serverLed('an');
         if (d.stand && (d.stand !== review.stand || App.meldung.textContent === App.serverWeg)) laden();
       })

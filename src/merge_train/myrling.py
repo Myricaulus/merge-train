@@ -18,7 +18,7 @@ FRISCH = 5  # so viele Sekunden gilt eine Antwort des Befehls als aktuell (Seite
 
 
 _SPERRE = threading.Lock()
-_STAND = {"zeit": 0.0, "laeufe": None, "fehler": None}
+_STAND = {"zeit": 0.0, "laeufe": None, "fehler": None, "nr": 0}  # nr: zählt, wie oft sich die Liste geändert hat
 _FERTIG = threading.Event()
 _FERTIG.set()
 
@@ -77,6 +77,8 @@ def _holen():
             laeufe = [lauf_pruefen(x) for x in json.loads(r.stdout or "[]")]
         except (ValueError, TypeError) as e:
             raise Fehler(f"{os.path.basename(befehl()[0])} --anstehend --json: unerwartete Ausgabe ({e})")
+        if laeufe != _STAND["laeufe"]:
+            _STAND["nr"] += 1
         _STAND.update(zeit=time.time(), laeufe=laeufe, fehler=None)
     except Fehler as e:
         _STAND.update(zeit=time.time(), fehler=str(e))  # alte Liste bleibt stehen
@@ -102,6 +104,19 @@ def anstehend(frisch=FRISCH):
     if _STAND["laeufe"] is None:
         raise Fehler(_STAND["fehler"] or "Myrling: keine Liste der anstehenden Läufe")
     return _STAND["laeufe"]
+
+
+def liste_nr():
+    """Für Quelle.zug_nr (die 4-s-Abfrage jeder offenen Seite): holt die Liste im Hintergrund neu, wenn sie älter als
+    FRISCH ist (wartet nicht), und gibt zurück, wie oft sie sich schon geändert hat (neuer oder weggefallener Lauf,
+    Sichtung, neue Fassung)."""
+    with _SPERRE:
+        los = _FERTIG.is_set() and (_STAND["laeufe"] is None or time.time() - _STAND["zeit"] > FRISCH)
+        if los:
+            _FERTIG.clear()
+    if los:
+        threading.Thread(target=_holen, daemon=True).start()
+    return _STAND["nr"]
 
 
 def gepuffert():
