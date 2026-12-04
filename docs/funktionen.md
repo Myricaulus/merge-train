@@ -132,6 +132,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 - Achsen: Quelle, Marke am Wagen, Knopf im Leitstand.
 - Ort: `quellen.py` (`alle_wagen`, `wagen_eintrag`, `faeden_marke`), `seite.py`, `web/zug.js`, `web/bahnhof.js`,
   `web/zeichnungen.js`; Spec: `docs/gueterbahnhof.md`.
+- Bausteine: Zug aus dem letzten Bau, neu gebaut im Hintergrund (`zug`, `zug_im_hintergrund` in `server.py`; die Seite
+  holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`.
 
 ### 15. „fertig“ / „abgeben“ (lokal)
 - Ort: `fertig_moeglich` (`waggon.py`), Route `fertig` (`server.py`), `fertig`, `abgeben`, `runde_eintragen`

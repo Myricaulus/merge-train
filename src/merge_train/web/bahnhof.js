@@ -1,8 +1,8 @@
 // Güterbahnhof: Leitstand-Knöpfe der eingeschalteten Quellen. Der Zug kommt aus /zug.js (gemischt, ohne
 // GitLab-Anfrage); GitLab wird nur auf Knopfdruck gefragt (data-g, auch „⇣ lokal aktualisieren“/„⇡ pushen“ in der Meldung zum
 // abweichenden Stand), danach holt zugHolen den Zug neu bzw. bei neu_laden den neuen Stand (neuHolen). Lokal (data-l):
-// zug.js. Holt der Server dabei die Läufe des Myrlings im Hintergrund (nachladen), fragt die Seite den Zug
-// noch einmal, sobald sie da sind. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
+// zug.js liefert den zuletzt gebauten Zug; baut der Server ihn im Hintergrund neu (nachladen), fragt die Seite ihn
+// noch einmal, sobald er fertig ist. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
 // Braucht von App: waggon, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten). Stellt bereit: zugHolen.
 (() => {
   const {waggon} = App;

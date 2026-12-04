@@ -104,24 +104,6 @@ def anstehend(frisch=FRISCH):
     return _STAND["laeufe"]
 
 
-def im_hintergrund_holen():
-    """Für das Laden einer Seite (zug.js): veraltete Liste im Hintergrund neu holen. True, wenn gerade geholt wird – die
-    Seite fragt dann den Zug mit warten=1 nach (anstehend_warten)."""
-    with _SPERRE:
-        if _STAND["laeufe"] is not None and time.time() - _STAND["zeit"] <= FRISCH:
-            return not _FERTIG.is_set()
-        if not _FERTIG.is_set():
-            return True
-        _FERTIG.clear()
-    threading.Thread(target=_holen, daemon=True).start()
-    return True
-
-
-def anstehend_warten(zeit=60):
-    """Wartet, bis ein laufendes Holen fertig ist (api/zug?warten=1)."""
-    _FERTIG.wait(zeit)
-
-
 def gepuffert():
     """Die zuletzt geholte Liste ohne zu fragen (None: noch nie geholt) und der letzte Fehler."""
     return _STAND["laeufe"], _STAND["fehler"]

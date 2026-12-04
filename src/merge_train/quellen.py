@@ -318,6 +318,10 @@ class Quelle:
         """Was der Waggon kann (Waggon.kann)."""
         return {"review": False, "fertig": False, "committen": True}
 
+    def vorher_holen(self):
+        """Läuft im Hintergrund vor dem Zugbau (zug_im_hintergrund in server.py): Daten von außen holen, die wagen() dann
+        gepuffert nimmt. Fehler fängt die Quelle selbst ab (wagen zeigt sie)."""
+
 
 class Branch(Quelle):
     """Branches in den Klonen; GitLab ist eine Schicht darauf (Feld „gitlab“ der Akte, sobald MR-Daten geholt sind)."""
@@ -389,7 +393,7 @@ class Branch(Quelle):
 
 
 def myrling_wagen(akt=None):
-    """Ein Waggon je anstehendem Lauf (myrling.anstehend; zug.js holt die Liste im Hintergrund neu). Die Statistik
+    """Ein Waggon je anstehendem Lauf (myrling.anstehend; vorher_holen holt die Liste im Hintergrund neu). Die Statistik
     kommt aus dem Diff Basis → Stand; abgelehnte warten auf eine neue Fassung."""
     laeufe, _ = myrling.gepuffert()
     if laeufe is None:
@@ -443,6 +447,12 @@ class Myrling(Quelle):
 
     def wagen(self, akt=None):
         return myrling_wagen(akt)
+
+    def vorher_holen(self):
+        try:
+            myrling.anstehend()
+        except Fehler:
+            pass
 
     def stand_kurz(self, waggon, branch, head, wurzel):
         return f"Lauf {waggon.myrling} · Stand {head[:8]} · Repo {wurzel}"
@@ -630,6 +640,13 @@ def schluessel_von(sid):
     if not quelle(waggon).an():
         raise Fehler(f"Quelle {quelle(waggon).name} ist abgeschaltet")
     return waggon
+
+
+def vorher_holen():
+    """Hook vorher_holen aller eingeschalteten Quellen (im Hintergrund vor dem Zugbau)."""
+    for q in QUELLEN:
+        if q.an():
+            q.vorher_holen()
 
 
 def alle_wagen(akt=None):

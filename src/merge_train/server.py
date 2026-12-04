@@ -13,9 +13,8 @@ from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import GitLabFehler, mr_aus_kennung, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, myrling_seite, seiten_teile, startseite
-from .myrling import anstehend_warten, im_hintergrund_holen
 from .quellen import (BRANCH, GITLAB, LOKAL, MYRLING, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
-                      projekt_einstellen, projekt_einstellung, quelle, schluessel_von)
+                      projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
 from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, seiten_struktur, stand,
@@ -270,16 +269,60 @@ def projekt_seite_liefern(anfrage):
 
 # ---- GET: Daten der Seite
 
+# Der Zug dauert mit vielen Projekten rund eine Sekunde (git je Repo). zug.js steht blockierend im Kopf jeder Seite:
+# es liefert den zuletzt gebauten Zug sofort und baut ihn im Hintergrund neu (vorher holen die Quellen, was sie von außen
+# brauchen: Quelle.vorher_holen); die Seite holt den frischen dann mit api/zug?warten=1 (nachladen). Nur ohne gebauten
+# Zug (erster Aufruf) baut zug.js selbst.
+_ZUG = {"wagen": None, "akt": None}
+_ZUG_SPERRE = threading.Lock()
+_ZUG_FERTIG = threading.Event()
+_ZUG_FERTIG.set()
+
+
+def zug_bauen(akt):
+    wagen = alle_wagen(akt)
+    _ZUG.update(wagen=wagen, akt=akt)
+    return wagen
+
+
+def zug_im_hintergrund(akt):
+    """vorher_holen der Quellen und Zug in einem Faden neu bauen; läuft schon einer, nichts Neues."""
+    with _ZUG_SPERRE:
+        if not _ZUG_FERTIG.is_set():
+            return
+        _ZUG_FERTIG.clear()
+
+    def bauen():
+        try:
+            vorher_holen()
+            zug_bauen(akt)
+        finally:  # ein Fehler steht im Server-Log (threading), der nächste Aufruf baut neu
+            _ZUG_FERTIG.set()
+    threading.Thread(target=bauen, daemon=True).start()
+
+
 @route("GET", "zug.js", mit_schluessel=False)
 @route("GET", "api/zug", mit_schluessel=False)
 def zug(anfrage):
-    """Der gemischte Zug aller eingeschalteten Quellen. Myrling: zug.js (Laden einer Seite) holt dessen Liste im
-    Hintergrund neu (nachladen: die Seite fragt dann api/zug?warten=1), api/zug nimmt die zuletzt geholte."""
-    nachladen = anfrage.pfad == "zug.js" and MYRLING.an() and im_hintergrund_holen()
-    if anfrage.pfad == "api/zug" and anfrage.daten.get("warten") and MYRLING.an():
-        anstehend_warten()
-    d = {"wagen": alle_wagen(anfrage.daten.get("akt")), "zeit": mr_liste()[1] if GITLAB.an() else None,
-         "nachladen": bool(nachladen)}
+    """Der gemischte Zug aller eingeschalteten Quellen. zug.js (Laden einer Seite): der zuletzt gebaute sofort, neu gebaut
+    im Hintergrund (nachladen: die Seite fragt dann api/zug?warten=1, das auf ihn wartet und ihn liefert). api/zug:
+    frisch gebaut (nach einer Aktion), mit dem, was die Quellen zuletzt geholt haben."""
+    akt = anfrage.daten.get("akt")
+    nachladen = False
+    if anfrage.pfad == "zug.js":
+        wagen = _ZUG["wagen"]
+        if wagen is None:
+            wagen = zug_bauen(akt)
+        else:
+            zug_im_hintergrund(akt)
+            nachladen = True
+    elif anfrage.daten.get("warten"):
+        _ZUG_FERTIG.wait(60)
+        fertig = _ZUG_FERTIG.is_set() and _ZUG["akt"] == akt and _ZUG["wagen"] is not None
+        wagen = _ZUG["wagen"] if fertig else zug_bauen(akt)
+    else:
+        wagen = zug_bauen(akt)
+    d = {"wagen": wagen, "zeit": mr_liste()[1] if GITLAB.an() else None, "nachladen": nachladen}
     if anfrage.pfad == "api/zug":
         return d
     return Antwort(200, "window.MR_ZUG=" + json.dumps(d, ensure_ascii=False) + ";", "text/javascript; charset=utf-8")
