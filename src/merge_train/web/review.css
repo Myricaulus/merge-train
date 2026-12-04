@@ -102,7 +102,7 @@ details.kliste>div{max-height:30vh;overflow-y:auto;overflow-x:hidden}
 #feedback,#starten,#prompt{font:13px system-ui,sans-serif;padding:3px 10px;border-radius:6px;border:1px solid var(--tn);background:var(--bg);color:var(--tn);cursor:pointer}
 #feedback:not(:disabled){background:var(--tn);color:var(--bg)}
 .gs .msg:has(textarea){width:100%;max-width:none}
-.kopfknoepfe{margin-left:auto;display:flex;gap:8px;align-items:center} .kopfknoepfe #fertig,.kopfknoepfe #abschliessen{margin-left:0}
+.kopfknoepfe{margin-left:auto;display:flex;gap:8px;align-items:center} #knoepfe-mehr{display:contents} .kopfknoepfe #fertig,.kopfknoepfe #abschliessen{margin-left:0}
 label.sofort{font-size:12px;color:var(--muted);margin-right:6px;cursor:pointer;user-select:none} label.sofort input{vertical-align:middle;margin:0 3px 0 0}
 .kbox.gs .unten{text-align:right;margin-top:4px} .kbox.gs:has(textarea) .unten{display:none}
 details.kliste>summary .stfilter{float:right;display:flex;align-items:center;gap:1px;height:1lh} details.kliste>summary .stfilter button{display:inline-flex;align-items:center;gap:2px;height:16px;font:11px/1 system-ui,sans-serif;padding:0 2px;border:1px solid var(--p);border-radius:4px;background:var(--bg);color:var(--fg);cursor:pointer} details.kliste>summary .stfilter button.aus{border-color:var(--rand);color:var(--muted);opacity:.6}

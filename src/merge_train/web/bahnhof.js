@@ -3,7 +3,7 @@
 // abweichenden Stand), danach holt zugHolen den Zug neu bzw. bei neu_laden den neuen Stand (neuHolen). Lokal (data-l):
 // zug.js liefert den zuletzt gebauten Zug; baut der Server ihn im Hintergrund neu (nachladen), fragt die Seite ihn
 // noch einmal, sobald er fertig ist. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
-// Braucht von App: waggon, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten). Stellt bereit: zugHolen, zugNrPruefen.
+// Braucht von App: waggon, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten), knoepfeEinrichten. Stellt bereit: zugHolen, zugNrPruefen.
 (() => {
   const {waggon} = App;
   const mitGitlab = !!document.querySelector('#bahnhof button[data-g]');
@@ -68,7 +68,6 @@
   });
   // „MR erstellen“ (lokaler Waggon, docs/ein-waggon.md Schritt 2): erst fragt der Server GitLab nach einem MR zum Branch
   // (gibt es einen, übernimmt er ihn), sonst Rückfrage mit Ziel-Branch, Titel, Beschreibung und was gepusht wird
-  const mrKnopf = document.getElementById('mrerstellen');
   function mrFertig(d) {
     if (!d.ok) return App.melden(d.text || 'MR nicht erstellt');
     try {
@@ -129,23 +128,28 @@
     d.showModal();
     titel.focus();
   }
-  if (mrKnopf)
-    mrKnopf.addEventListener('click', () => {
-      mrKnopf.disabled = true;
-      App.melden('frage GitLab nach einem MR zum Branch …');
-      gitlabPost({aktion: 'mrplanen'})
-        .then(d => {
-          mrKnopf.disabled = false;
-          if (d.ok && d.vorschlag) {
-            App.melden('');
-            mrDialog(d.vorschlag);
-          } else mrFertig(d);
-        })
-        .catch(() => {
-          mrKnopf.disabled = false;
-          App.melden(App.serverWeg);
-        });
-    });
+  function mrKnopfEinrichten() {
+    const mrKnopf = document.getElementById('mrerstellen');
+    if (mrKnopf)
+      mrKnopf.addEventListener('click', () => {
+        mrKnopf.disabled = true;
+        App.melden('frage GitLab nach einem MR zum Branch …');
+        gitlabPost({aktion: 'mrplanen'})
+          .then(d => {
+            mrKnopf.disabled = false;
+            if (d.ok && d.vorschlag) {
+              App.melden('');
+              mrDialog(d.vorschlag);
+            } else mrFertig(d);
+          })
+          .catch(() => {
+            mrKnopf.disabled = false;
+            App.melden(App.serverWeg);
+          });
+      });
+  }
+  App.knoepfeEinrichten.push(mrKnopfEinrichten);
+  mrKnopfEinrichten();
   // Himmel rutscht weg (#kopf klebt bei top:-96px): Kulisse um bis zu 36 px nach unten schieben, Horizont landet am
   // Unterrand
   {

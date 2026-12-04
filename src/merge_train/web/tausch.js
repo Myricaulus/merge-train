@@ -2,10 +2,11 @@
 // (data-schluessel) bleibt im DOM samt aufgeklapptem Kontext, Feldern und Haken, geänderte und neue Dateien kommen
 // dazu, weggefallene gehen. Eine geänderte oder weggefallene Datei mit offenem Eingabefeld wartet (Marke im Kopf), bis
 // das Feld zu ist. Danach: Einrichtung der neuen Dateien, Haken, Boxen, Rahmen um das Neue; die oberste sichtbare Zeile
-// bleibt, wo sie war. Fehlt der Seite eine Datei, von der der Server annahm, sie habe sie, holt sie alle noch einmal
+// bleibt, wo sie war. Bringt der Tausch andere Knöpfe der Quelle (knoepfe_mehr), werden sie neu verdrahtet
+// (App.knoepfeEinrichten). Fehlt der Seite eine Datei, von der der Server annahm, sie habe sie, holt sie alle noch einmal
 // (alle=1). Ganz neu geladen wird nur bei neuer Version (oder wenn der Waggon jetzt anderes kann).
 // Braucht von App: waggon, el, melden, dateien, dateiEinrichten, dateienNeu, kopfhoeheSetzen, reviewLaden, hakenLaden,
-// einrahmen, zugHolen, waggonAbfrage. Ersetzt: neuHolen.
+// einrahmen, zugHolen, waggonAbfrage, knoepfeEinrichten. Ersetzt: neuHolen.
 (() => {
   const {el, waggon, dateien} = App;
   const wartend = new Map(), // Schlüssel der neuen Fassung → ihre Datei, solange die alte ein offenes Feld hat
@@ -17,6 +18,20 @@
     const t = document.createElement('template');
     t.innerHTML = h;
     return t.content;
+  }
+  // Knöpfe der Quelle (knoepfe_mehr), wie der Browser sie aus dem HTML des Servers liest: neu nur, wenn sie sich ändern
+  const knoepfeMehr = document.getElementById('knoepfe-mehr'),
+    normal = h => {
+      const t = document.createElement('template');
+      t.innerHTML = h;
+      return t.innerHTML;
+    };
+  let knoepfeStand = knoepfeMehr && normal(knoepfeMehr.innerHTML.replace(/<!--\/?teil:knoepfe_mehr-->/g, ''));
+  function knoepfeTauschen(html) {
+    if (!knoepfeMehr || html == null || normal(html) === knoepfeStand) return;
+    knoepfeStand = normal(html);
+    knoepfeMehr.replaceChildren(ausHtml(html));
+    App.knoepfeEinrichten.forEach(f => f());
   }
   /** Oberste sichtbare Zeile unter dem Kopf (Datei + data-b) und ihr Abstand zum Fensterrand. */
   function anker() {
@@ -126,6 +141,7 @@
     const liste = document.getElementById('liste');
     liste.replaceChildren(liste.querySelector('h2'), ausHtml(r.liste));
     Object.assign(waggon, r.mr);
+    knoepfeTauschen(r.knoepfe_mehr);
     App.dateienNeu();
     einrichten.forEach(App.dateiEinrichten);
     App.hakenLaden(einrichten);

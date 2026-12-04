@@ -306,10 +306,12 @@ def branch_html(w, projekt, kopf, dateien, commits, texte, struktur):
 
 
 def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, commits_titel, commits_liste, fertig_titel="",
-               nach_h1="", sub_vor="", nach_sub="", unter_commits="", nach_commits="", hilfe="", leer="", knoepfe_mehr=""):
+               nach_h1="", sub_vor="", nach_sub="", unter_commits="", nach_commits="", hilfe="", leer="", knoepfe_mehr="",
+               liste_mehr=""):
     """Die eine Diff-Seite für alle Quellen: Güterbahnhof im Kopf, Titelzeile, Commits, Seitenleiste mit Kommentaren und
     Dateiliste, Diff. Die Knöpfe richten sich danach, was der Waggon kann (Quelle), weitere bringt die Quelle mit
-    (knoepfe_mehr, etwa „MR erstellen“), die Titelzeile liefert die Quelle."""
+    (knoepfe_mehr, etwa „MR erstellen“; ein Teil für den Tausch, verdrahtet über App.knoepfeEinrichten), die Titelzeile
+    liefert die Quelle. liste_mehr steht unter der Dateiliste (etwa Dateien ohne Diff)."""
     kann = Waggon.aus_id(sid).kann
     plus = sum(d["plus"] for d in dateien); minus = sum(d["minus"] for d in dateien)
     knoepfe = ('<button id="feedback" hidden disabled title="Entwürfe (Fragen/Wünsche) an den Agenten schicken – bleiben privat">'
@@ -319,7 +321,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
                '<button id="starten" hidden title="Konsole mit dem Agenten im Klon öffnen (todo los)">▶ Session starten</button>\n'
                '<button id="abmelden" hidden title="Zuhören beenden: die Session bekommt davon nichts mit (kein Request). '
                'Wieder zuhören: der Session „hör zu“ sagen">🎧 ✕</button>')
-    knoepfe += "\n" + knoepfe_mehr if knoepfe_mehr else ""
+    knoepfe += f'\n<span id="knoepfe-mehr">{teil("knoepfe_mehr", knoepfe_mehr)}</span>'
     if kann["fertig"]:
         knoepfe += f'\n<button id="fertig"{" hidden" if lesen else ""} title="{fertig_titel}">fertig ✓</button>'
     if kann["review"]:
@@ -335,7 +337,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
 <span class="kopfknoepfe">{knoepfe}</span></div>
 <details id="commits"><summary>{commits_titel}</summary>{teil("commits", f'<div class="liste">{commits_liste}</div>{unter_commits}')}</details><div id="nachcommits">{teil("nach_commits", nach_commits)}</div></header>
 <div class="rahmen"><aside class="seite"><div class="box">{hilfe}<details id="kliste" class="kliste" open hidden><summary>GitLab-Kommentare</summary><div></div></details><details id="kliste-gl" class="kliste" open hidden><summary>GitLab-Diskussionen</summary><div></div></details><details id="kliste-ki" class="kliste" open hidden><summary>KI-Threads</summary><div></div></details></div>
-<nav id="liste"><h2>Dateien ({len(dateien)})</h2>{teil("liste", "".join(dateiliste_html(dateien)))}</nav></aside>
+<nav id="liste"><h2>Dateien ({len(dateien)})</h2>{teil("liste", "".join(dateiliste_html(dateien)) + liste_mehr)}</nav></aside>
 <main>{teil("leer", leer)}{teil("dateien", dateien_html(dateien, texte))}</main></div>
 <script>const MR={daten};{JS}</script></body></html>"""
 
@@ -351,7 +353,7 @@ _DATEI_ANFANG = re.compile(r'<details open class="datei" [^>]*data-schluessel="(
 
 def seiten_teile(pfad):
     """Die Teile (teil) einer gebauten Diff-Seite und MR (const MR) für den Tausch: {mr, titel, commits, nach_commits,
-    liste, leer, dateien: [(schluessel, html)]}. Code steht im HTML escapet, die Marker kommen darin nicht vor."""
+    knoepfe_mehr, liste, leer, dateien: [(schluessel, html)]}. Code steht im HTML escapet, die Marker kommen darin nicht vor."""
     roh = open(pfad, encoding="utf-8").read()
     teile = dict(_TEIL.findall(roh))
     alle = teile.pop("dateien", "")

@@ -7,6 +7,9 @@ const App = {
   kann: MR.kann || {},
   meldung: document.getElementById('meldung'),
   serverWeg: 'merge-train-Server nicht erreichbar – versucht es weiter …',
+  /** Verdrahten die Knöpfe einer Quelle im Kopf (knoepfe_mehr): jedes Skript trägt seine Funktion ein und ruft sie
+   *  selbst einmal; tausch.js ruft alle, wenn ein Tausch die Knöpfe neu bringt. */
+  knoepfeEinrichten: [],
   /** Meldung im Kopf. toasts.js (Seiten mit Diff) ersetzt das durch Toasts. */
   melden(text) {
     App.meldung.textContent = text || '';

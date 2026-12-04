@@ -38,7 +38,7 @@ Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
 - Branch ohne MR, „MR erstellen“: `mr_quellbranch`, `mr_vorschlag`, `mr_planen`, `mr_erstellen` (`quellen.py`),
   `gitlab_klon`, `mrs_zum_branch`, `mr_anlegen`, `mr_uebernehmen` (`gitlab.py`), `branch_pushen(neu=True)`, Aktionen
   `mrplanen`/`mrerstellen` an `api/gitlab`, Dialog in `web/bahnhof.js`. Weitere Knöpfe einer Quelle im Kopf:
-  `knoepfe_mehr` an `diff_seite`.
+  `knoepfe_mehr` an `diff_seite` (Tausch-Teil; verdrahtet von einer Funktion in `App.knoepfeEinrichten`).
 
 ### 2. Fähigkeiten je Waggon (`kann`)
 `review`, `fertig`, `committen`.
@@ -62,6 +62,8 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
   `App.dateienNeu` (dieselben Arrays `App.dateien`/`App.dateiLinks`). Neuer Stand ohne Neuladen: `App.neuHolen`
   (`web/tausch.js`, sonst `location.reload`), Route `api/diff` aus den Teilen der Seite (`teil`, `seiten_teile`),
   Schlüssel je Datei `datei_schluessel` (`diff_html.py`), Rahmen `App.einrahmen` (`web/beobachten.js`, `neue_zeilen`).
+  Freie Plätze für eine Quelle in `diff_seite`: `sub_vor`, `nach_sub`, `nach_commits`, `knoepfe_mehr`, `liste_mehr`
+  (unter der Dateiliste), `leer`, `hilfe`.
 - Erweitern: Filtergruppen (etwa FE/BE) als weitere Zeilen im Filtermenü.
 
 ### 5. Ansichten eines Waggons
