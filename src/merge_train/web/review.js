@@ -327,9 +327,11 @@
         )
       : null;
     const agent = k.finding ? el('span', {class: 'badge b-agent'}, 'aus ' + (k.agent || 'Agent') + ' ' + k.finding) : null;
-    const zu = k.zu
-      ? el('span', {class: 'badge', title: ZU_TITEL}, '✎ zum GitLab-Kommentar')
-      : null;
+    const zu = !k.zu
+      ? null
+      : k.zu.startsWith('d:')
+        ? el('span', {class: 'badge', title: ZU_DISKUSSION_TITEL}, '💬 zur GitLab-Diskussion')
+        : el('span', {class: 'badge', title: ZU_TITEL}, '✎ zum GitLab-Kommentar');
     const ort = !mitOrt
       ? null
       : k.fremd
@@ -348,7 +350,7 @@
     const sa = sieheAuch(k.see_also);
     if (sa) box.append(sa);
     if (offen && k.nachrichten.length > 1) box.append(el('div', {class: 'unten'}, antw())); // auch unten (lange Fäden)
-    if (k.ziel === 'gitlab' && k.kommentar) angehaengt(box, ['k:' + k.kommentar], kn); // eigener, veröffentlicht
+    if (k.ziel === 'gitlab') angehaengt(box, zuSchluessel.diskussion(k), kn, ZU_DISKUSSION_TITEL);
     return box;
   }
   /** Diskussion, deren Zeile sich seitdem geändert hat (lokal im Arbeitsstand): steht etwa an ihrer Stelle, mit dem
@@ -376,15 +378,20 @@
   const ZU_TITEL =
     'Wunsch an den Agenten zu diesem GitLab-Kommentar: er ändert den Kommentartext (als neuen Agent-Hinweis zum ' +
     'Übernehmen) und antwortet nur, wenn du nach einer Erklärung fragst – geht nicht nach GitLab';
+  const ZU_DISKUSSION_TITEL =
+    'Frage an den Agenten zu dieser GitLab-Diskussion: er antwortet hier oder schlägt auf Wunsch eine Antwort vor ' +
+    '(als Agent-Hinweis zum Übernehmen) – geht nicht nach GitLab';
   /** Schlüssel, unter denen Fäden an einem GitLab-Kommentar hängen (Faden.zu): Review-Kommentar k:<id>, Hinweis
-   *  h:<key> – ein übernommener Hinweis gehört zu seinem Kommentar. */
+   *  h:<key> – ein übernommener Hinweis gehört zu seinem Kommentar –, GitLab-Diskussion d:<id> (eigene wie fremde;
+   *  ältere Fäden an einer eigenen hängen an ihrem Kommentar k:<id>). Neue Fäden bekommen den ersten Schlüssel. */
   const zuSchluessel = {
     kommentar: k => ['k:' + k.id].concat(k.hinweis ? ['h:' + k.hinweis] : []),
     hinweis: h => ['h:' + h.key],
-    diskussion: k => (k.kommentar ? ['k:' + k.kommentar] : [])
+    diskussion: k => ['d:' + k.diskussion].concat(k.kommentar ? ['k:' + k.kommentar] : [])
   };
-  /** Fäden zu diesem GitLab-Kommentar unter die Box, dazu der Knopf „💬 an Agent“ in kn (neuer Faden mit zu). */
-  function angehaengt(box, schluessel, kn) {
+  /** Fäden zu diesem GitLab-Kommentar unter die Box, dazu der Knopf „💬 an Agent“ in kn (neuer Faden mit zu; titel:
+   *  was der Agent damit tut, Standard ZU_TITEL). */
+  function angehaengt(box, schluessel, kn, titel = ZU_TITEL) {
     const fs = faeden().filter(f => schluessel.includes(f.zu));
     if (fs.length) box.append(el('div', {class: 'anhang'}, ...fs.map(f => fadenBox(f, false))));
     if (!kn || nurLesen) return;
@@ -395,7 +402,7 @@
       el(
         'button',
         {
-          title: ag.length ? ZU_TITEL : KEIN_AGENT,
+          title: ag.length ? titel : KEIN_AGENT,
           disabled: ag.length ? null : '',
           onclick: () => {
             const b = el('div', {class: 'kbox km'});
@@ -407,7 +414,7 @@
               '',
               neu(ag[0]),
               () => b.remove(),
-              ag.slice(1).map(n => ['an ' + n, neu(n), ZU_TITEL]),
+              ag.slice(1).map(n => ['an ' + n, neu(n), titel]),
               true,
               'an ' + ag[0]
             );

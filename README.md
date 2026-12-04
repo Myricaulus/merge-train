@@ -289,6 +289,12 @@ abgeschickt (oder gesammelt und später per `agent feedback` abgeholt). `feedbac
 daneben. Danach hängt der Faden am draft und ist erledigt, ohne Antwort. Antworten schreibt der Agent nur, wenn man um
 eine Erklärung bittet („erklär mir …“).
 
+An jeder GitLab-Diskussion, eigener wie fremder (etwa der Reviewerin im eigenen MR), steht ebenfalls **„💬 an Agent“**:
+für eine Frage zur Diskussion („was meint sie?“, „hat sie recht?“). Umformulieren lässt sich nur, was noch nicht in
+GitLab steht (draft, staged); ist ein Kommentar dort, geht es um die Antwort. `feedback` zeigt die ganze Diskussion als Ziel, der Agent
+antwortet im Faden. Soll er eine Antwort für GitLab schreiben, legt `agent kommentar <Faden-id> "…"` sie als
+Antwortentwurf an, den man als Antwort in die Diskussion übernimmt; der Faden ist dann erledigt.
+
 **Wer schreibt:** Auf der Seite steht der Name des Agenten (Antworten, Threads, Hinweise). merge-train erkennt ihn aus
 der Umgebung (Claude Code, Cursor, Gemini CLI, Codex, `AI_AGENT`). Andere stellen sich mit `--als "Copilot (Claude Sonnet 4.5)"`
 vor oder setzen `MERGE_TRAIN_AGENT`. Ohne Namen lehnen `thread`, `horchen` und `kommentar` ab, `antworten` nimmt den

@@ -85,11 +85,11 @@ Grundlage für mitwandernde Fäden, Commit-Ansichten, fremde Diskussionen.
 - Erweitern: Dateien aus einem anderen Repo (etwa Begleitdateien eines Laufs) über `inhalt` anschließen.
 
 ### 8. Gespräch mit Agenten (Fäden)
-Fäden an Zeile, Bereich, GitLab-Kommentar oder allgemein; Agent holt ab, antwortet, legt eigene Threads an.
+Fäden an Zeile, Bereich, GitLab-Kommentar (draft/staged), GitLab-Diskussion (eigene wie fremde) oder allgemein; Agent holt ab, antwortet, legt eigene Threads an.
 - Achsen: Quelle (`kann.committen`, `Quelle.prompt`; beim eigenen MR laut `eigener_mr` darf der Agent umsetzen), Agent,
   Faden-Aktion, Ort.
 - Ort: `gespraech.py`, `agent_cli.py` (`status_ausgeben`, `feedback`, `antworten`, `thread`, `agent_name`), Route
-  `api/gespraech`, `web/review.js`; Faden an Kommentar: `faden_zu`/`faden_ziel`, nach neuem Text eines drafts
+  `api/gespraech`, `web/review.js`; Faden an Kommentar oder Diskussion (`zu` = `k:`/`h:`/`d:`): `faden_zu`/`faden_ziel`, nach neuem Text eines drafts
   `faeden_umhaengen` (der key hängt am Text).
 - Erweitern: neue Einrichtungs-Prüfung für `status` = Zeile in `einrichtung_teile`; neuer Harness in
   `AGENT_UMGEBUNG`; Befehlsübersicht in `completions/merge-train.fish` mitpflegen.

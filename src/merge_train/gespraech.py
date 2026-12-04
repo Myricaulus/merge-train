@@ -12,7 +12,7 @@ from .ansichten import ansicht_lesen
 from .seite import ansicht_struktur
 from .quellen import quelle
 from .zuhoerer import horcht, kontext, todo_offen
-from .review import NUR_LESEN, ansicht_zuordnen, review_daten, seiten_struktur, stand, zeile_aus_klick
+from .review import NUR_LESEN, ansicht_zuordnen, diskussionen_fuer_seite, review_daten, seiten_struktur, stand, zeile_aus_klick
 
 # Im lokalen Projekt-Diff wird aus einem Kommentar ein Gesprächsfaden: der Nutzer schreibt (Entwurf), „An Agent senden“
 # schickt alle Entwürfe ab, der Agent holt sie mit „merge-train agent feedback“ ab und antwortet mit „agent antworten“.
@@ -130,8 +130,9 @@ def neue_nachricht(von, text, gesendet=False, wer=None):
 
 
 def faden_zu(waggon, akte, struktur, zu):
-    """Ort eines Fadens, der an einem GitLab-Kommentar hängt (zu = „k:<Kommentar-id>“ oder „h:<Hinweis-key>“): der Ort
-    des Kommentars bzw. des Hinweises. Rückgabe (fehler, felder für den Faden)."""
+    """Ort eines Fadens, der an einem GitLab-Kommentar hängt (zu = „k:<Kommentar-id>“, „h:<Hinweis-key>“ oder
+    „d:<Diskussions-id>“, eine GitLab-Diskussion): der Ort des Kommentars, des Hinweises bzw. der Diskussion im
+    Stand der Seite. Rückgabe (fehler, felder für den Faden)."""
     art, _, kid = str(zu).partition(":")
     if art == "k":
         x = kommentar_finden(akte, kid)
@@ -144,7 +145,12 @@ def faden_zu(waggon, akte, struktur, zu):
         if not h:
             return "Hinweis nicht mehr vorhanden – Seite neu laden", None
         return None, {"zu": zu, "path": h["path"] or None, "old_path": h["path"] or None, "a": h["a"], "b": h["b"]}
-    return "zu: k:<Kommentar-id> oder h:<Hinweis-key>", None
+    if art == "d" and waggon.kann["review"] and struktur:
+        d = next((d for d in diskussionen_fuer_seite(akte, struktur) if str(d["diskussion"]) == kid), None)
+        if not d:
+            return "Diskussion nicht mehr vorhanden – „↻ MR-Daten“", None
+        return None, {"zu": zu, "path": d["path"], "old_path": d["path"], "a": d["a"], "b": d["b"]}
+    return "zu: k:<Kommentar-id>, h:<Hinweis-key> oder d:<Diskussions-id>", None
 
 
 def faden_neu(waggon, akte, eingabe, text, ansicht):

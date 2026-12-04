@@ -101,9 +101,19 @@ def faden_nachbarn(k, review, ohne=None):
     return [x for x in out if x[0] != ohne]
 
 
+def diskussion_verlauf(d):
+    """Nachrichten einer GitLab-Diskussion (aus review_daten) als Text, eine Zeile je Nachricht: „wer: text“, eigene
+    Antwortentwürfe (mit stufe) mit ihrer Stufe."""
+    return "\n".join(f'{m.get("wer") or ("du" if m["von"] == "ich" else "?")}'
+                     f'{" (Antwort, " + K_STATUS.get(m["stufe"], "staged") + ")" if m.get("stufe") else ""}: {m["text"]}'
+                     for m in d["nachrichten"])
+
+
 def kommentar_beschreiben(art, x):
     """(Name, Stufe, Text) eines GitLab-Kommentars für die Ausgabe: Review-Kommentar (art „k“, aus der Akte oder
-    review_daten) oder Agent-Hinweis („h“)."""
+    review_daten), Agent-Hinweis („h“) oder GitLab-Diskussion („d“, aus review_daten, Text = ganzer Verlauf)."""
+    if art == "d":
+        return f'GitLab-Diskussion {x["diskussion"]}', x["stand"], diskussion_verlauf(x)
     if art == "h":
         stufe = "draft" if x["status"] == "offen" else f'draft, {x["status"]}'
         return f'Agent-Hinweis h:{x["key"]}', f'{stufe}, {x["quelle"]} {x["finding"]}'.strip(), x["text"]
@@ -112,20 +122,23 @@ def kommentar_beschreiben(art, x):
 
 
 def faden_ziel(waggon, zu, review=None):
-    """Der GitLab-Kommentar, an dem ein Faden hängt (zu „k:<id>“ | „h:<key>“) → (art, eintrag) wie bei
-    umformulieren_ziel_finden, oder None, wenn er weg ist. Ein übernommener Hinweis ist sein Review-Kommentar."""
+    """Der GitLab-Kommentar, an dem ein Faden hängt (zu „k:<id>“ | „h:<key>“ | „d:<Diskussions-id>“) → (art, eintrag)
+    wie bei umformulieren_ziel_finden, oder None, wenn er weg ist. Ein übernommener Hinweis ist sein Review-Kommentar."""
     art, _, kid = str(zu or "").partition(":")
     akte = akte_lesen(waggon)
     if art == "k":
         k = kommentar_finden(akte, kid)
         return ("k", k) if k else None
-    if art != "h":
+    if art not in ("h", "d"):
         return None
     if review is None:
         try:
             review = review_daten(waggon)
         except Fehler:
             return None
+    if art == "d":
+        d = next((d for d in review["diskussionen"] if str(d["diskussion"]) == kid), None)
+        return ("d", d) if d else None
     h = next((h for h in review["hinweise"] if h["key"] == kid), None)
     if h and h["status"] == "offen":
         return "h", h
@@ -159,7 +172,8 @@ def faden_ausgeben(k, wurzel, head, kontext=3, review=None, waggon=None):
     if k.get("zu"):
         if ziel:
             name, status, text = kommentar_beschreiben(*ziel)
-            out.append(f'    HÄNGT AN {name} ({status}) – der Wunsch gilt diesem Text:')
+            gilt = "die Frage gilt dieser Diskussion" if ziel[0] == "d" else "der Wunsch gilt diesem Text"
+            out.append(f'    HÄNGT AN {name} ({status}) – {gilt}:')
             out.append("      " + text.replace("\n", "\n      "))
         else:
             out.append("    hing an einem GitLab-Kommentar, den es nicht mehr gibt")
@@ -188,7 +202,7 @@ def faeden_abholen(ziele, alle=False, markieren=True, weg=None, wer=None, vorsch
     """Text mit allen Fäden des aktuellen Branches, die auf den Agenten warten (alle: auch beantwortete). Markiert
     Nachrichten als abgeholt und merkt sich den Text für die Seite (prompt_merken, weg: horchen | feedback). vorschau:
     Entwürfe zählen als gesendet, nichts wird gespeichert (prompt_vorschau)."""
-    teile, gesamt, geholt = [], 0, []
+    teile, gesamt, geholt, an_diskussion = [], 0, [], False
     for waggon in ziele:
         wurzel, head = quelle(waggon).ort(waggon)
         branch = quelle(waggon).branch(waggon)
@@ -210,6 +224,7 @@ def faeden_abholen(ziele, alle=False, markieren=True, weg=None, wer=None, vorsch
                 teile.append(kopf + "\n(nichts offen)" + am_mr(waggon))
             continue
         gesamt += len(zeigen)
+        an_diskussion = an_diskussion or any(str(k.get("zu") or "").startswith("d:") for k in zeigen)
         geholt.append(waggon)
         review = None
         if waggon.kann["review"]:
@@ -226,6 +241,10 @@ def faeden_abholen(ziele, alle=False, markieren=True, weg=None, wer=None, vorsch
                          ' · Antwort auf eine GitLab-Diskussion vorschlagen: <Diskussions-id> (agent kommentare)')
             teile.append('Faden „HÄNGT AN“ einem Kommentar: merge-train agent kommentar <Faden-id> "Text" ändert genau diesen '
                          'und erledigt den Faden – keine Antwort im Faden, außer der Nutzer will etwas erklärt haben')
+            if an_diskussion:
+                teile.append('Faden „HÄNGT AN“ einer GitLab-Diskussion: Fragen im Faden beantworten (agent antworten); soll eine '
+                             'Antwort nach GitLab, legt merge-train agent kommentar <Faden-id> "Text" sie als draft an (der Nutzer '
+                             'übernimmt sie als Antwort in der Diskussion) und erledigt den Faden')
     text = "\n".join(teile) or "(nichts offen)"
     if markieren and weg and not vorschau:
         for waggon in geholt:
@@ -250,10 +269,7 @@ def kommentare_teile(review):
     disk = []
     for d in review["diskussionen"]:
         wer = f'eigener Kommentar {d["kommentar"]}' if d.get("kommentar") else "GitLab-Diskussion"
-        verlauf = "\n".join(f'{m.get("wer") or ("du" if m["von"] == "ich" else "?")}'
-                            f'{"" if m.get("gesendet") else " (Antwort, " + K_STATUS.get(m.get("stufe"), "staged") + ")"}: {m["text"]}'
-                            for m in d["nachrichten"])
-        disk.append((f'{ort_kurz(d)} · {wer} · Diskussion {d["diskussion"]} ({d["stand"]})', verlauf))
+        disk.append((f'{ort_kurz(d)} · {wer} · Diskussion {d["diskussion"]} ({d["stand"]})', diskussion_verlauf(d)))
     return {"draft": drafts, "staged/sent": eigene, "GitLab-Diskussionen": disk}
 
 
@@ -328,7 +344,8 @@ def kommentar_umformulieren(ziel, text, ziele=None, als=None):
     Agent-Hinweis) wird in seiner JSON geändert; zu allem anderen (staged/sent, übernommener/verworfener Hinweis, Faden)
     kommt ein neuer draft daneben, zu einer GitLab-Diskussion ein draft als Antwort darauf (reply_to). Review-Kommentare
     (staged) legt nur der Nutzer an („übernehmen“). Ein Faden, der an
-    einem Kommentar hängt (zu), meint diesen; danach ist der Faden erledigt und hängt am neuen bzw. geänderten draft.
+    einem Kommentar hängt (zu), meint diesen (an einer Diskussion: Antwortentwurf darauf); danach ist der Faden erledigt
+    und hängt am neuen bzw. geänderten draft.
     Rückgabe: Meldung."""
     text = (text or "").strip()
     if not text:

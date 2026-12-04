@@ -46,7 +46,9 @@ Review-Kommentar: id, refs {head_sha, base_sha, start_sha} beim Schreiben, erste
   Stufe: kommentar_status, ist_staged, ist_sent (Begriffe in AGENTS.md).
 Gesprächsfaden: id, branch, refs, erstellt, path, old_path, a, b, ab (erste Zeile, wenn der Faden an den neuen Zeilen
   ab–b hängt), zeile_text (Zeile b), ab_text (Zeile ab), an (Agent, sonst Claude), vom_agenten, see_also,
-  zu („k:<Kommentar-id>“ | „h:<Hinweis-key>“: der Faden hängt an diesem GitLab-Kommentar, Ziel ist dessen Text),
+  zu („k:<Kommentar-id>“ | „h:<Hinweis-key>“: der Faden hängt an diesem GitLab-Kommentar, Ziel ist dessen Text;
+  „d:<Diskussions-id>“: an einer GitLab-Diskussion, eigener wie fremder, eine Frage dazu oder ein Wunsch nach einem
+  Antwortentwurf),
   nachrichten [{id, von: ich | claude, wer, text, zeit, gesendet, abgeholt}], erledigt {von, zeit, wer} oder None,
   archiv (nach „fertig“ aus der Ansicht genommen). Stufe: faden_status.
   branch: der Branch der Akte (faeden_von(akte, branch)); ein Faden ohne Branch (alte Akten) gehört zu keinem.

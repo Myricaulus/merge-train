@@ -79,7 +79,9 @@ rules of the mr-review skill (English, short, no internal ids, no line numbers).
 
 **Draft a reply to a GitLab discussion** (someone else's review comment, "formulier eine Antwort"):
 `merge-train agent kommentar <discussion-id> "Reply"` – the ids are in `merge-train agent kommentare`. It becomes a
-draft at the discussion's line; the user takes it over as a reply in that discussion.
+draft at the discussion's line; the user takes it over as a reply in that discussion. A thread "HÄNGT AN
+GitLab-Diskussion …" is the user's question about that discussion: answer it in the thread (`agent antworten`); if
+the user wants a reply for GitLab, `merge-train agent kommentar <thread-id> "Reply"` drafts it and closes the thread.
 
 ## Say who you are
 

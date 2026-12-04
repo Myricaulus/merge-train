@@ -1171,6 +1171,27 @@ def gitlab_test():
         pruefe(r["ok"] and len(ent) == 1 and faden["nachrichten"][-1]["text"] == "Weil es schneller ist."
                and faden["nachrichten"][-1].get("stufe") == "neu",
                "Antwortentwurf übernehmen: wird Antwort in der Diskussion (staged), kein neuer Kommentar")
+        # Frage zu einer fremden Diskussion („💬 an Agent“, zu d:<id>): an deren Zeile, feedback zeigt den Verlauf als
+        # Ziel, agent kommentar <Faden-id> legt einen Antwortentwurf an und erledigt den Faden
+        r = post("/api/kommentar", dict(basis, gespraech=1, aktion="neu", zu="d:d950", text="Hat sie recht?"))
+        fd = next((x for x in r["review"]["faeden"] if x.get("zu") == "d:d950"), None) if r["ok"] else None
+        pruefe(fd and fd["path"] == "App.cs" and fd["b"] == 11 and not any(x["text"] == "Hat sie recht?" for x in r["review"]["kommentare"]),
+               f"Faden an fremder Diskussion: an deren Zeile, kein Review-Kommentar – {r.get('text')}")
+        pruefe(not post("/api/kommentar", dict(basis, gespraech=1, aktion="neu", zu="d:gibtsnicht", text="x"))["ok"],
+               "Faden an fremder Diskussion: unbekannte Diskussion abgelehnt")
+        post("/api/gespraech", dict(basis, aktion="senden"))
+        r = sh(sys.executable, SKRIPT, "agent", "feedback", mr, env=ENV, check=False)
+        block = r.stdout.split(f'[{fd["id"]}]')[1].split("── [")[0] if fd and f'[{fd["id"]}]' in r.stdout else ""
+        pruefe("HÄNGT AN GitLab-Diskussion d950" in block and "Reviewerin: Warum so?" in block
+               and "einer GitLab-Diskussion" in r.stdout, f"Faden an fremder Diskussion: feedback zeigt sie als Ziel – {block or r.stdout}")
+        r = sh(sys.executable, SKRIPT, "agent", "kommentar", fd["id"] if fd else "x", "Yes, fair point.", "--als", "Claude",
+               env=ENV, check=False)
+        rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
+        h = next((h for h in rv["hinweise"] if h["text"] == "Yes, fair point."), None)
+        fd2 = next((x for x in rv["faeden"] if fd and x["id"] == fd["id"]), {})
+        pruefe(r.returncode == 0 and h and (h.get("extra") or {}).get("reply_to") == "d950" and fd2.get("zu") == "h:" + h["key"]
+               and fd2.get("status") == "erledigt",
+               f"Faden an fremder Diskussion: agent kommentar <Faden-id> → Antwortentwurf, Faden erledigt – {r.stdout} {r.stderr}")
         post("/api/kommentar", dict(basis, aktion="loeschen", id=ent[0]["id"])) if ent else None
         r = post("/api/kommentar", dict(basis, aktion="erledigen", diskussion="d950"))
         faden = next(d for d in r["review"]["diskussionen"] if d["diskussion"] == "d950")
