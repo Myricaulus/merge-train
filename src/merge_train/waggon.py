@@ -57,6 +57,11 @@ class Art:
         from .quellen import quelle  # quellen braucht waggon
         return quelle(w).kann(w)
 
+    def dateiname(self, w):
+        """Name (ohne Endung) der Dateien des Waggons im Akten-Ordner der Art: die Kennung ohne Präfix, „/“ und alles
+        außer Buchstaben, Ziffern und „_.-~“ escapet (quote), also nie ein Pfad."""
+        return urllib.parse.quote(self.id(w)[len(self.praefix or ""):], safe="")
+
 
 class BranchArt(Art):
     """Branch eines Repos: Kennung „<repo>@<branch>“ (repo = Projektpfad aus origin bzw. Projektname)."""
@@ -86,9 +91,6 @@ class BranchArt(Art):
     def url(self, w):
         return "/b/" + urllib.parse.quote(self.id(w), safe="/@")
 
-    def dateiname(self, w):
-        return urllib.parse.quote(self.id(w), safe="")
-
 
 class MyrlingArt(Art):
     """Myrling: der Agent im Repo des Skripts darf es ändern; die Entscheidung über den Lauf trifft der Nutzer."""
@@ -117,9 +119,6 @@ class MyrlingArt(Art):
 
     def url(self, w):
         return "/myrling/" + w.myrling
-
-    def dateiname(self, w):
-        return w.myrling
 
 
 BRANCH_ART, MYRLING_ART = BranchArt(), MyrlingArt()

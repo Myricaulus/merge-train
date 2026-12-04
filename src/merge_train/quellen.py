@@ -14,6 +14,7 @@ from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, mr_anlegen, mr_index,
 from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
 from .abhaken import abhaken, haken_weg, teil_abgeben
 from .seite import LAUF_STAND, branch_seite, myrling_seite
+from .beobachter import repo_bewegt
 from . import myrling
 
 def runde_laden():
@@ -317,6 +318,11 @@ class Quelle:
     def kann(self, waggon):
         """Was der Waggon kann (Waggon.kann)."""
         return {"review": False, "fertig": False, "committen": True}
+
+    def veraltet(self, waggon, struktur, akte):
+        """Für seite_veraltet, wenn die Seite die zuletzt gebaute ist: hat sich der Waggon seit ihrem Bau (struktur)
+        bewegt? Standard: im Repo (repo_bewegt). Eine Quelle mit Stand von außen fragt dort (gepuffert, ohne zu warten)."""
+        return repo_bewegt(waggon, struktur["refs"], struktur.get("ordner"))
 
     def vorher_holen(self):
         """Läuft im Hintergrund vor dem Zugbau (zug_im_hintergrund in server.py): Daten von außen holen, die wagen() dann

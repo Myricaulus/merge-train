@@ -119,16 +119,22 @@ def eigener_commit_env(index):
 
 
 def stand_mit(wurzel, head, fassungen, text):
-    """Commit-Objekt mit dem Baum von head, in dem jede Datei aus fassungen {pfad: commit} so steht wie in jenem Commit
-    (None oder dort nicht vorhanden: fehlt) – z. B. die Basis eines Myrling-Laufs, dessen Dateien je eine eigene
-    Vergleichsbasis haben. Elternteil head, kein Ref; ändert sich nichts: head."""
+    """Commit-Objekt mit dem Baum von head, in dem jede Datei aus fassungen {pfad: commit | ("blob", blob)} so steht wie
+    in jenem Commit bzw. mit jenem Blob (None oder dort nicht vorhanden: fehlt) – z. B. die Basis eines Laufs, dessen
+    Dateien je eine eigene Vergleichsbasis haben. Elternteil head, kein Ref; ändert sich nichts: head."""
     import tempfile
     with tempfile.TemporaryDirectory() as t:
         env = eigener_commit_env(os.path.join(t, "index"))
         git(wurzel, "read-tree", head, env=env)
         for pfad, sha in fassungen.items():
+            blob = sha[1] if isinstance(sha, tuple) else None
+            if blob:
+                sha = head  # Modus wie in head (neue Datei: 100644)
             eintrag = (git(wurzel, "ls-tree", "-z", sha, "--", pfad, check=False) or "").split("\0")[0] if sha else ""
-            if eintrag:  # „100755 blob <sha>\t<pfad>“: Modus mitnehmen, sonst zeigt der Diff eine Rechte-Änderung
+            if blob:
+                modus = eintrag.split(" ", 1)[0] if eintrag else "100644"
+                git(wurzel, "update-index", "--add", "--cacheinfo", f"{modus},{blob},{pfad}", env=env)
+            elif eintrag:  # „100755 blob <sha>\t<pfad>“: Modus mitnehmen, sonst zeigt der Diff eine Rechte-Änderung
                 modus, _, blob = eintrag.split("\t", 1)[0].split(" ")
                 git(wurzel, "update-index", "--add", "--cacheinfo", f"{modus},{blob},{pfad}", env=env)
             else:

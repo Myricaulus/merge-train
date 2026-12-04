@@ -57,7 +57,7 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
   `api/abgehakt`.
 - Bausteine: Jede Seite nennt den Schlüssel ihrer Struktur (`MR.seite`, `seiten_schluessel`); der Server rechnet
   gegen genau diese (`seiten_struktur`, `struktur_der_seite`), die CLI gegen die zuletzt gebaute (`akte.struktur`).
-  Ob eine Seite noch aktuell ist: `seite_veraltet` (`beobachter.py`). Einrichtung je Datei (Inline-Tabelle, Knöpfe
+  Ob eine Seite noch aktuell ist: `seite_veraltet` (`beobachter.py`), je Quelle `Quelle.veraltet` (Standard `repo_bewegt`). Einrichtung je Datei (Inline-Tabelle, Knöpfe
   der Lücken, Haken): `App.jedeDatei`, für neue bzw. neu gefüllte Dateien `App.dateiEinrichten`; neuer Diff im DOM:
   `App.dateienNeu` (dieselben Arrays `App.dateien`/`App.dateiLinks`). Neuer Stand ohne Neuladen: `App.neuHolen`
   (`web/tausch.js`, sonst `location.reload`), Route `api/diff` aus den Teilen der Seite (`teil`, `seiten_teile`),
@@ -214,5 +214,6 @@ Achsen berechnet der Server.
 | Meldung an den Nutzer | `App.melden`, auf Python-Seite `Fehler` |
 | Seite auf den neuen Stand bringen | `App.neuHolen` (Tausch je Datei), nie `location.reload` – das nur bei neuer Version |
 | Langer Ablauf mit GitLab | planen und ausführen getrennt (`abschluss_planen`/`schritt_ausfuehren`) |
-| Agent soll etwas tun | `Quelle.prompt` und `benachrichtigen` (`zuhoerer.py`) |
+| Agent soll etwas tun | `Quelle.prompt` und `benachrichtigen` (`zuhoerer.py`); eine Nachricht vom Server aus (Begründung u. ä.): `faden_senden` (`gespraech.py`) |
+| Basis aus einzelnen Fassungen (je Datei ein Commit oder Blob) | `stand_mit` (`git.py`) |
 | Gemeinsames im JS | nur über `App`, Kopfkommentar „braucht/stellt bereit“ pflegen |

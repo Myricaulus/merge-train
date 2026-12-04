@@ -11,7 +11,7 @@ from .hinweise import hinweise_aufloesen, see_also_aufloesen
 from .ansichten import ansicht_lesen
 from .seite import ansicht_struktur
 from .quellen import quelle
-from .zuhoerer import horcht, kontext, todo_offen
+from .zuhoerer import feedback_senden, horcht, kontext, todo_offen
 from .review import NUR_LESEN, ansicht_zuordnen, diskussionen_fuer_seite, review_daten, seiten_struktur, stand, zeile_aus_klick
 
 # Im lokalen Projekt-Diff wird aus einem Kommentar ein Gesprächsfaden: der Nutzer schreibt (Entwurf), „An Agent senden“
@@ -261,6 +261,16 @@ def gespraech_aktion(waggon, eingabe):
         return AM_FADEN[aktion](akte, k, m, text)
     branch = quelle(waggon).branch(waggon)
     return aktion_ausfuehren(waggon, am_faden)
+
+
+def faden_senden(waggon, seite, text):
+    """Ein allgemeiner Faden (nicht an einer Zeile) mit text an den Agenten, gleich gesendet samt den übrigen Entwürfen –
+    etwa eine Begründung, warum etwas nicht so bleiben darf. seite: Schlüssel der Seite (MR.seite). Rückgabe (ok, text)."""
+    ok, fehler = gespraech_aktion(waggon, {"aktion": "neu", "seite": seite, "text": text})
+    if not ok:
+        return False, fehler
+    ok, gesendet, _ = feedback_senden(waggon)
+    return ok, gesendet if ok else f"Faden angelegt, aber nicht gesendet: {gesendet}"
 
 
 # ---- Agent-Seite (CLI)

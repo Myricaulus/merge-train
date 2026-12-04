@@ -102,13 +102,16 @@ def beobachter(wurzel):
 def seite_veraltet(waggon, seite, akte=None):
     """Zeigt die Seite mit Schlüssel seite (MR.seite) nicht mehr den neuesten Stand des Waggons? Ja, wenn seither eine
     andere Seite gebaut wurde (akte.struktur: CLI, MR-Daten, anderer Tab) oder – lokal bzw. im Arbeitsstand eines
-    eigenen MR – sich im Repo etwas bewegt hat (repo_bewegt). Unbekannte Seite: ja."""
+    eigenen MR – sich im Repo etwas bewegt hat (repo_bewegt; eine Quelle kann das anders sehen: Quelle.veraltet).
+    Unbekannte Seite: ja."""
+    from .quellen import quelle  # quellen braucht beobachter
     struktur = struktur_der_seite(waggon, seite)
     if struktur is None:
         return True
-    if seiten_schluessel((akte or akte_lesen(waggon)).get("struktur")) != seite:
+    akte = akte or akte_lesen(waggon)
+    if seiten_schluessel(akte.get("struktur")) != seite:
         return True
-    return repo_bewegt(waggon, struktur["refs"], struktur.get("ordner"))
+    return quelle(waggon).veraltet(waggon, struktur, akte)
 
 
 def repo_bewegt(waggon, refs, ordner=None):
