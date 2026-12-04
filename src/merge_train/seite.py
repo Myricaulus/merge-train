@@ -15,14 +15,23 @@ from .zweig import branch_refs, projekt_von
 from .ansichten import ansicht_aufloesen, ansicht_html
 from .frachtbrief import frachtbrief_html, frachtbriefe
 
+COMMITS_SICHTBAR = 10  # so viele Commits zeigt die Liste offen, ältere stehen zugeklappt darunter
+
+
 def commits_html(commits, knoepfe=None):
-    """commits: Liste (kurz-sha, zeit, betreff, rumpf[, sha]). knoepfe(i, commit) → HTML hinter dem Betreff."""
+    """commits: Liste (kurz-sha, zeit, betreff, rumpf[, sha]), älteste zuerst. Gezeigt neueste oben, die ältesten nach
+    COMMITS_SICHTBAR zugeklappt. knoepfe(i, commit) → HTML hinter dem Betreff (i: Index in commits)."""
     def nachricht(b):
         b = re.sub(r"\n*Co-Authored-By:.*", "", b, flags=re.I).strip()
         return f'<div class="nachricht">{html.escape(b)}</div>' if b else ""
-    return "".join(f'<div class="commit"><code>{html.escape(c[0])}</code> <b>{html.escape(c[2])}</b> '
-                   f'<span class="sub">{html.escape(c[1])}</span>{knoepfe(i, c) if knoepfe else ""}{nachricht(c[3])}</div>'
-                   for i, c in enumerate(commits)) or '<div class="sub">keine Commits</div>'
+    if not commits:
+        return '<div class="sub">keine Commits</div>'
+    zeilen = [f'<div class="commit"><code>{html.escape(c[0])}</code> <b>{html.escape(c[2])}</b> '
+              f'<span class="sub">{html.escape(c[1])}</span>{knoepfe(i, c) if knoepfe else ""}{nachricht(c[3])}</div>'
+              for i, c in reversed(list(enumerate(commits)))]
+    offen, alt = zeilen[:COMMITS_SICHTBAR], zeilen[COMMITS_SICHTBAR:]
+    return "".join(offen) + (f'<details class="commits-alt"><summary class="sub">{len(alt)} ältere Commit(s)</summary>'
+                             f'{"".join(alt)}</details>' if alt else "")
 
 
 def dateiliste_html(dateien):

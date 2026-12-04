@@ -17,7 +17,7 @@ a{color:inherit;text-decoration:none} .p{color:var(--p)} .m{color:var(--m)} .sub
 #commits{margin-top:6px} #commits summary{cursor:pointer;color:var(--muted);font-size:13px}
 #commits .liste{position:absolute;left:16px;right:16px;top:100%;z-index:6;max-height:60vh;overflow:auto;background:var(--kopf);border:1px solid var(--rand);border-top:0;border-radius:0 0 6px 6px;padding:4px 12px 8px;box-shadow:0 8px 20px rgba(0,0,0,.2)} /* Overlay: die Kopfzeile wächst nicht, darunter verschiebt sich nichts */
 .commit{border-left:3px solid var(--rand);padding:2px 0 4px 10px;margin:4px 0}
-.commit b{font-weight:600} .nachricht{white-space:pre-wrap;color:var(--muted);margin-top:2px}
+.commits-alt>summary{cursor:pointer;margin:6px 0} .commit b{font-weight:600} .nachricht{white-space:pre-wrap;color:var(--muted);margin-top:2px}
 .todos{margin-top:4px} .todos code{background:var(--akt);padding:1px 5px;border-radius:4px;margin-right:4px}
 .rahmen{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:16px;padding:16px}
 .seite{position:sticky;top:calc(var(--kopfh,60px) + 16px);align-self:start;max-height:calc(100vh - var(--kopfh,60px) - var(--himmel-zu-sehen,0px) - 32px);
