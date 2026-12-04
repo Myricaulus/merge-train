@@ -107,11 +107,12 @@ Jede Gruppe braucht im Kern eine Schnittstelle statt eines Namens:
 | Einstellung | `myrling`, `myrling_befehl` in `STANDARD` | Abschnitt `[myrbote]` des Plugins |
 | Tests | Teil `myrling` in `test_gitlab.py`, `tests/fake-myrbote`, `MODUL_TEILE` | im Plugin-Ordner, `testen` findet sie |
 
-## Die Plugin-Schnittstelle (Version 1.0)
+## Die Plugin-Schnittstelle (Version 1.1)
 
 Gebaut in Schritt 3, festgeschrieben in [`plugin-schnittstelle.md`](plugin-schnittstelle.md) (Ort, Laden, `PLUGIN`,
-Waggon-Art, Hooks der Quelle, Frachtbrief, Plätze auf der Seite, Bausteine). Hier nur, was für myrbote daraus folgt
-und wo der Bau vom ersten Entwurf abweicht.
+Waggon-Art, Hooks der Quelle, Frachtbrief, Plätze auf der Seite, Bausteine, Tests). Hier nur, was für myrbote daraus
+folgt und wo der Bau vom ersten Entwurf abweicht. Version 1.1 kam mit Schritt 4: Was myrbote dort zusätzlich braucht
+(`von_bis`, `abgelehnt`, `anfrage.daten`/`seite`, Browser-Tests aus `tests/ui.py`), war bis dahin kein Vertrag.
 
 **myrbote einschalten:**
 

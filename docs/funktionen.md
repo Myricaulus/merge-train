@@ -177,7 +177,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 - Ort: `testen` (`MODUL_TEILE`, `plugin_tests`, `wache`), `TEILE` in `tests/test_gitlab.py` und `tests/test_ui.py`;
   Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`.
 - Erweitern: neues Modul in `MODUL_TEILE`; neuer Teil in `TEILE`, `ALLE_TEILE` und `main()` von `test_gitlab.py`;
-  Tests eines Plugins in `plugins/<name>/tests/test_*.py` (findet `testen` selbst).
+  Tests eines Plugins in `plugins/<name>/tests/test_*.py` (findet `testen` selbst), im Browser in
+  `plugins/<name>/tests/ui.py` (nimmt `tests/test_ui.py` mit `plugin_faelle` dazu).
   Tests rufen nie das echte `todo`/`notify-send`.
 
 ## Stände der Listen (wer ist dran)

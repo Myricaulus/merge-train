@@ -1419,9 +1419,15 @@ def plugin_test():
         mb = {"mr": "beispiel:eins", "k": k, "sha": c2}
         r = post_p("/api/kommentar", dict(mb, aktion="neu", datei=0, a=None, b=15, text="Warum 30?"))
         fid = r["review"]["faeden"][0]["id"]
-        r = post_p("/api/beispiel", mb)
-        pruefe(r["ok"] and r["faeden"] == 2 and r["stand"] == c2 and "agent feedback beispiel:eins" in open(env["TODO_LOG"]).read(),
-               "Plugin: Knopf (Route mit Waggon) legt Faden an und sendet (faden_senden, todo mit Prompt) – " + str(r))
+        try:
+            fehlt = post_p("/api/beispiel", mb)
+        except urllib.error.HTTPError as e:
+            fehlt = dict(json.loads(e.read()), status=e.code)
+        pruefe(fehlt.get("status") == 400 and fehlt.get("ok") is False and fehlt.get("text") == "Text fehlt",
+               f"Plugin: Route lehnt ab (abgelehnt), ohne Text – {fehlt}")
+        r = post_p("/api/beispiel", dict(mb, text="Knopf gedrückt", seite=sk))
+        pruefe(r["ok"] and r["faeden"] == 2 and r["stand"] == c2 and r["bis"] == "claude" and "agent feedback beispiel:eins" in open(env["TODO_LOG"]).read(),
+               "Plugin: Knopf (Route mit Waggon, anfrage.daten/seite) legt Faden an und sendet (faden_senden, todo mit Prompt), von_bis – " + str(r))
         agent = lambda *a: subprocess.run([sys.executable, src, "agent", *a], cwd=w, env=env, capture_output=True, text=True)
         r = agent("feedback")
         pruefe(f"[{fid}] skript.sh:15" in r.stdout and "Beispiel eins" in r.stdout and "Knopf gedrückt" in r.stdout,

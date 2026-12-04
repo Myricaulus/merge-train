@@ -1,17 +1,22 @@
-# Plugin-Schnittstelle 1.0
+# Plugin-Schnittstelle 1.1
 
 Was ein Plugin vom Kern nutzen darf. Alles, was hier nicht steht, ist kein Vertrag und kann sich ohne neue Version
 ändern. Warum es Plugins gibt und wie Kern und Plugin-Branches nebeneinander leben: [`plugins.md`](plugins.md).
-Jeder Teil hier ist im **Beispiel-Plugin** [`tests/plugin_beispiel/`](../tests/plugin_beispiel/__init__.py) einmal
-benutzt; der Teil `plugin` von `tests/test_gitlab.py` prüft ihn (Vertragstest).
+Jeder Teil hier (außer „Tests“) ist im **Beispiel-Plugin** [`tests/plugin_beispiel/`](../tests/plugin_beispiel/__init__.py)
+einmal benutzt; der Teil `plugin` von `tests/test_gitlab.py` prüft ihn (Vertragstest).
 
 ## Version
 
-`SCHNITTSTELLE = (1, 0)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 0)`).
+`SCHNITTSTELLE = (1, 1)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 1)`).
 Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
 
 - **Zweite Zahl hoch:** Neues mit Standard (Hook, Platz auf der Seite, Baustein, Feld von `Plugin`).
 - **Erste Zahl hoch:** was ein Plugin brechen kann (Hook umbenannt, Signatur anders, Baustein weg).
+
+| Version | dazu |
+|---|---|
+| 1.0 | Laden, `PLUGIN`, Waggon-Art, Quelle, Frachtbrief, Plätze, Bausteine |
+| 1.1 | Bausteine `von_bis`, `abgelehnt`; Felder von `Anfrage`; Tests eines Plugins im Browser (`tests/ui.py`) |
 
 Braucht ein Plugin etwas Neues, kommt es zuerst auf `claude`: Schnittstelle, diese Datei, Beispiel-Plugin und
 Vertragstest. Danach `git merge claude` auf dem Plugin-Branch.
@@ -41,7 +46,7 @@ merge-train), in `merge-train status` und im Log des Servers.
 from .. import Plugin
 
 PLUGIN = Plugin(
-    name="beispiel", titel="Beispiel", braucht=(1, 0),
+    name="beispiel", titel="Beispiel", braucht=(1, 1),
     einstellungen={"datei": ""},     # Standardwerte von [beispiel]; lesen mit PLUGIN.einstellung("datei")
     arten=[ART],                     # Unterklassen von KennungArt
     quellen=[QUELLE],                # Unterklassen von Quelle
@@ -52,6 +57,11 @@ PLUGIN = Plugin(
 
 Routen trägt das Modul beim Import ein: `server.route(methode, pfad, …, quelle=QUELLE)`. Mit `quelle=` antwortet die
 Route nur, solange die Quelle an ist. Pfade beginnen mit dem Namen der Art (`beispiel/…`) oder `api/<name>`.
+
+Der Handler bekommt `anfrage` (`server.Anfrage`), mit `waggon=True` dazu den Waggon aus dem Feld `mr`. Vertrag sind
+`anfrage.daten` (GET: Query-Parameter, POST: JSON-Rumpf) und `anfrage.seite` (Schlüssel der Seite, von der die
+Anfrage kommt, `MR.seite`; leer: die zuletzt gebaute). Rückgabe: ein dict (JSON 200), eine `Antwort` oder
+`abgelehnt(status, text)` (JSON `{ok: false, text}` mit diesem Status).
 
 ## Waggon-Art (`KennungArt`, `waggon.py`)
 
@@ -117,12 +127,23 @@ einträgt und einmal selbst läuft. Kein Kern-Skript nennt eine Funktion eines P
 | Baustein | Modul |
 |---|---|
 | `KONF`, `ORDNER`, `DATEN`, `ersetzen`, `melden`, `projektname` | `einstellungen` |
-| `Fehler`, `Ungueltig`, `KennungArt` | `waggon` |
+| `Fehler`, `Ungueltig`, `KennungArt`, `von_bis` (von/bis eines Projekts) | `waggon` |
 | `git`, `stand_mit`, `aussen_log`, `kurzpfad`, `git_commits` | `git` |
 | `akte_lesen`, `akte_bearbeiten`, `faeden_zaehlen` | `akte` |
 | `seite_bauen`, `diff_seite`, `seiten_daten`, `commits_html`, `praefix_json`, `seiten_ordner`, `startseite` | `seite` |
 | `Quelle`, `wagen_eintrag`, `faeden_marke`, `faeden_text` | `quellen` |
 | `Frachtbrief` | `frachtbrief` |
 | `faden_senden` | `gespraech` |
-| `route`, `Antwort` | `server` |
+| `route`, `Antwort`, `abgelehnt` | `server` |
 | `Plugin` | `plugins` |
+
+## Tests
+
+Kein Teil des Vertragstests: Das Beispiel-Plugin liegt nicht unter `plugins/`, `./testen` findet seine Tests nicht.
+
+| Datei im Plugin | läuft | Umgebung |
+|---|---|---|
+| `tests/test_*.py` | bei jeder Änderung im Ordner des Plugins (pre-commit), mit `--voll` alle | eigener Prozess, `MERGE_TRAIN_SKRIPT` = der Bau samt Plugin; ohne: selbst bauen (`./bauen --ziel …`). Eigene Einstellung mit `plugins = ["<name>"]`, eigene Daten (`XDG_*`), nie die des Nutzers |
+| `tests/ui.py` | nur mit `--voll`, in `tests/test_ui.py` (echter Browser) | stellt `FAELLE`, `TEILE`, `NUR_TEILE` bereit (je Fall seine Teile); Helfer mit `from test_ui import …` (`Browser`, `Fall`, `seite`) und aus `werkzeug/seiten_vergleich.py` (`Server`, `bauen`, `git`) |
+
+Attrappen (etwa eines Befehls, den das Plugin ruft) liegen in `tests/` des Plugins. `./bauen` lässt `tests/` weg.

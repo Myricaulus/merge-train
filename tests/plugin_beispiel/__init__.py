@@ -5,15 +5,15 @@ Quelle „beispiel“: ein Waggon je Eintrag der Datei aus der Einstellung [beis
 {name, repo, basis, stand}), Diff basis → stand im Repo. Dazu ein Frachtbrief je Waggon, eine Seite unter /beispiel/<name>,
 ein Knopf (POST api/beispiel), JS und CSS."""
 import html, json, os, re
-from ...einstellungen import melden
-from ...waggon import Fehler, KennungArt
+from ...einstellungen import melden, projektname
+from ...waggon import Fehler, KennungArt, von_bis
 from ...git import git, stand_mit, aussen_log
 from ...akte import akte_bearbeiten, akte_lesen, faeden_zaehlen
 from ...seite import commits_html, diff_seite, praefix_json, seite_bauen, seiten_daten, seiten_ordner
 from ...quellen import Quelle, faeden_marke, faeden_text, wagen_eintrag
 from ...frachtbrief import Frachtbrief
 from ...gespraech import faden_senden
-from ...server import Antwort, route
+from ...server import Antwort, abgelehnt, route
 from .. import Plugin
 
 
@@ -145,13 +145,18 @@ def beispiel_seite_liefern(anfrage, name):
 
 @route("POST", "api/beispiel", waggon=True, quelle=QUELLE)
 def beispiel_knopf(anfrage, waggon):
-    """Knopf „◇ Knopf“: legt einen Faden an und sendet ihn (faden_senden), zählt den Stand mit stand_mit nach."""
+    """Knopf „◇ Knopf“: legt einen Faden mit dem Text aus der Anfrage an und sendet ihn (faden_senden, von der Seite
+    anfrage.seite), zählt den Stand mit stand_mit nach und nennt bis des Projekts (von_bis). Ohne Text: abgelehnt."""
+    text = str(anfrage.daten.get("text") or "").strip()
+    if not text:
+        return abgelehnt(400, "Text fehlt")
     e = eintrag(waggon.name)
     gesehen = stand_mit(e["repo"], e["stand"], {}, "Beispiel")  # ohne Fassungen: der Stand selbst
-    ok, text = faden_senden(waggon, None, "Knopf gedrückt")
+    ok, gesendet = faden_senden(waggon, anfrage.seite, text)
     melden(f"Beispiel {waggon.name}: Knopf")
-    return {"ok": ok, "text": text, "faeden": len(akte_lesen(waggon).get("kommentare") or []), "stand": gesehen}
+    return {"ok": ok, "text": gesendet, "faeden": len(akte_lesen(waggon).get("kommentare") or []), "stand": gesehen,
+            "bis": von_bis(projektname(e["repo"]))[1]}
 
 
-PLUGIN = Plugin(name="beispiel", titel="Beispiel", braucht=(1, 0), einstellungen={"datei": ""}, arten=[ART],
+PLUGIN = Plugin(name="beispiel", titel="Beispiel", braucht=(1, 1), einstellungen={"datei": ""}, arten=[ART],
                 quellen=[QUELLE], frachtbriefe=[BeispielBrief()], js=["beispiel.js"], css=["beispiel.css"])

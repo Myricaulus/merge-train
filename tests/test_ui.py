@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """UI-Tests im echten Browser: Knöpfe der Diff-Seite klicken und prüfen, was beim Server ankommt.
 
-  python3 tests/test_ui.py [fall[:teil] …]      Fälle: lokal, ohne, mr, mr-ohne, gemischt (Standard: alle mit allen
-                                                Teilen, gemischt nur mit seinen, NUR_TEILE)
+  python3 tests/test_ui.py [fall[:teil] …]      Fälle: lokal, ohne, mr, mr-ohne, gemischt und die der Plugins
+                                                (Standard: alle; die Fälle des Kerns mit allen Teilen des Kerns,
+                                                gemischt und die der Plugins nur mit ihren, NUR_TEILE)
 
 Fälle: lokal (Test-Repo aus werkzeug/seiten_vergleich.py, „senden“ startet einen Befehl), ohne (dasselbe, aber kein
 Agent eingerichtet), mr (MR !1 über tests/fake-glab, Agent Claude aus [agenten]), mr-ohne (MR ohne Agent), gemischt (der Klon von
-!1 als lokales Projekt, für „MR erstellen“). Baut den Arbeitsstand aus src/ in
+!1 als lokales Projekt, für „MR erstellen“). Dazu die Fälle und Teile der Plugins dieses Branches
+(src/merge_train/plugins/<name>/tests/ui.py, plugin_faelle; docs/plugin-schnittstelle.md, „Tests“). Baut den Arbeitsstand aus src/ in
 einen Temp-Ordner, startet je Fall einen eigenen Server (eigener Port und Daten, nie der des Nutzers) und ein frisches
 headless Chromium (DevTools über --remote-debugging-pipe, ohne Node). Ohne Chromium: übersprungen (Exit 0).
 JS-Fehler auf der Seite (Runtime.exceptionThrown) lassen jeden Teil scheitern.
 """
-import glob, json, os, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import glob, importlib.util, json, os, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 
 HIER = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path[:0] = [os.path.join(HIER, "werkzeug"), os.path.join(HIER, "perf")]
@@ -649,10 +651,25 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "mrerstellen": teil_mrerstellen}
 
 
+def plugin_faelle():
+    """Fälle und Teile der Plugins dieses Branches dazunehmen: je src/merge_train/plugins/<name>/tests/ui.py mit FAELLE,
+    TEILE und NUR_TEILE (jeder Fall eines Plugins nennt dort seine Teile). Sie holen sich die Helfer hier mit
+    `from test_ui import …` (Browser, Fall, seite …) und aus werkzeug/seiten_vergleich.py (Server, bauen, git)."""
+    sys.modules.setdefault("test_ui", sys.modules[__name__])
+    for pfad in sorted(glob.glob(os.path.join(HIER, "src", "merge_train", "plugins", "*", "tests", "ui.py"))):
+        name = pfad.split(os.sep)[-3]
+        spec = importlib.util.spec_from_file_location(f"plugin_ui_{name}", pfad)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        FAELLE.update(m.FAELLE); TEILE.update(m.TEILE); NUR_TEILE.update(m.NUR_TEILE)
+
+
 def main():
+    kern_teile = list(TEILE)
+    plugin_faelle()
     plan = {}
     for fall, _, teil in [a.partition(":") for a in sys.argv[1:]] or [(fall, "", "") for fall in FAELLE]:
-        plan.setdefault(fall, []).extend([teil] if teil else NUR_TEILE.get(fall, list(TEILE)))
+        plan.setdefault(fall, []).extend([teil] if teil else NUR_TEILE.get(fall, kern_teile))
     plan = list(plan.items())
     falsch = [f"{fall}:{t}" for fall, ts in plan for t in ts if fall not in FAELLE or t not in TEILE]
     if falsch:

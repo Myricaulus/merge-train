@@ -25,7 +25,8 @@ Auswahl:
                                       src/ importieren) sich geändert haben – automatisch aus den Imports ermittelt
                                     + die Teile von tests/test_gitlab.py laut MODUL_TEILE (unbekanntes Modul: alle)
   • src/merge_train/plugins/<name>/ → Smoke (importiert auch die Plugins) + plugins/<name>/tests/test_*.py
-                                    (--voll: die aller Plugins); der Lader plugins/__init__.py wie ein Modul „plugins“
+                                    (--voll: die aller Plugins); plugins/<name>/tests/ui.py (Browser) läuft nur mit
+                                    --voll in tests/test_ui.py; der Lader plugins/__init__.py wie ein Modul „plugins“
   • tests/…                       → die geänderte Testdatei ganz (tests/test_ui.py: nichts, läuft nur mit --voll;
                                     tests/plugin_beispiel/: Teil „plugin“, der Vertragstest der Schnittstelle)
   • docs/, *.md, skill/ …         → nichts
