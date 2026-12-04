@@ -3,7 +3,7 @@
 // abweichenden Stand), danach holt zugHolen den Zug neu bzw. bei neu_laden den neuen Stand (neuHolen). Lokal (data-l):
 // zug.js liefert den zuletzt gebauten Zug; baut der Server ihn im Hintergrund neu (nachladen), fragt die Seite ihn
 // noch einmal, sobald er fertig ist. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
-// Braucht von App: waggon, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten), knoepfeEinrichten. Stellt bereit: zugHolen, zugNrPruefen.
+// Braucht von App: waggon, kann, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten), knoepfeEinrichten. Stellt bereit: zugHolen, zugNrPruefen.
 (() => {
   const {waggon} = App;
   const mitGitlab = !!document.querySelector('#bahnhof button[data-g]');
@@ -29,7 +29,7 @@
     }
   } catch (_) {} // Meldung von „↻ MR-Daten“ über das Neuladen
   document.querySelectorAll('button[data-g="mrdaten"]').forEach(b => {
-    if (!waggon.id || /^(projekt|myrling):/.test(waggon.id)) b.hidden = true;
+    if (!App.kann.schicht) b.hidden = true; // nur für Waggons, die eine Schicht tragen können (Branch, MR)
   });
   function gitlabPost(daten) {
     return fetch('/api/gitlab', {

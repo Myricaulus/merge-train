@@ -257,6 +257,9 @@ class WaggonTest(unittest.TestCase):
     def test_kennung_hin_und_zurueck(self):
         for kennung in ("merge-train@claude", "gruppe/sub@feature/x", "myrling:skript.sh"):
             self.assertEqual(Waggon.aus_id(kennung).id, kennung)
+        w = Waggon.aus_id("myrling:skript.sh")
+        self.assertEqual((w.kennung, w.name, w.url, w.dateiname), ("myrling:skript.sh", "skript.sh", "/myrling/skript.sh", "skript.sh"))
+        self.assertEqual(Waggon.aus_dict({"myrling": "skript.sh"}), w)  # ältere Akten
         w = Waggon.aus_id("gruppe/sub/projekt@a@b")
         self.assertEqual((w.repo, w.branch, w.name), ("gruppe/sub/projekt", "a@b", "projekt@a@b"))
 
@@ -274,7 +277,7 @@ class WaggonTest(unittest.TestCase):
                 Waggon.aus_id(kennung)
 
     def test_dict(self):
-        for w in (Waggon(repo="g/p", branch="feature/x"), Waggon(myrling="s")):
+        for w in (Waggon(repo="g/p", branch="feature/x"), Waggon(kennung="myrling:s"), Waggon.aus_dict({"myrling": "s"})):
             self.assertEqual(Waggon.aus_dict(w.als_dict()), w)
 
     def test_dateiname(self):

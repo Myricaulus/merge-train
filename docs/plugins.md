@@ -102,8 +102,8 @@ Jede Gruppe braucht im Kern eine Schnittstelle statt eines Namens:
 | Zug | `MYRLING.an()` und `anstehend()` in `zug`, `liste_nr` in `api/stand`/`api/hud` | `vorher_holen`, `zug_nr` |
 | Veraltet | `if waggon.myrling` in `seite_veraltet` | `Quelle.veraltet` |
 | Gespräche | `alle_gespraeche` sucht in `MYRLING_ART.ordner` | in den Ordnern aller Arten |
-| Agent | `gespraech_ziele`: `waggon.myrling or …` | `Quelle.gespraech_im_klon(waggon, wurzel)` |
-| JS/CSS | `lauf.js` in `JS_DATEIEN`, `.lauf-*` in `review.css`, Regex `/^(projekt\|myrling):/` in `bahnhof.js` | Bündel aus Kern + geladenen Plugins; die Regex fragt `App.kann` statt Präfixe |
+| Agent | `gespraech_ziele`: `waggon.myrling or …` | `not waggon.branch`: jeder Waggon einer anderen Art, dessen Seite aus diesem Klon gebaut ist |
+| JS/CSS | `lauf.js` in `JS_DATEIEN`, `.lauf-*` in `review.css`, Regex `/^(projekt\|myrling):/` in `bahnhof.js` | Bündel aus Kern + geladenen Plugins; statt der Regex `App.kann.schicht` |
 | Einstellung | `myrling`, `myrling_befehl` in `STANDARD` | Abschnitt `[myrbote]` des Plugins |
 | Tests | Teil `myrling` in `test_gitlab.py`, `tests/fake-myrbote`, `MODUL_TEILE` | im Plugin-Ordner, `testen` findet sie |
 
@@ -153,7 +153,6 @@ zusammen. `VERSION` bezieht die geladenen Plugins ein, damit offene Seiten neu l
 | `vorher_holen()` | Plugin | nichts | `anstehend()` (im Hintergrund vor dem Zugbau) | Tickets der Waggons holen (gepuffert) |
 | `zug_nr()` | Plugin | `0` | `liste_nr()` | ändert sich mit Ticket-Ständen |
 | `veraltet(waggon, struktur, akte)` | Quelle | `repo_bewegt(…)` | `lauf_veraltet(…)` | – |
-| `gespraech_im_klon(waggon, wurzel)` | Quelle | Seite aus diesem Klon gebaut | ebenso | – |
 | `frachtbrief(waggon)` | Frachtbrief | `None` | Anlass des Laufs | Ticket zum Branch: `{titel, text, link, stand, marke}` |
 
 Dazu die bestehenden an `Quelle`: `an`, `ort`, `kann`, `ziel`, `seite`, `branch`, `wagen`, `stand_kurz`,
@@ -163,8 +162,10 @@ darf: `seite_bauen`, `seiten_daten`, `git`, `stand_mit`, `akte_lesen`/`akte_bear
 `aussen_log`. Alles andere im Kern ist kein Vertrag. Die Schnittstelle der Schicht schreibt erst GitLab Stufe B fest
 (siehe unten). Bis dahin ist `schichten` in 1.x leer.
 
-**Waggon:** Aus `myrling: Optional[str]` wird ein allgemeines Feld `name: Optional[str]`. Die Art steht im Präfix
-der Kennung. `Waggon(repo, branch)` für Branches bleibt.
+**Waggon:** Aus `myrling: Optional[str]` wird das allgemeine Feld `kennung: Optional[str]` mit der ganzen Kennung
+(`myrling:<gerät>/<kennung>`); die Art steht im Präfix. `name` war schon vergeben (kurzer Name, bei diesen Arten die
+Kennung ohne Präfix). Eine Plugin-Art ist eine Unterklasse von `KennungArt` (`praefix`, `titel`, `ordner`, `MUSTER`);
+`Waggon(repo, branch)` für Branches bleibt. Ältere Akten mit `{"myrling": …}` liest `MyrlingArt` selbst.
 
 **JS:** Ein Plugin-Skript ist eine eigene Funktion wie die Kern-Dateien und spricht nur über `App`. Es trägt sich ein
 (`App.knoepfeEinrichten.push(laufEinrichten)`). Kein Kern-Skript nennt eine Funktion eines Plugins.
@@ -183,8 +184,8 @@ Jeder Schritt ist ein Commit (bzw. einer je Teil) und läuft durch den pre-commi
    - d) `knoepfe_mehr` als Tausch-Teil, `liste_mehr`, `App.knoepfeEinrichten`.
    - e) `Quelle.veraltet` in `seite_veraltet`; `stand_mit` mit Blobs; `Art.dateiname` per `quote`; `faden_senden`.
    - f) Frachtbrief: Platz über dem Diff und Zeile am Wagen, Hook `frachtbrief(waggon)` (nach `anlass_html`).
-2. **Waggon und Register allgemein:** Feld `name` statt `myrling`; `alle_gespraeche` über die Ordner aller Arten;
-   `bahnhof.js` ohne Präfix-Regex.
+2. **Waggon und Register allgemein:** Feld `kennung` statt `myrling` (`KennungArt`); `alle_gespraeche` über die Akten aller Arten (`Art.akten`);
+   `bahnhof.js` fragt `App.kann.schicht` statt Präfixe.
 3. **Plugin-Mechanik:** `plugins.py`, `SCHNITTSTELLE`, Einstellung `plugins` und Abschnitte, JS/CSS-Bündel, Version,
    `testen` findet Plugin-Tests und hat die Wache, Beispiel-Plugin mit Vertragstest, `docs/plugin-schnittstelle.md`.
    Allgemeine Verweise in Glossar, `funktionen.md`, README, `config.example.toml` auf `plugins/*/`.

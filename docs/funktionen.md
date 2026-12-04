@@ -13,11 +13,12 @@ Verhalten hier, die gehören in den Docstring.
 ### 1. Mehrere Quellen für Waggons
 Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
 - Achsen: Quelle (lokal, Myrling, GitLab; geplant GitHub), Waggon-Art.
-- Ort: `quellen.py` (`Quelle`, `Branch`, `Myrling`, `quelle(waggon)`), `waggon.py` (`Art`, `BranchArt`, `MyrlingArt`),
+- Ort: `quellen.py` (`Quelle`, `Branch`, `Myrling`, `quelle(waggon)`), `waggon.py` (`Art`, `BranchArt`, `KennungArt`, `MyrlingArt`),
   `gitlab.py`, `myrling.py` (Vertrag oben im Modul), `cli.py`.
 - Bausteine: `von_bis(projekt)` für von/bis eines lokalen Projekts, `lauf_ort` (Basis je Datei eines Laufs),
   Waggon-Karte `projekt_einstellung`/`projekt_einstellen`.
-- Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Unterklasse von `Quelle` und `Art`.
+- Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Unterklasse von `Quelle` und `KennungArt`
+  (Kennung `<praefix><name>` im Feld `Waggon.kennung`, Akten in ihrem `ordner`; `alle_gespraeche` findet sie über `Art.akten`).
 - Ein Waggon je Branch (`docs/branch-waggon.md`): Kennung `repo@branch` (`BranchArt`), Repo aus origin
   (`repo_kennung`), seine Klone und Worktrees (`repo_klone`, `worktrees`), Haupt-Klon (`haupt_klon`, `git.py`);
   welchen Branch ein Ordner zeigt (`projekt_waggon`, `klon_waggon`), aus welchem Klon ein Branch gezeigt wird
@@ -41,7 +42,7 @@ Lokale Branches, Läufe des Myrlings und GitLab-MRs, alle in einem Zug.
   `knoepfe_mehr` an `diff_seite` (Tausch-Teil; verdrahtet von einer Funktion in `App.knoepfeEinrichten`).
 
 ### 2. Fähigkeiten je Waggon (`kann`)
-`review`, `fertig`, `committen`.
+`review`, `fertig`, `committen`, `schicht` (kann eine Schicht tragen: „↻ MR-Daten“).
 - Ort: `Waggon.kann` (`waggon.py`) fragt die Quelle: `Branch.kann`, `Myrling.kann` (`quellen.py`); in JS `App.kann`.
 - Erweitern: Verhalten, das nur manche Waggons haben, als weitere Fähigkeit.
 

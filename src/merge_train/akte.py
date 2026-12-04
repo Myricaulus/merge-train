@@ -5,14 +5,14 @@ Zugriff nur hierüber: ändern mit `with akte_bearbeiten(waggon) as akte:` (sper
 etwas geändert hat; bei einer Ausnahme nicht), nur lesen mit `akte_lesen(waggon)`.
 
 Ablage (docs/branch-waggon.md): ein Branch ist eine Akte, zweige/<repo>/<branch>.json (beides quote(…, safe="")), in
-allen Klonen und Worktrees des Repos dieselbe; Myrling myrling/<skript>.json. Begleitdateien (.horcht, .prompt …)
+allen Klonen und Worktrees des Repos dieselbe; andere Arten <ordner>/<dateiname>.json. Begleitdateien (.horcht, .prompt …)
 daneben. lokal/<projekt>.json ist die Projekt-Akte eines Ordners: nur zweige (von/bis auf der Seite gewählt).
 reviews/<mr>.json: nur alte MR-Akten ohne MR-Daten (Quell-Branch unbekannt) – das nächste „MR-Daten holen“ nimmt sie in
 die Akte des Branches mit (mr_meta_holen). Fäden gelöschter oder in von gemergter Branches räumt
 quellen.zweige_aufraeumen nach zweige/<repo>/archiv/. Alte Akten (vor Schritt 5) verteilt akten_migrieren einmal.
 
 Aufbau einer Akte:
-  mr               Waggon.als_dict() ({repo, branch} bzw. {myrling})
+  mr               Waggon.als_dict() ({repo, branch} bzw. {kennung})
   gitlab           MR-Identität: {host, projekt, iid} des MR zu diesem
                    Branch, sobald MR-Daten geholt sind (gitlab.mr_meta_holen); ohne: keine Kommentare der Quelle
   meta             MR-Daten aus GitLab (META_FELDER in gitlab.py, _zeit = Abruf)
@@ -60,8 +60,8 @@ from .einstellungen import DATEN, SPERRE, ersetzen, jetzt
 from contextlib import contextmanager
 
 def akte_datei(waggon, endung=".json"):
-    """Branch: zweige/<repo>/<branch><endung>, Myrling: myrling/<skript><endung>; andere endung: Begleitdatei daneben
-    (.horcht, .prompt …)."""
+    """Branch: zweige/<repo>/<branch><endung>, andere Arten: <ordner der Art>/<dateiname><endung>; andere endung:
+    Begleitdatei daneben (.horcht, .prompt …)."""
     akten_migrieren()
     if waggon.branch:
         return zweig_datei(waggon.repo, waggon.branch, endung)

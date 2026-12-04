@@ -1,9 +1,11 @@
-"""Der Waggon: ein Branch eines Repos (docs/branch-waggon.md) – ein GitLab-MR ist nur eine Schicht darauf – oder ein Lauf
-des Myrlings, der auf eine Prüfung wartet (Skript gegen die zuletzt angesehene Fassung). Waggon ist sein Schlüssel;
-daraus ergeben sich Kennung, Name, Dateiname und was er kann. von/bis eines lokalen Projekts (Ordners): von_bis."""
+"""Der Waggon: ein Branch eines Repos (docs/branch-waggon.md) – ein GitLab-MR ist nur eine Schicht darauf – oder ein
+Waggon einer anderen Art (Kennung mit Präfix, etwa ein Lauf des Myrlings). Waggon ist sein Schlüssel; daraus ergeben
+sich Kennung, Name, Dateiname und was er kann. von/bis eines lokalen Projekts (Ordners): von_bis."""
+import glob
+import os
 import re
 import urllib.parse
-from .einstellungen import ARBEITSSTAND, BIS, KONF, VON
+from .einstellungen import ARBEITSSTAND, BIS, DATEN, KONF, VON
 from .akte import projekt_akte_lesen
 from typing import NamedTuple, Optional
 
@@ -41,17 +43,22 @@ def fertig_moeglich(projekt):
 
 
 # ---- Arten von Waggons: was an der Art hängt und ohne Klon, Seite oder GitLab auskommt – Kennung, Seite, Dateiname,
-# Akten-Ordner. Was ein Waggon kann, entscheidet seine Quelle (quellen.py). Alte Kennungen (projekt:<name>, MR-Kennung
-# host/gruppe/projekt/42) lösen die Abkürzungen in ABKUERZUNGEN auf einen Branch auf.
+# Akten-Ordner. Was ein Waggon kann, entscheidet seine Quelle (quellen.py). Ein Branch ist repo + branch, jede andere Art
+# eine Kennung mit ihrem Präfix (KennungArt). Alte Kennungen (projekt:<name>, MR-Kennung host/gruppe/projekt/42) lösen
+# die Abkürzungen in ABKUERZUNGEN auf einen Branch auf.
 
 class Art:
-    """Art mit einem Feld des Waggons als Schlüssel."""
-    feld = praefix = titel = None
+    """Gemeinsames aller Arten."""
+    praefix = titel = None
     ordner = None  # Akten-Ordner unter DATEN
 
     def erkennt(self, d):
         """Gehört der Waggon (als dict: Feld „mr“ einer Akte, Waggon._asdict()) zu dieser Art?"""
-        return bool(d.get(self.feld))
+        raise NotImplementedError
+
+    def akten(self):
+        """Pfade aller Akten dieser Art (alle_gespraeche)."""
+        return glob.glob(os.path.join(DATEN, self.ordner, "*.json"))
 
     def kann(self, w):
         from .quellen import quelle  # quellen braucht waggon
@@ -65,10 +72,18 @@ class Art:
 
 class BranchArt(Art):
     """Branch eines Repos: Kennung „<repo>@<branch>“ (repo = Projektpfad aus origin bzw. Projektname)."""
-    feld, titel, ordner = "repo", "Branch", "zweige"
+    titel, ordner = "Branch", "zweige"
+
+    def erkennt(self, d):
+        return bool(d.get("repo"))
 
     def erkennt_kennung(self, kennung):
-        return "@" in kennung and not kennung.startswith(("myrling:", "projekt:"))
+        """repo@branch – ohne Präfix davor (Kennungen anderer Arten, Abkürzungen wie projekt:<name>)."""
+        repo = kennung.partition("@")[0]
+        return "@" in kennung and ":" not in repo
+
+    def akten(self):
+        return glob.glob(os.path.join(DATEN, self.ordner, "*", "*.json"))  # zweige/<repo>/<branch>.json
 
     def aus_kennung(self, kennung):
         repo, _, branch = kennung.partition("@")
@@ -92,33 +107,52 @@ class BranchArt(Art):
         return "/b/" + urllib.parse.quote(self.id(w), safe="/@")
 
 
-class MyrlingArt(Art):
-    """Myrling: der Agent im Repo des Skripts darf es ändern; die Entscheidung über den Lauf trifft der Nutzer."""
-    feld, praefix, titel, ordner = "myrling", "myrling:", "Myrling", "myrling"
+class KennungArt(Art):
+    """Art, deren Waggon nur seine Kennung ist: „<praefix><name>“, Feld Waggon.kennung. Eine Unterklasse nennt praefix
+    (etwa „myrling:“), titel, ordner und das MUSTER des Namens; Seite unter /<praefix ohne :>/<name>."""
+    MUSTER = r"[\w][\w.+-]*"  # Name hinter dem Präfix; „..“ ist nie erlaubt
+
+    def erkennt(self, d):
+        return str(d.get("kennung") or "").startswith(self.praefix)
 
     def erkennt_kennung(self, kennung):
         return kennung.startswith(self.praefix)
 
+    def waggon(self, name):
+        """Waggon dieser Art zum Namen (ohne Präfix); Ungueltig, wenn der Name nicht zum MUSTER passt."""
+        if not (re.fullmatch(self.MUSTER, name) and ".." not in name):
+            raise Ungueltig(f"ungültige Kennung: {self.praefix}{name}")
+        return Waggon(kennung=self.praefix + name)
+
     def aus_kennung(self, kennung):
-        name = kennung[len(self.praefix):]
-        if not (re.fullmatch(r"[\w][\w.+-]*", name) and ".." not in name):
-            raise Ungueltig(f"ungültige Myrling-Kennung: {kennung}")
-        return Waggon(myrling=name)
+        return self.waggon(kennung[len(self.praefix):])
 
     def aus_dict(self, d):
-        return Waggon(myrling=d["myrling"])
+        return self.aus_kennung(d["kennung"])
 
     def als_dict(self, w):
-        return {"myrling": w.myrling}
+        return {"kennung": w.kennung}
 
     def id(self, w):
-        return self.praefix + w.myrling
+        return w.kennung
 
     def name(self, w):
-        return w.myrling
+        return w.kennung[len(self.praefix):]
 
     def url(self, w):
-        return "/myrling/" + w.myrling
+        return f"/{self.praefix.rstrip(':')}/" + urllib.parse.quote(self.name(w), safe="/")
+
+
+class MyrlingArt(KennungArt):
+    """Myrling: der Agent im Repo des Skripts darf es ändern; die Entscheidung über den Lauf trifft der Nutzer. Ältere
+    Akten nennen den Lauf im Feld „myrling“."""
+    praefix, titel, ordner = "myrling:", "Myrling", "myrling"
+
+    def erkennt(self, d):
+        return bool(d.get("myrling")) or super().erkennt(d)
+
+    def aus_dict(self, d):
+        return self.waggon(d["myrling"]) if d.get("myrling") else super().aus_dict(d)
 
 
 BRANCH_ART, MYRLING_ART = BranchArt(), MyrlingArt()
@@ -132,12 +166,12 @@ ABKUERZUNGEN = []
 class Waggon(NamedTuple):
     repo: Optional[str] = None     # Repo-Kennung (git.repo_kennung) – mit branch: ein Branch
     branch: Optional[str] = None
-    myrling: Optional[str] = None  # oder ein Lauf des Myrlings: Name des Skripts (aus --anstehend)
+    kennung: Optional[str] = None  # oder ein Waggon einer anderen Art: seine Kennung „<praefix><name>“ (KennungArt)
 
     @classmethod
     def aus_id(cls, kennung):
-        """Kennung (wie sie die Seite und der Agent nennen) → Waggon: „repo@branch“, „myrling:skript“ oder eine
-        Abkürzung (projekt:<name>, MR-Kennung bzw. -URL)."""
+        """Kennung (wie sie die Seite und der Agent nennen) → Waggon: „repo@branch“, „<praefix><name>“ einer anderen
+        Art oder eine Abkürzung (projekt:<name>, MR-Kennung bzw. -URL)."""
         kennung = str(kennung)
         art = next((a for a in ARTEN if a.erkennt_kennung(kennung)), None)
         if art:
@@ -166,6 +200,7 @@ class Waggon(NamedTuple):
 
     @property
     def name(self):
+        """Kurzer Name: „<repo-ordner>@<branch>“, bei anderen Arten die Kennung ohne Präfix."""
         return self.art.name(self)
 
     @property
@@ -182,5 +217,6 @@ class Waggon(NamedTuple):
     def kann(self):
         """review    – hat eine Quellen-Schicht (MR): Review-Kommentare und Agent-Hinweise, „Review abschließen“
         fertig    – „fertig ✓“ setzt den Ziel-Branch auf den gesehenen Stand
-        committen – der Agent darf Wünsche umsetzen und committen (sonst nur antworten)"""
+        committen – der Agent darf Wünsche umsetzen und committen (sonst nur antworten)
+        schicht   – kann eine Schicht tragen (ein Branch: GitLab-MR), „↻ MR-Daten“ holt sie"""
         return self.art.kann(self)

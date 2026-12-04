@@ -318,7 +318,7 @@ class Quelle:
 
     def kann(self, waggon):
         """Was der Waggon kann (Waggon.kann)."""
-        return {"review": False, "fertig": False, "committen": True}
+        return {"review": False, "fertig": False, "committen": True, "schicht": False}
 
     def veraltet(self, waggon, struktur, akte):
         """Für seite_veraltet, wenn die Seite die zuletzt gebaute ist: hat sich der Waggon seit ihrem Bau (struktur)
@@ -345,9 +345,10 @@ class Branch(Quelle):
     def kann(self, w):
         akte = akte_lesen(w)
         if KONF["gitlab"] and mr_von(akte):
-            return {"review": True, "fertig": False, "committen": eigener_mr(w, akte)}
+            return {"review": True, "fertig": False, "committen": eigener_mr(w, akte), "schicht": True}
         p = projekt_von(w, akte)
-        return {"review": False, "fertig": bool(p) and fertig_moeglich(p) and von_bis(p)[1] == w.branch, "committen": True}
+        return {"review": False, "fertig": bool(p) and fertig_moeglich(p) and von_bis(p)[1] == w.branch, "committen": True,
+                "schicht": True}
 
     def ziel(self, w):
         """Ref des Zielbranchs (see_also "ref": "ziel"): mit MR origin/<target_branch>, sonst von des Projekts."""
@@ -415,7 +416,7 @@ def myrling_wagen(akt=None):
             return [wagen_eintrag("myrling:", "Myrling", str(e), "", "⚠ Fehler", zeile2="Befehl scheitert", status="fehlt")]
     wagen = []
     for lauf in laeufe:
-        waggon = Waggon(myrling=lauf["skript"])
+        waggon = MYRLING_ART.waggon(lauf["skript"])
         plus = minus = dateien = 0
         try:
             wurzel, basis, head, fehlen = myrling.lauf_ort(lauf)
@@ -470,7 +471,7 @@ class Myrling(Quelle):
         return myrling.liste_nr()
 
     def stand_kurz(self, waggon, branch, head, wurzel):
-        return f"Lauf {waggon.myrling} · Stand {head[:8]} · Repo {wurzel}"
+        return f"Lauf {waggon.name} · Stand {head[:8]} · Repo {wurzel}"
 
     def zeilen_stand(self, waggon, head):
         return (f"den Stand {head[:8]} des Skripts; Änderungen im Repo committen, der Myrling führt erst die neu geprüfte "
@@ -478,7 +479,7 @@ class Myrling(Quelle):
 
     def prompt(self, waggon, wurzel):
         z = waggon.id
-        return (f"In merge-train liegen Fragen des Nutzers zum Skript {waggon.myrling}, das der Myrling ausführen soll "
+        return (f"In merge-train liegen Fragen des Nutzers zum Skript {waggon.name}, das der Myrling ausführen soll "
                 f"(Repo {wurzel}; Diff gegen die zuletzt angesehene Fassung). Hol sie mit "
                 f"`merge-train agent feedback {z}` ab. Fragen beantworten, Änderungswünsche am Skript im Repo umsetzen "
                 f"und committen (das Skript läuft erst nach erneuter Prüfung); zu jedem Faden mit "

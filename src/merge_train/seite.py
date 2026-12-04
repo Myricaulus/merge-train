@@ -3,7 +3,7 @@ Startseite."""
 import hashlib, html, json, os, re, shlex, shutil
 import urllib.parse
 from .einstellungen import KONF, ORDNER, SKRIPT, ersetzen, schluessel
-from .waggon import Waggon
+from .waggon import Fehler, Waggon
 from .git import INHALT, blobs, git, git_commits, inhalt, kurzpfad, STAND_TEXT, stand_zu_gitlab, wip_name, wip_sha, zerlegen
 from .syntax import vorab_lexen
 from .zeilen import paare_und_hunks
@@ -404,7 +404,7 @@ def myrling_seite(waggon, ansicht=None):
     jetzigen Commit, Commits = die, die eine der Dateien seit ihrer Basis geändert haben. Fragt den Befehl der Quelle,
     wenn seine Liste älter als ein paar Sekunden ist. Rückgabe (html-pfad, struktur)."""
     from .myrling import lauf_ort, lauf_von
-    lauf = lauf_von(waggon.myrling)
+    lauf = lauf_von(waggon.name)
     wurzel, basis, head, fehlen = lauf_ort(lauf)
     refs = {"base_sha": basis, "start_sha": basis, "head_sha": head}
     kopf = {k: lauf[k] for k in ("fp", "stand", "braucht", "abgelehnt")}
@@ -442,8 +442,8 @@ def myrling_html(waggon, lauf, fehlen, dateien, commits, texte, struktur):
     hilfe = ('<div class="hilfe">Klick auf Zeilennummer: Frage an Claude<br><kbd>n</kbd> nächster Waggon<br>'
              '<kbd>←</kbd>/<kbd>→</kbd> Datei · <kbd>i</kbd> inline<br><kbd>z</kbd> zu/auf · <kbd>c</kbd> Commits</div>')
     braucht = f' · braucht {e(lauf["braucht"])}' if lauf["braucht"] else ""
-    return diff_seite(titel=f'Lauf {e(waggon.myrling)}', sid=waggon.id, lesen=False, daten=daten, head=head,
-                      dateien=dateien, texte=texte, commits=commits, h1=f'⛭ {e(waggon.myrling)}',
+    return diff_seite(titel=f'Lauf {e(waggon.name)}', sid=waggon.id, lesen=False, daten=daten, head=head,
+                      dateien=dateien, texte=texte, commits=commits, h1=f'⛭ {e(waggon.name)}',
                       commits_titel="Commits seit der zuletzt angesehenen Fassung", commits_liste=commits_html(commits),
                       nach_commits=warn, hilfe=hilfe, leer=leer,
                       sub_vor=f'<span class="lauf-stand" title="{e(stand_lang)}">{e(stand_kurz)}</span>{braucht} · Myrling ·\n',
@@ -451,9 +451,14 @@ def myrling_html(waggon, lauf, fehlen, dateien, commits, texte, struktur):
 
 
 def startseite(text="", sid=""):
-    """Start: Güterbahnhof und der gemischte Zug, mit GitLab dazu ein Feld zum Öffnen eines MR."""
+    """Start: Güterbahnhof und der gemischte Zug, mit GitLab dazu ein Feld zum Öffnen eines MR. sid: Kennung der Seite,
+    die nicht kam (text sagt, warum); „↻ MR-Daten“ nur, wenn sie eine Schicht tragen kann (Branch, MR ohne MR-Daten)."""
+    try:
+        schicht = bool(Waggon.aus_id(sid).branch) if sid else False
+    except Fehler:
+        schicht = True  # MR-Kennung ohne MR-Daten
     daten = json.dumps({"id": sid, "projekt": sid, "sha": "", "k": schluessel(), "dateien": 0,
-                        "kann": {"review": False, "fertig": False, "committen": False}})
+                        "kann": {"review": False, "fertig": False, "committen": False, "schicht": schicht}})
     mr_feld = ('<p class="sub">Waggon im Zug wählen. Neue MRs holt „↻ MRs“ im Güterbahnhof.</p>'
                '<form action="/mr-oeffnen"><p><label>MR öffnen (URL oder gruppe/projekt!42):<br>'
                '<input name="u" autofocus placeholder="https://gitlab…/-/merge_requests/42"></label></p></form>'

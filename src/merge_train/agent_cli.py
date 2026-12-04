@@ -44,9 +44,9 @@ def agent_name(als=None, sonst=None):
 
 
 def gespraech_ziele(name=None):
-    """Welche Gespräche meint der Agent? Eine Kennung (repo@branch, myrling:skript, projekt:<name>) bzw. MR-Kennung/URL
-    → dieser Branch; ein Projekt oder Ordner bzw. ohne Angabe das aktuelle Repo: der Branch, den der Klon zeigt
-    (klon_waggon), dazu Branches mit MR-Schicht und Myrling-Läufe, deren Seite aus diesem Klon gebaut ist.
+    """Welche Gespräche meint der Agent? Eine Kennung (repo@branch, <praefix><name> einer anderen Art, projekt:<name>)
+    bzw. MR-Kennung/URL → dieser Waggon; ein Projekt oder Ordner bzw. ohne Angabe das aktuelle Repo: der Branch, den der
+    Klon zeigt (klon_waggon), dazu Branches mit MR-Schicht und Waggons anderer Arten, deren Seite aus diesem Klon gebaut ist.
     Rückgabe: Liste von Waggons."""
     if name:
         try:
@@ -69,7 +69,7 @@ def gespraech_ziele(name=None):
     ziele = [eigen] if eigen and (KONF["lokal"] or akte_lesen(eigen).get("gitlab")) else []
     echt = os.path.realpath(wurzel)
     for waggon in alle_gespraeche(leere=True):
-        if waggon != eigen and (waggon.myrling or akte_lesen(waggon).get("gitlab")):
+        if waggon != eigen and (not waggon.branch or akte_lesen(waggon).get("gitlab")):
             struktur = struktur_laden(akte_lesen(waggon))
             if struktur and os.path.realpath(struktur["ordner"]) == echt:
                 ziele.append(waggon)
