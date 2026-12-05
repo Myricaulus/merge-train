@@ -145,8 +145,9 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
   MR gemergt/geschlossen: `MR_ENDE`, `mr_offen` (nur geholtes `state` „opened“ ist offen), `projekt_mrs` (holt „↻ MRs“
   mit, `mr_liste_aktion` in `server.py`).
   Abstellgleis: `abstellen`/`ankuppeln` (Route `api/abstellen`), Prüfung je Wagen `abstell_stand` über `wagen_akte` (in
-  `alle_wagen` und `offene_wagen`), Stand von außen als `fingerabdruck` (Quelle setzt ihn am Wagen, Branches mit
-  `branch_fingerabdruck`, sonst die `fassung`); auf der Seite Kupplung, Geisterwagen und `#auge` in `web/zug.js`
+  `alle_wagen` und `offene_wagen`; die Akte nennt `akten_waggon`, bei einem MR ohne MR-Daten die seines Quell-Branches aus
+  der MR-Liste, `liste_waggon` in `gitlab.py`), Stand von außen als `fingerabdruck` (Quelle setzt ihn am Wagen, Branches
+  mit `branch_fingerabdruck`, MRs ohne MR-Daten mit `liste_fingerabdruck`, sonst die `fassung`); auf der Seite Kupplung, Geisterwagen und `#auge` in `web/zug.js`
   (`augeSetzen`, `abstellen`, `ankunft`). Neue Quelle: was sich bei ihr von außen ändert, gehört in ihren Fingerabdruck.
   Was ein Waggon mitführt (Ticket, Anlass): `Frachtbrief` in `FRACHTBRIEFE` (`frachtbrief.py`), auf der Seite über dem
   Diff (Teil `frachtbrief`), am Wagen `frachtbrief_wagen` (aus `alle_wagen`).

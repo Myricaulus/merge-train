@@ -59,7 +59,8 @@ Quell-Branch nach `zweige/<repo>/<branch>.json`; liegt derselbe Branch mehrfach 
 Ein Rückweg ist nicht eingebaut.
 
 **Aufräumen** (`zweige_aufraeumen`, beim Zug, höchstens alle 10 min je Repo): Akten von Branches, die weder der
-aktuelle des Projekts, von, bis noch in einem Worktree ausgecheckt sind, keinen offenen MR haben und weg sind (weder
+aktuelle des Projekts, von, bis noch in einem Worktree ausgecheckt sind, keinen offenen MR haben (auch keinen in der
+MR-Liste, dessen MR-Daten fehlen: seine Akte hält schon das Abstellgleis) und weg sind (weder
 `refs/heads/<b>` noch `refs/remotes/origin/<b>`) oder in von gemergt, gehen nach
 `zweige/<repo>/archiv/<name>-<zeit>.json`. Achtung: Ein Branch ohne eigene Commits gilt als gemergt, sobald er nicht
 mehr der aktuelle ist.

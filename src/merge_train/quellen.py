@@ -10,8 +10,8 @@ from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlend
 from .akte import (akte_bearbeiten, akte_lesen, akten_sperre, ausstehend, diskussionen_stand, faeden_archivieren,
                    faeden_zaehlen, in_gitlab, notizen_von_anderen, projekt_akte_bearbeiten, review_kommentare, struktur_laden, zeitpunkt,
                    zweig_ordner)
-from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, mr_anlegen, mr_index, mr_liste, mr_ref, mr_uebernehmen,
-                     mr_von, mr_waggon, mrs_zum_branch)
+from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, liste_waggon, mr_anlegen, mr_index, mr_liste, mr_ref,
+                     mr_uebernehmen, mr_von, mr_waggon, mrs_zum_branch)
 from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
 from .abhaken import abhaken, haken_weg, teil_abgeben
 from .seite import branch_seite
@@ -205,20 +205,27 @@ def agent_nachrichten(akte):
 ANKUNFT_S = 600  # so lange zeigt der Zug, dass ein Wagen von selbst angekuppelt hat (die Seite meldet es je Ankunft einmal)
 
 
-def abstell_stand(w, akte):
+def abstell_stand(w, akte, waggon):
     """Wagen gegen das Abstellgleis prüfen: abgestellt und von außen unverändert → w["abgestellt"]; hat sich etwas
     geändert, kuppelt er an (in der Akte „angekuppelt“ mit Zeit statt „abgestellt“). Eine Ankunft der letzten
     ANKUNFT_S Sekunden steht als w["angekuppelt"] (Zeit) am Wagen. Setzt w["fingerabdruck"] (der Quelle, sonst die
-    fassung) samt Nachrichten des Agenten."""
+    fassung) samt Nachrichten des Agenten. Abgestellt, als nur die MR-Liste den MR kannte (liste_fingerabdruck), und mit
+    den MR-Daten noch derselbe Push: bleibt abgestellt, ab jetzt mit dem vollen Fingerabdruck. waggon: der der Akte."""
     eigen = w.get("fingerabdruck") if w.get("fingerabdruck") is not None else w.get("fassung")
-    w["fingerabdruck"] = fingerabdruck(eigen, agent_nachrichten(akte))
+    nachrichten = agent_nachrichten(akte)
+    w["fingerabdruck"] = fingerabdruck(eigen, nachrichten)
     ab, ankunft = akte.get("abgestellt"), akte.get("angekuppelt")
+    sha = not w.get("ohne_daten") and akte.get("gitlab") and (akte.get("meta") or {}).get("sha")
+    if ab and sha and ab.get("fingerabdruck") == fingerabdruck(liste_fingerabdruck(sha), nachrichten):
+        with akte_bearbeiten(waggon) as a:
+            if a.get("abgestellt") == ab:
+                a["abgestellt"] = ab = dict(ab, fingerabdruck=w["fingerabdruck"])
     if ab and ab.get("fingerabdruck") == w["fingerabdruck"]:
         w["abgestellt"] = True
         return
     if ab:
         ankunft = jetzt()
-        with akte_bearbeiten(Waggon.aus_id(w["p"])) as a:
+        with akte_bearbeiten(waggon) as a:
             if a.get("abgestellt") == ab:
                 del a["abgestellt"]
                 a["angekuppelt"] = ankunft
@@ -341,11 +348,18 @@ def branch_wagen_fuer(w, akte, wurzel, runde, liste):
     return dict(wagen, **zahlen, fingerabdruck=branch_fingerabdruck(akte, zahlen, mr))
 
 
+def liste_fingerabdruck(sha):
+    """Stand von außen eines MR, den nur die MR-Liste kennt (ohne MR-Daten): sein Push (sha). abstell_stand erkennt ihn
+    wieder, wenn die MR-Daten da sind."""
+    return fingerabdruck("liste", sha) if sha else None
+
+
 def branch_wagen(akt=None):
     """Der Zug der Branches: je Projekt-Ordner der Branch, den es zeigt; je MR aus der MR-Liste sein Branch – ein Wagen je
     Kennung, mit MR-Schicht als MR-Wagen. Branches mit MR-Schicht, die ein Projekt zeigt oder die im Haupt-Klon
     ausgecheckt sind, stehen auch ohne Eintrag in der MR-Liste da. MRs der Liste ohne MR-Daten: ein Wagen, der die Seite
-    zum Holen öffnet (ohne_daten)."""
+    zum Holen öffnet (ohne_daten); kennt die Liste seinen Branch (liste_waggon) und steht der nicht schon im Zug, trägt er
+    ihn als quell_branch: dessen Akte hält sein Abstellgleis."""
     from concurrent.futures import ThreadPoolExecutor
     try:  # akt auch als Abkürzung (MR-Kennung, projekt:<name>)
         akt = Waggon.aus_id(akt).id if akt else None
@@ -371,10 +385,10 @@ def branch_wagen(akt=None):
             if w:
                 mrs[w] = (it.get("title", ""), it.get("changes_count"), it.get("rollen") or ())
             else:
-                ohne.append(wagen_eintrag(ref.id, f"!{ref.iid} {ref.projekt.rsplit('/', 1)[-1]}",
-                                          f"{ref.name}: {it.get('title', '')}\nnoch keine MR-Daten – öffnen holt sie",
-                                          ref.url, "● neu", zeile2=it.get("title", ""), dateien=it.get("changes_count") or 0,
-                                          ohne_daten=True, quelle="gitlab"))
+                ohne.append((liste_waggon(it), it.get("sha"), wagen_eintrag(
+                    ref.id, f"!{ref.iid} {ref.projekt.rsplit('/', 1)[-1]}",
+                    f"{ref.name}: {it.get('title', '')}\nnoch keine MR-Daten – öffnen holt sie", ref.url, "● neu",
+                    zeile2=it.get("title", ""), dateien=it.get("changes_count") or 0, ohne_daten=True, quelle="gitlab")))
         haupt_branch = {}
         for _, w in index.values():
             if w in projekte or w in mrs:
@@ -395,6 +409,10 @@ def branch_wagen(akt=None):
 
     with ThreadPoolExecutor(8) as ex:
         wagen = [x for x in ex.map(bauen, dict.fromkeys((*projekte, *mrs))) if x]
+    for q, sha, w in ohne:
+        if q and q not in projekte and q not in mrs:
+            w.update(quell_branch=q.id, fingerabdruck=liste_fingerabdruck(sha))
+    ohne = [w for _, _, w in ohne]
     return sorted(wagen, key=lambda x: ("projekt" not in x, -(x["plus"] + x["minus"]) if "projekt" in x else 0)) + ohne
 
 
@@ -515,7 +533,7 @@ _AUFGERAEUMT = {}
 
 def zweige_aufraeumen(wurzel, jetzt_s=None):
     """Akten von Branches des Repos, die weder der aktuelle des Projekts, von, bis noch in einem Worktree ausgecheckt
-    sind, keinen offenen MR haben und weg sind (weder lokal noch auf origin) oder in von gemergt: nach archiv/<name>-<zeit>.json.
+    sind, keinen offenen MR haben (auch keinen in der MR-Liste, dessen MR-Daten noch fehlen) und weg sind (weder lokal noch auf origin) oder in von gemergt: nach archiv/<name>-<zeit>.json.
     Rückgabe: aufgeräumte Branches."""
     import time
     from .akte import zweig_akten
@@ -525,7 +543,8 @@ def zweige_aufraeumen(wurzel, jetzt_s=None):
         return []
     _AUFGERAEUMT[repo] = jetzt_s
     von, bis = von_bis(p)
-    behalten = {branch_von(wurzel), von, bis} | {ausgecheckt(b) for b in worktrees(wurzel)}
+    behalten = ({branch_von(wurzel), von, bis} | {ausgecheckt(b) for b in worktrees(wurzel)}
+                | {w.branch for w in map(liste_waggon, mr_liste()[0]) if w and w.repo == repo})
     ref = lambda r: (git(wurzel, "rev-parse", "--verify", "-q", r, check=False) or "").strip()
     weg = []
     for b, pfad in zweig_akten(repo):
@@ -700,17 +719,22 @@ def offene_wagen():
     return [w for w in wagen if w.get("status") == "offen" and w.get("datei") and not wagen_akte(w)[0].get("abgestellt")]
 
 
-def wagen_akte(w):
-    """(Akte, Waggon) eines Wagens samt Abstellgleis (abstell_stand); ({}, None) für einen ohne gültige Kennung (etwa
-    der Fehler-Wagen einer Quelle); ohne MR-Daten ({}, Waggon): seine Akte gibt es noch nicht."""
+def akten_waggon(w):
+    """Waggon, dessen Akte zum Wagen gehört: ohne MR-Daten der Quell-Branch aus der MR-Liste (quell_branch), sonst seine
+    Kennung p; None ohne gültige (etwa der Fehler-Wagen einer Quelle, ein MR ohne MR-Daten mit unbekanntem Branch)."""
     try:
-        waggon = Waggon.aus_id(w["p"]) if w.get("p") else None
+        return Waggon.aus_id(w.get("quell_branch") or w["p"]) if w.get("quell_branch") or w.get("p") else None
     except Fehler:
-        waggon = None
-    if not waggon or w.get("ohne_daten"):
-        return {}, waggon
+        return None
+
+
+def wagen_akte(w):
+    """(Akte, Waggon) eines Wagens (akten_waggon) samt Abstellgleis (abstell_stand); ({}, None) ohne Akte."""
+    waggon = akten_waggon(w)
+    if not waggon:
+        return {}, None
     akte = akte_lesen(waggon)
-    abstell_stand(w, akte)
+    abstell_stand(w, akte, waggon)
     return akte, waggon
 
 

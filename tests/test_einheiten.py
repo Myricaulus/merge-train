@@ -782,7 +782,7 @@ class DiskussionenTest(unittest.TestCase):
         def wagen():
             akte = akte_lesen(mr)
             w = {"p": mr.id, "fingerabdruck": branch_fingerabdruck(akte, {"sha": "abc"}, True)}
-            abstell_stand(w, akte)
+            abstell_stand(w, akte, mr)
             return w
         abstellen(mr, wagen()["fingerabdruck"])
         self.assertTrue(wagen().get("abgestellt"))
@@ -806,6 +806,43 @@ class DiskussionenTest(unittest.TestCase):
         self.assertFalse(wagen().get("abgestellt"))
         with self.assertRaises(Fehler):
             abstellen(mr, "<script>")
+
+    def test_abstellgleis_ohne_mr_daten(self):
+        """Ein MR, den nur die MR-Liste kennt, stellt sich in der Akte seines Quell-Branches ab; kommen die MR-Daten mit
+        demselben Push, bleibt er abgestellt (voller Fingerabdruck), ein neuer Push kuppelt an."""
+        from merge_train.gitlab import liste_waggon
+        from merge_train.quellen import (abstell_stand, abstellen, akten_waggon, branch_fingerabdruck, liste_fingerabdruck,
+                                         wagen_akte)
+        url = "https://gitlab.example/g/vorab/-/merge_requests/9"
+        w = liste_waggon({"web_url": url, "source_branch": "neu", "sha": "abc"})
+        self.assertEqual(w, Waggon(repo="g/vorab", branch="neu"))
+        self.assertIsNone(liste_waggon({"web_url": url}))
+        if os.path.exists(akte_datei(w)):
+            os.remove(akte_datei(w))
+        ohne = lambda: {"p": url, "ohne_daten": True, "quell_branch": w.id, "fingerabdruck": liste_fingerabdruck("abc")}
+        self.assertEqual(wagen_akte({"p": url, "ohne_daten": True}), ({}, None))
+        self.assertEqual(akten_waggon(ohne()), w)
+        x = ohne()
+        self.assertEqual(wagen_akte(x)[1], w)
+        abstellen(w, x["fingerabdruck"])
+        x = ohne()
+        self.assertTrue(wagen_akte(x)[0].get("abgestellt"))
+        self.assertTrue(x.get("abgestellt"))
+        with akte_bearbeiten(w) as akte:  # „MR-Daten holen“: dieselbe sha
+            akte.update(gitlab={"host": "gitlab.example", "projekt": "g/vorab", "iid": 9},
+                        meta={"state": "opened", "sha": "abc"})
+
+        def voll(sha):
+            akte = akte_lesen(w)
+            v = {"p": w.id, "fingerabdruck": branch_fingerabdruck(akte, {"sha": sha}, True)}
+            abstell_stand(v, akte, w)
+            return v
+        v = voll("abc")
+        self.assertTrue(v.get("abgestellt"))
+        self.assertEqual(akte_lesen(w)["abgestellt"]["fingerabdruck"], v["fingerabdruck"])
+        with akte_bearbeiten(w) as akte:  # neuer Push
+            akte["meta"]["sha"] = "def"
+        self.assertTrue(voll("def").get("angekuppelt"))
 
 
 # ---- Review abschließen als Ganzes, gegen ein GitLab-Fake

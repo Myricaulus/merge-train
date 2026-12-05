@@ -152,7 +152,7 @@
       const kupplung = w.abgestellt
         ? `<g class="ankuppeln"><title>wieder in den Zug</title><rect x="${x + W / 2 - 42}" y="${y + 23}" width="84"
      height="20" rx="4"/><text x="${x + W / 2}" y="${y + 37}" text-anchor="middle">⛓ ankuppeln</text></g>`
-        : w.ohne_daten || !w.fingerabdruck
+        : !w.fingerabdruck // ohne: keine Akte (etwa ein MR ohne MR-Daten, dessen Branch die Liste nicht nennt)
           ? ''
           : `<g class="kupplung"><title>abkuppeln: aufs Abstellgleis – der Wagen verschwindet, bis sich von außen etwas an ihm
 ändert (Commits, MR, Diskussionen, Antwort des Agenten)</title><circle cx="${x + W + G / 2}" cy="${y + H - 8}" r="7"/>

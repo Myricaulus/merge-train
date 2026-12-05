@@ -48,7 +48,8 @@ Ein Waggon, an dem gerade nichts weitergeht, kommt aufs **Abstellgleis**: Die Ku
 ab, er fährt aus dem Zug. Das Auge über dem Tor des Verladegebäudes zählt die abgestellten Wagen. Ein Klick zeigt sie
 grau und gestrichelt im Zug, jeweils mit „⛓ ankuppeln“. Ändert sich von außen etwas am Waggon (neue Commits oder
 Änderungen im Arbeitsstand, Push oder neuer Stand des MR, Beiträge anderer in GitLab, eine Antwort des Agenten, ein neuer
-Lauf), kuppelt er von selbst wieder an. Was du selbst auf der Seite tust (abhaken, eigene Kommentare), zählt nicht.
+Lauf), kuppelt er von selbst wieder an. Das geht auch mit einem MR, dessen MR-Daten noch nicht geholt sind: Abgestellt
+wird sein Branch, und kommen die Daten mit demselben Push, bleibt er abgestellt. Was du selbst auf der Seite tust (abhaken, eigene Kommentare), zählt nicht.
 Abgestellte Waggons zählen nicht für „weiter“ (n) und die Abfahrt, und `merge-train` ohne Ziel öffnet sie nicht.
 
 Ein einzelnes Python-Skript, ohne Abhängigkeiten außer `git` (Syntaxfarben mit `pygments`, GitLab mit `glab`).

@@ -13,7 +13,7 @@ from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import GitLabFehler, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
-from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abstellen, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
+from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, projekt_mrs, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
@@ -320,15 +320,17 @@ def zug(anfrage):
 @route("POST", "api/abstellen")
 def api_abstellen(anfrage):
     """Abstellgleis: Wagen p abstellen (ab, mit dem fingerabdruck, den die Seite von ihm hat) oder wieder ankuppeln. Der
-    zuletzt gebaute Zug merkt es gleich (zug.js beim nächsten Laden), die Seite zeichnet ihn selbst neu."""
+    zuletzt gebaute Zug merkt es gleich (zug.js beim nächsten Laden), die Seite zeichnet ihn selbst neu. Die Akte nennt
+    akten_waggon (ein MR ohne MR-Daten: die seines Quell-Branches)."""
     d = anfrage.daten
-    waggon = Waggon.aus_id(str(d.get("p", "")))
+    p = str(d.get("p", ""))
+    zug = [w for w in _ZUG["wagen"] or [] if w.get("p") == p]
+    waggon = next(filter(None, map(akten_waggon, zug)), None) or Waggon.aus_id(p)
     if d.get("ab"):
         abstellen(waggon, d.get("fingerabdruck"))
     else:
         ankuppeln(waggon)
-    for w in _ZUG["wagen"] or []:
-        if w.get("p") == waggon.id:
+    for w in zug:
             if d.get("ab"):
                 w["abgestellt"] = True
             else:

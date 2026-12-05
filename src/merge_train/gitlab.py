@@ -338,6 +338,16 @@ def mr_liste():
         return [], None
 
 
+def liste_waggon(it):
+    """Der Branch eines MR der MR-Liste (Quell-Branch im Projekt des MR, wie bei mr_meta_holen), auch bevor seine MR-Daten
+    geholt sind; None in einer Liste ohne source_branch (vor dem nächsten „↻ MRs“)."""
+    try:
+        ref = mr_ref(it.get("web_url", ""))
+    except Fehler:
+        return None
+    return Waggon(repo=ref.projekt.lower(), branch=it["source_branch"]) if it.get("source_branch") else None
+
+
 ROLLEN = {"reviewer": "reviewer_username", "assignee": "assignee_username", "author": "author_username"}
 
 
@@ -356,7 +366,8 @@ def mr_liste_holen():
             url = it.get("web_url", "")
             if URL_MR.search(url):
                 x = items.setdefault(url, {"web_url": url, "title": it.get("title", ""),
-                                           "changes_count": it.get("changes_count"), "rollen": []})
+                                           "changes_count": it.get("changes_count"), "rollen": [],
+                                           "source_branch": it.get("source_branch"), "sha": it.get("sha")})
                 x["rollen"].append(art)
     items = list(items.values())
     zeit = datetime.now().strftime("%d.%m. %H:%M")
