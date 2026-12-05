@@ -58,9 +58,9 @@ Optionen: Urteil kommentieren / genehmigen / Änderungen anfordern, Häkchen „
 - Je staged Kommentar (`schritt_ausfuehren`):
   - `DELETE …/mr/draft_notes/<id>` bei „wird gelöscht“.
   - `PUT …/mr/draft_notes/<id>` bei „geändert“.
-  - `POST …/mr/draft_notes` bei neuen Kommentaren (`entwurf_anlegen`), mit drei Varianten des Inhalts: Antwort (`in_reply_to_discussion_id`), an der Zeile (`position`), allgemein. Lehnt GitLab die Zeile ab, wird es allgemein.
+  - `POST …/mr/draft_notes` bei neuen Kommentaren (`entwurf_anlegen`), mit drei Varianten des Inhalts: Antwort (`in_reply_to_discussion_id`), an der Zeile (`position`, nur an Dateien im MR-Diff), allgemein. Lehnt GitLab die Zeile ab, wird es allgemein.
 - `DELETE …/mr/draft_notes/<id>`: nur, wenn der Kommentar während des Sendens gelöscht wurde.
-- `POST …/mr/draft_notes/bulk_publish`, danach `mr_gitlab_holen`: nur mit „direkt“, ohne Fehler und wenn es Schritte oder Entwürfe gibt.
+- `POST …/mr/draft_notes/bulk_publish`, danach `mr_gitlab_holen`: nur mit „direkt“, ohne Fehler und wenn es Schritte oder Entwürfe gibt. Fehlt danach ein gesendeter Kommentar (weder Entwurf noch Notiz), ist das ein Fehler.
 - `POST …/mr/approve`: nur bei „genehmigen“ (`urteil_senden`).
 - `POST graphql` (`mergeRequestRequestChanges`): nur bei „Änderungen anfordern“.
 

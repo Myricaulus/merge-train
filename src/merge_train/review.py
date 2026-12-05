@@ -535,14 +535,25 @@ def hinweis_aktion(mr, eingabe):
     return aktion_ausfuehren(mr, lambda akte: aktion(akte, str(eingabe.get("key") or "")))
 
 
-def entwurf_anlegen(mr, k, head, proj_url):
-    """Draft-Note anlegen: an der Zeile, sonst (oder wenn GitLab ablehnt) als allgemeiner Kommentar mit Link."""
+def position_moeglich(struktur, k):
+    """Darf k als Draft-Note an seiner Zeile hängen? Nur an einer Datei im MR-Diff: an jeder anderen nimmt GitLab die
+    Draft-Note zwar an, beim Veröffentlichen scheitert aber die DiffNote und GitLab löscht sie still (mit allen
+    anderen Entwürfen). Gleiches gilt für einen Kommentar, den GitLab schon einmal so verworfen hat (ohne_position).
+    struktur None (unbekannt): versuchen, abschluss_lauf merkt einen Verlust."""
+    if k.get("ohne_position"):
+        return False
+    return struktur is None or datei_index(struktur, k["path"]) is not None or datei_index(struktur, k.get("old_path")) is not None
+
+
+def entwurf_anlegen(mr, k, head, proj_url, struktur=None):
+    """Draft-Note anlegen: an der Zeile, sonst (Datei nicht im Diff: position_moeglich; oder wenn GitLab ablehnt) als
+    allgemeiner Kommentar mit Link."""
     gl = mr_zu(mr)
     host, mr_api = gl.host, mr_pfad(gl)
     refs = k.get("refs") or {}
     if k.get("antwort_auf"):  # Antwort auf eine Diskussion: Ort hat die Diskussion
         return glab(host, f"{mr_api}/draft_notes", "POST", {"note": k["text"], "in_reply_to_discussion_id": k["antwort_auf"]}), "antwort"
-    if k.get("path") and (k.get("a") or k.get("b")) and refs.get("head_sha"):
+    if k.get("path") and (k.get("a") or k.get("b")) and refs.get("head_sha") and position_moeglich(struktur, k):
         pos = {"position_type": "text", "base_sha": refs.get("base_sha"), "start_sha": refs.get("start_sha"),
                "head_sha": refs["head_sha"], "old_path": k.get("old_path") or k["path"], "new_path": k["path"]}
         if k.get("a"): pos["old_line"] = k["a"]
@@ -584,21 +595,25 @@ def abgleich_vorbereiten(mr, vorhanden):
     return eigene_kommentartexte(mr) if fehlende_entwuerfe(akte_lesen(mr), vorhanden) else None
 
 
-def entwuerfe_abgleichen(akte, vorhanden, eigene_texte):
+def entwuerfe_abgleichen(akte, vorhanden, eigene_texte, gerade_veroeffentlicht=False):
     """Reine Funktion. Gesendete Kommentare, deren Draft-Note in GitLab fehlt: als Kommentar veröffentlicht → bleibt sent
     („weg“); sonst in GitLab verworfen (z. B. ganzes Review verworfen) → wieder staged, „Review abschließen“ sendet ihn neu.
-    eigene_texte None = nicht geholt (es fehlte nichts): dann nichts tun. Rückgabe (veröffentlicht, verworfen)."""
+    gerade_veroeffentlicht: der Abgleich folgt auf bulk_publish – fehlt da einer, hat GitLab ihn beim Veröffentlichen
+    gelöscht (DiffNote ungültig); er geht beim nächsten Mal ohne Position (ohne_position).
+    eigene_texte None = nicht geholt (es fehlte nichts): dann nichts tun. Rückgabe (veröffentlicht, Orte der verworfenen)."""
     if eigene_texte is None:
-        return 0, 0
-    veroeffentlicht = verworfen = 0
+        return 0, []
+    veroeffentlicht, verworfen = 0, []
     for k in fehlende_entwuerfe(akte, vorhanden):
         if any((k.get("gitlab_text") or k["text"]) in t for t in eigene_texte):  # „allgemein“: Text steht hinter dem Link
             veroeffentlicht += not k.get("gitlab_weg")
             k["gitlab_weg"] = True
         else:
-            for f in ("gitlab_id", "gitlab_text", "gitlab_art", "gitlab_weg"):
+            if gerade_veroeffentlicht and k.get("gitlab_art") == "position":
+                k["ohne_position"] = True
+            for f in GITLAB_FELDER:
                 k.pop(f, None)
-            verworfen += 1
+            verworfen.append(kommentar_ort(k))
     return veroeffentlicht, verworfen
 
 
@@ -688,26 +703,30 @@ def meta_und_entwuerfe(mr):
         return f_meta.result()[1], ent
 
 
-def mit_gitlab_abgleichen(mr, vorhanden, danach=None):
+def mit_gitlab_abgleichen(mr, vorhanden, danach=None, gerade_veroeffentlicht=False):
     """Gesendete Kommentare mit den Entwürfen in GitLab abgleichen: eigene Kommentartexte ohne Sperre holen, dann
     gesperrt eintragen. danach(akte) läuft in derselben Sperre (abschliessen plant dort).
-    Rückgabe (veröffentlicht, verworfen, Ergebnis von danach)."""
+    Rückgabe (veröffentlicht, Orte der verworfenen, Ergebnis von danach)."""
     eigene_texte = abgleich_vorbereiten(mr, vorhanden)  # GitLab, ohne Sperre
     with akte_bearbeiten(mr) as akte:
-        veroeffentlicht, verworfen = entwuerfe_abgleichen(akte, vorhanden, eigene_texte)
+        veroeffentlicht, verworfen = entwuerfe_abgleichen(akte, vorhanden, eigene_texte, gerade_veroeffentlicht)
         return veroeffentlicht, verworfen, danach(akte) if danach else None
 
 
-def mr_gitlab_holen(mr):
+def mr_gitlab_holen(mr, verloren=None):
     """Alles aus GitLab für einen MR, ohne die Seite zu bauen: MR-Daten, Entwürfe (gesendete Kommentare abgleichen) und
-    Diskussionen. Rückgabe: Meldungsteile (Liste), leer, wenn nichts Neues."""
+    Diskussionen. Rückgabe: Meldungsteile (Liste), leer, wenn nichts Neues.
+    verloren (Liste, nach bulk_publish): bekommt die Orte der Kommentare, die GitLab beim Veröffentlichen verworfen hat;
+    der Aufrufer meldet sie als Fehler, sie stehen dann nicht in den Meldungsteilen."""
     _, vorhanden = meta_und_entwuerfe(mr)
     if isinstance(vorhanden, Fehler):
         raise vorhanden
-    veroeffentlicht, verworfen, _ = mit_gitlab_abgleichen(mr, vorhanden)
+    veroeffentlicht, verworfen, _ = mit_gitlab_abgleichen(mr, vorhanden, gerade_veroeffentlicht=verloren is not None)
     teile = []
-    if verworfen:
-        teile.append(f"{verworfen} Entwurf/Entwürfe in GitLab verworfen – wieder lokal, „Review abschließen“ sendet sie neu")
+    if verloren is not None:
+        verloren += verworfen
+    elif verworfen:
+        teile.append(f"{len(verworfen)} Entwurf/Entwürfe in GitLab verworfen – wieder lokal, „Review abschließen“ sendet sie neu")
     if veroeffentlicht:
         teile.append(f"{veroeffentlicht} in GitLab veröffentlicht")
     try:  # GitLab, ohne Sperre
@@ -840,7 +859,7 @@ def abschluss_planen(akte, vorhanden, platz):
     return schritte
 
 
-def schritt_ausfuehren(mr, s, head, proj_url):
+def schritt_ausfuehren(mr, s, head, proj_url, struktur=None):
     """Einen Schritt in GitLab ausführen (ohne Sperre). Rückgabe: (gitlab_id, gitlab_art) des Entwurfs bzw. (None, None)."""
     gl = mr_zu(mr)
     entwurf = f"{mr_pfad(gl)}/draft_notes/{s.gitlab_id}"
@@ -849,7 +868,7 @@ def schritt_ausfuehren(mr, s, head, proj_url):
     elif s.art == "aendern":
         glab(gl.host, entwurf, "PUT", {"note": s.text})
     elif s.art == "anlegen":
-        antwort, gitlab_art = entwurf_anlegen(mr, s.kommentar, head, proj_url)
+        antwort, gitlab_art = entwurf_anlegen(mr, s.kommentar, head, proj_url, struktur)
         return (antwort or {}).get("id"), gitlab_art
     elif s.art == "uebernehmen":
         return s.gitlab_id, s.gitlab_art
@@ -881,7 +900,8 @@ def schritt_eintragen(akte, s, gitlab_id, gitlab_art):
 
 
 def abschluss_meldung(gezaehlt, veroeffentlicht, verworfen, fehler, direkt=False, urteil="kommentieren", urteil_fehlt=False):
-    """Text nach „Review abschließen“. gezaehlt: Counter über die ausgeführten Arten, dazu „allgemein“, bei direkt
+    """Text nach „Review abschließen“. verworfen: Orte (entwuerfe_abgleichen). gezaehlt: Counter über die ausgeführten
+    Arten, dazu „allgemein“, bei direkt
     „publiziert“ (1 = alle Entwürfe in GitLab veröffentlicht) und „urteil“ (1 = Urteil in GitLab gesetzt).
     urteil_fehlt: der einzige Fehler ist das Urteil (alles andere ist in GitLab)."""
     teile = []
@@ -899,7 +919,7 @@ def abschluss_meldung(gezaehlt, veroeffentlicht, verworfen, fehler, direkt=False
     if gezaehlt["urteil"]:
         text = URTEILE[urteil] + (" · " + text if text else ".")
     if verworfen:
-        text += f" {verworfen} davon waren in GitLab verworfen und wurden neu angelegt."
+        text += f" {len(verworfen)} davon waren in GitLab verworfen und wurden neu angelegt."
     if veroeffentlicht:
         text += f" {veroeffentlicht} Entwurf/Entwürfe sind in GitLab schon veröffentlicht."
     if fehler and urteil_fehlt:  # nur das Urteil fehlt: das Übrige hat geklappt, nicht alles „Fehler“ nennen
@@ -962,12 +982,13 @@ def abschluss_lauf(mr, direkt=False, urteil="kommentieren"):
     if urteil not in URTEILE:
         raise Ungueltig(f"unbekanntes Urteil {urteil!r}")
     akte = akte_lesen(mr)
-    head = ((struktur_laden(akte) or {}).get("refs") or {}).get("head_sha")
+    struktur = struktur_laden(akte)
+    head = ((struktur or {}).get("refs") or {}).get("head_sha")
     web = (akte.get("meta") or {}).get("web_url") or ""
     proj_url = web.split("/-/merge_requests/")[0]
     meta, vorhanden = meta_und_entwuerfe(mr)  # aktueller GitLab-Stand (Abschließen ist ohnehin eine GitLab-Aktion)
     gl_head = (meta.get("diff_refs") or {}).get("head_sha")
-    if (struktur_laden(akte) or {}).get("refs", {}).get("arbeitsstand"):  # eigener MR im Arbeitsstand: Kommentare an
+    if (struktur or {}).get("refs", {}).get("arbeitsstand"):  # eigener MR im Arbeitsstand: Kommentare an
         head = gl_head or head  # Zeilen tragen schon den GitLab-Stand (auf_gitlab_stand), Links zeigen auf ihn
     elif head and gl_head and gl_head != head:
         return (False, f"GitLab steht auf {gl_head[:8]}, die Seite auf {head[:8]} – erst den lokalen Stand aktualisieren "
@@ -982,7 +1003,7 @@ def abschluss_lauf(mr, direkt=False, urteil="kommentieren"):
     gezaehlt, fehler, urteil_fehlt = Counter(), [], False
     for s in schritte:
         try:
-            gitlab_id, gitlab_art = schritt_ausfuehren(mr, s, head, proj_url)
+            gitlab_id, gitlab_art = schritt_ausfuehren(mr, s, head, proj_url, struktur)
         except Fehler as e:
             fehler.append(f"{s.ort}: {e}")
             continue
@@ -1001,7 +1022,12 @@ def abschluss_lauf(mr, direkt=False, urteil="kommentieren"):
         try:
             glab(mr_zu(mr).host, f"{mr_pfad(mr_zu(mr))}/draft_notes/bulk_publish", "POST")
             gezaehlt["publiziert"] = 1
-            teile = mr_gitlab_holen(mr)  # Entwürfe sind weg: als veröffentlicht erkennen, Diskussionen dazu holen
+            verloren = []
+            teile = mr_gitlab_holen(mr, verloren)  # Entwürfe sind weg: als veröffentlicht erkennen, Diskussionen dazu holen
+            if verloren:
+                fehler.append(f"{len(verloren)} Kommentar(e) hat GitLab beim Veröffentlichen verworfen, wieder lokal: "
+                              + ", ".join(verloren) + " – noch einmal „Review abschließen“ sendet sie als allgemeinen "
+                              "Kommentar mit Link")
         except Fehler as e:
             fehler.append(f"Veröffentlichen: {e} – die Entwürfe liegen in GitLab")
     if not fehler and URTEILE[urteil]:

@@ -109,7 +109,8 @@ Fäden an Zeile, Bereich, GitLab-Kommentar (draft/staged), GitLab-Diskussion (ei
 Kommentare schreiben, „Review abschließen“, Urteil.
 - Achsen: Senden (direkt veröffentlichen, nur Entwürfe), Urteil.
 - Ort: `review.py` (`abschluss_planen`, `schritt_ausfuehren`, `URTEILE`, `urteil_senden`; im Arbeitsstand eines
-  eigenen MR `auf_gitlab_stand`), Routen `api/kommentar`,
+  eigenen MR `auf_gitlab_stand`; Position nur an Dateien im MR-Diff: `position_moeglich`, beim Veröffentlichen
+  verlorene Entwürfe: `entwuerfe_abgleichen` mit `gerade_veroeffentlicht`), Routen `api/kommentar`,
   `api/abschliessen`; `glab`/`ich` (`gitlab.py`).
 - Erweitern: neue Art der Übertragung als weiterer `Schritt`.
 

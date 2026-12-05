@@ -208,6 +208,9 @@ Zug nach `zweige/<repo>/archiv/`.
   veröffentlicht, wie „Submit review“ in GitLab (eine Benachrichtigung), und die Diskussionen gleich geholt. Ohne
   Haken bleiben sie „Pending comments“ in GitLab (➜), dort prüfen und das Review abschicken.
   Mehrfaches Abschließen erzeugt keine Duplikate. Einen in GitLab veröffentlichten Kommentar fasst das Tool nicht an.
+  Ein Kommentar an einer Datei, die der MR nicht ändert, geht als allgemeiner Kommentar mit Link (`pfad:zeile`): GitLab
+  würde ihn an der Zeile annehmen, beim Veröffentlichen aber still löschen. Fehlt nach dem Veröffentlichen trotzdem
+  einer, meldet das Abschließen einen Fehler mit seinem Ort; er ist wieder lokal und geht beim nächsten Mal allgemein.
   Das **„▾“ rechts am Knopf** wählt das Urteil: *Kommentieren* (Standard), *Genehmigen* (Approve) oder *Ändern lassen*
   (Request changes). Genehmigen und Ändern lassen gehen auch ohne Kommentar und gelten nur für dieses eine Abschließen.
 - **GitLab-Diskussionen als Threads**: „↻ MR-Daten“ holt alle Diskussionen des MR (ohne Systemnotizen wie „changed this

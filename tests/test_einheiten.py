@@ -368,10 +368,25 @@ class Abschliessen(unittest.TestCase):
         akte = {"kommentare": [kommentar(id="pub", text="veröffentlicht", gitlab_id=1, gitlab_text="veröffentlicht"),
                              kommentar(id="verw", text="verworfen", gitlab_id=2, gitlab_text="verworfen"),
                              kommentar(id="da", gitlab_id=3, gitlab_text="Text")]}
-        self.assertEqual(entwuerfe_abgleichen(akte, {3: {}}, None), (0, 0))  # nichts geholt: nichts ändern
+        self.assertEqual(entwuerfe_abgleichen(akte, {3: {}}, None), (0, []))  # nichts geholt: nichts ändern
         self.assertEqual(kommentar_status(akte["kommentare"][1]), "uebertragen")
-        self.assertEqual(entwuerfe_abgleichen(akte, {3: {}}, ["**[`a.txt:5`](l)**\n\nveröffentlicht"]), (1, 1))
+        self.assertEqual(entwuerfe_abgleichen(akte, {3: {}}, ["**[`a.txt:5`](l)**\n\nveröffentlicht"]), (1, ["a.txt:5"]))
         self.assertEqual([kommentar_status(k) for k in akte["kommentare"]], ["weg", "neu", "uebertragen"])
+        self.assertNotIn("ohne_position", akte["kommentare"][1])  # verworfenes Review: Position bleibt erlaubt
+
+    def test_abgleich_nach_veroeffentlichen(self):
+        akte = {"kommentare": [kommentar(id="zeile", gitlab_id=1, gitlab_text="Text", gitlab_art="position"),
+                             kommentar(id="allg", text="Mit Link", gitlab_id=2, gitlab_text="Mit Link", gitlab_art="allgemein")]}
+        self.assertEqual(entwuerfe_abgleichen(akte, {}, [], gerade_veroeffentlicht=True), (0, ["a.txt:5", "a.txt:5"]))
+        self.assertEqual([k.get("ohne_position") for k in akte["kommentare"]], [True, None])
+
+    def test_position_moeglich(self):
+        struktur = {"dateien": [{"alt": "alt.txt", "neu": "a.txt", "status": "umbenannt"}]}
+        self.assertTrue(review.position_moeglich(struktur, kommentar()))
+        self.assertTrue(review.position_moeglich(struktur, kommentar(path="neu.txt", old_path="alt.txt")))
+        self.assertFalse(review.position_moeglich(struktur, kommentar(path="b.txt")))  # Datei nicht im MR-Diff
+        self.assertTrue(review.position_moeglich(None, kommentar(path="b.txt")))  # Diff unbekannt: versuchen
+        self.assertFalse(review.position_moeglich(None, kommentar(ohne_position=True)))
 
     def test_reihenfolge(self):
         kom = [{"id": "k1", "datei": 0, "b": 5, "status": "neu"}, {"id": "k2", "datei": 1, "b": 1, "status": "neu"},
@@ -858,6 +873,9 @@ class GitLabFake:
             self.bremse.wait(5)
         if "kaputt" in ((daten or {}).get("note") or ""):
             raise Fehler("glab api POST draft_notes: 500 kaputt")
+        if pfad.endswith("/bulk_publish"):  # wie GitLab: alle Entwürfe weg, auch die, deren DiffNote scheitert
+            self.entwuerfe.clear()
+            return {}
         if methode == "POST":
             if self.beim_anlegen:
                 self.beim_anlegen(daten)
@@ -918,6 +936,41 @@ class AbschlussLaufTest(unittest.TestCase):
         erster.join()
         self.assertEqual(len([a for a in self.fake.aufrufe if a[0] == "POST"]), 1)
         self.assertEqual(review.abschliessen(self.mr)[0], True)  # danach wieder frei
+
+    def test_beim_veroeffentlichen_verworfen(self):
+        """GitLab löscht beim bulk_publish eine Draft-Note, deren DiffNote scheitert (Datei nicht im MR-Diff), still mit:
+        kein Erfolg melden, Ort nennen, wieder staged, beim nächsten Mal als allgemeiner Kommentar mit Link."""
+        with akte_bearbeiten(self.mr) as akte:
+            kommentar_anhaengen(akte, {"id": "zeile", "text": "Fehlt ein Test", "path": "t.txt", "a": 3, "b": 3,
+                                       "refs": {"head_sha": "abc"}})
+            kommentar_anhaengen(akte, {"id": "allg", "text": "Allgemein", "path": None, "a": None, "b": None})
+        vorher = review.eigene_kommentartexte, review.alle, review.ich
+        review.eigene_kommentartexte = lambda mr: ["Allgemein"]  # nur der allgemeine kam an
+        review.alle, review.ich = (lambda host, pfad: []), (lambda host: 1)
+        try:
+            ok, text, _ = review.abschliessen(self.mr, direkt=True)
+            self.assertFalse(ok, text)
+            self.assertIn("1 Kommentar(e) hat GitLab beim Veröffentlichen verworfen, wieder lokal: t.txt:3", text)
+            akte = akte_lesen(self.mr)
+            status = {k["id"]: kommentar_status(k) for k in akte["kommentare"]}
+            self.assertEqual(status, {"zeile": "neu", "allg": "weg"})
+            self.assertNotIn("abgeschlossen", akte)
+            self.fake.aufrufe.clear()
+            review.eigene_kommentartexte = lambda mr: ["Allgemein", "**[`t.txt:3`](link)**\n\nFehlt ein Test"]
+            ok, text, _ = review.abschliessen(self.mr, direkt=True)
+            self.assertTrue(ok, text)
+            self.assertIn("1 als allgemeiner Kommentar mit Link", text)
+            self.assertTrue(self.fake.aufrufe[0][2].startswith("**[`t.txt:3`]("), self.fake.aufrufe[0][2])
+            self.assertTrue(self.fake.aufrufe[0][2].endswith("/-/blob/abc/t.txt#L3)**\n\nFehlt ein Test"), self.fake.aufrufe[0][2])
+        finally:
+            review.eigene_kommentartexte, review.alle, review.ich = vorher
+
+    def test_entwurf_ausserhalb_des_diffs_allgemein(self):
+        k = {"text": "Hier", "path": "b.txt", "a": 5, "b": 5, "refs": {"head_sha": "abc"}}
+        struktur = {"dateien": [{"alt": "a.txt", "neu": "a.txt", "status": "geändert"}]}
+        antwort, art = review.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p", struktur)
+        self.assertEqual(art, "allgemein")
+        self.assertEqual([a[0] for a in self.fake.aufrufe], ["POST"])  # gar nicht erst mit Position versucht
 
     def test_entwurf_rueckfall_auf_allgemein(self):
         k = {"text": "Hier", "path": "a.txt", "old_path": "a.txt", "a": None, "b": 5, "refs": {"head_sha": "abc"}}
