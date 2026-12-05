@@ -10,14 +10,14 @@ from .web import CSS, FAVICON, ICON, bild
 from .akte import akte_lesen
 from .abhaken import abhaken
 from .beobachter import neue_zeilen, seite_veraltet
-from .gitlab import GitLabFehler, mr_aus_kennung, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
+from .gitlab import GitLabFehler, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, projekt_mrs, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
-from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, seiten_struktur, stand,
+from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
     vergleich_daten, zeilen_daten)
 from .gespraech import gespraech_aktion, wagen_daten
 from http.server import BaseHTTPRequestHandler
@@ -650,9 +650,21 @@ def auschecken_aktion(anfrage):
     return {"ok": erledigt, "text": text or f"{mr.branch} ist ausgecheckt", "neu_laden": erledigt}
 
 
+def bereit_aktion(anfrage):
+    """„✓ als bereit markieren“ am Draft-Badge (nur eigener MR): in GitLab das Draft-Präfix aus dem Titel nehmen
+    (mr_bereit), dann die MR-Daten holen; der Kopf kommt per Tausch neu."""
+    w = Waggon.aus_id(anfrage.daten.get("mr", ""))
+    akte = akte_lesen(w)
+    if not eigener_mr(w, akte):
+        raise Fehler("Als bereit markieren lässt sich nur der eigene MR")
+    geaendert = mr_bereit(mr_zu(w, akte))
+    d = mr_daten_holen(w)
+    return dict(d, text=("als bereit markiert" if geaendert else "war schon bereit") + " · " + d["text"], neu_laden=True)
+
+
 GITLAB_AKTIONEN = {"mrliste": mr_liste_aktion, "mrdaten": mr_daten_aktion, "aktualisieren": aktualisieren_aktion,
                    "pushen": pushen_aktion, "mrplanen": mr_planen_aktion, "mrerstellen": mr_erstellen_aktion,
-                   "auschecken": auschecken_aktion}
+                   "auschecken": auschecken_aktion, "bereit": bereit_aktion}
 
 
 @route("POST", "api/gitlab", quelle=GITLAB)

@@ -229,6 +229,29 @@ def mr_meta_holen(mr):
     return w, meta
 
 
+# Präfixe, an denen GitLab einen Draft erkennt. „Mark as ready“ nimmt sie aus dem Titel: das Feld draft lässt sich über
+# die API nicht in jeder Version setzen.
+DRAFT_PRAEFIX = re.compile(r"\s*(?:\[(?:draft|wip)\]|\((?:draft|wip)\)|(?:draft|wip)\s*:|draft\s+-)\s*", re.I)
+
+
+def ohne_draft(titel):
+    """Titel ohne Draft-Präfixe am Anfang (auch mehrere hintereinander)."""
+    while (m := DRAFT_PRAEFIX.match(titel)) and m.end():
+        titel = titel[m.end():]
+    return titel
+
+
+def mr_bereit(mr):
+    """Draft-MR als bereit markieren (wie „Mark as ready“): den Titel frisch holen, das Präfix herausnehmen. Rückgabe:
+    ob GitLab geändert wurde (False: war schon bereit)."""
+    titel = (glab(mr.host, mr_pfad(mr)) or {}).get("title") or ""
+    neu = ohne_draft(titel)
+    if neu == titel:
+        return False
+    glab(mr.host, mr_pfad(mr), "PUT", {"title": neu})
+    return True
+
+
 def gitlab_klon(ordner):
     """(host, projekt), wenn origin des Klons ein GitLab-Projekt sein kann, sonst None – ohne GitLab zu fragen. GitHub
     zählt nicht (remote_info nimmt jeden Remote, mit gitlab_host als Host)."""

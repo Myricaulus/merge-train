@@ -130,7 +130,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 - Achsen: Stand zu GitLab (`STAND_TEXT`), Klon.
 - Ort: `zweig.py` (`branch_ort`, `holen_einmal`), `git.py` (`stand_zu_gitlab`, `branch_aktualisieren`, `branch_pushen`,
   `branch_auschecken`), `review.py` (`mr_gitlab_holen`, `mr_daten_holen`), `im_hintergrund` (`server.py`),
-  Route `api/gitlab` (`GITLAB_AKTIONEN`, auch „MR erstellen“), `web/bahnhof.js` (`gitlabPost`).
+  Route `api/gitlab` (`GITLAB_AKTIONEN`, auch „MR erstellen“ und „als bereit markieren“: `bereit_aktion`, `mr_bereit`,
+  `ohne_draft`), `web/bahnhof.js` (`gitlabPost`; Knöpfe mit `data-g` brauchen kein eigenes Verdrahten).
 - Erweitern: neue GitLab-Daten an einen bestehenden Holen-Knopf hängen, keinen Abruf beim Laden der Seite.
 
 ### 14. Zug und Güterbahnhof

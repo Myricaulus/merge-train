@@ -11,7 +11,7 @@ from . import web as web_dateien  # JS und CSS: beim Bauen lesen, Plugins hänge
 from .web import BAHNHOF_BILD, CSS, ICON, JS_START
 from .diff_html import datei_html, datei_schluessel, spaeter_grund, zeilenzahl
 from .akte import STRUKTUR, akte_bearbeiten, akte_lesen, struktur_lesen
-from .gitlab import gitlab_klon, mr_von
+from .gitlab import eigener_mr, gitlab_klon, mr_von
 from .zweig import branch_refs, projekt_von
 from .ansichten import ansicht_aufloesen, ansicht_html
 from .frachtbrief import frachtbrief_html, frachtbriefe
@@ -60,8 +60,10 @@ def branch_seite(w, ansicht=None):
         # abweichendem Stand – sonst würde jedes „MR-Daten holen“ die ganze Seite neu bauen; dazu der Stand der Meldung
         # (ein Push aus dem Terminal ändert ihn, ohne dass sich Kopf oder MR-Daten ändern)
         stand = stand_zu_gitlab(klon, w.branch, commit, (meta.get("diff_refs") or {}).get("head_sha"))
-        kopf = {**{k: v for k, v in meta.items() if k != "_zeit" or stand}, "_stand": stand}
-        html_fn, commits = (lambda *a: mr_html(w, mr, meta, *a)), git_commits(klon, refs["base_sha"], commit) if refs.get("arbeitsstand") else None
+        draft = bool(meta.get("draft") or meta.get("work_in_progress"))
+        kopf = {**{k: v for k, v in meta.items() if k != "_zeit" or stand}, "_stand": stand,
+                "_bereit_knopf": draft and eigener_mr(w, akte)}
+        html_fn, commits = (lambda *a: mr_html(w, mr, meta, kopf["_bereit_knopf"], *a)), git_commits(klon, refs["base_sha"], commit) if refs.get("arbeitsstand") else None
     else:
         p = projekt_von(w, akte)
         kopf = {"von": refs["ziel"], "wip": bool(wip_sha(klon, refs["ziel"])), "fertig": w.kann["fertig"],
@@ -76,7 +78,7 @@ def branch_seite(w, ansicht=None):
     return pfad, struktur
 
 
-def mr_html(w, mr, meta, dateien, commits, texte, struktur):
+def mr_html(w, mr, meta, bereit_knopf, dateien, commits, texte, struktur):
     slug = w.id
     head = struktur["refs"]["head_sha"]
     ans = struktur.get("ansicht")
@@ -95,7 +97,8 @@ def mr_html(w, mr, meta, dateien, commits, texte, struktur):
     ah = ansicht_html(w.url, "ganzer MR", ans) if ans else ""
     abw = stand_html(struktur["ordner"], w.branch, meta, struktur["refs"].get("commit_sha") or head)
     titel = f'{mr.projekt}!{mr.iid}'
-    entwurf = '<span class="badge">Draft</span> ' if meta.get("draft") or meta.get("work_in_progress") else ""
+    entwurf = ('<span class="badge">Draft</span> ' + (BEREIT_KNOPF if bereit_knopf else "")
+               if meta.get("draft") or meta.get("work_in_progress") else "")
     return diff_seite(titel=f'!{mr.iid} {html.escape(meta.get("title") or "")}', sid=slug, lesen=lesen, daten=daten,
                       head=head, dateien=dateien, texte=texte, commits=commits, h1=f'{entwurf}{html.escape(meta.get("title") or "")}',
                       commits_titel="Beschreibung &amp; Commits", commits_liste=cl, nach_commits=abw + ah,
@@ -113,6 +116,11 @@ def arbeitsstand_html(refs):
     sauber = refs["head_sha"] == refs.get("commit_sha")
     return (' <span class="sub" title="Eigener MR, Quell-Branch im Haupt-Klon ausgecheckt">· '
             + ("eigener MR, ausgecheckt" if sauber else "eigener MR · Arbeitsstand (nicht Committetes dabei)") + "</span>")
+
+
+# Neben dem Draft-Badge, nur beim eigenen MR: nimmt in GitLab das Draft-Präfix aus dem Titel (bereit_aktion in server.py)
+BEREIT_KNOPF = ('<button data-g="bereit" data-meldung="markiere als bereit …" title="Draft-Präfix in GitLab aus dem Titel '
+                'nehmen (wie „Mark as ready“)">✓ als bereit markieren</button> ')
 
 
 # Knopf in der Meldung je Stand (stand_zu_gitlab): data-g = Aktion in api/gitlab, data-frage = erst bestätigen

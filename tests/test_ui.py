@@ -665,11 +665,31 @@ def teil_mrerstellen(b, f):
                 os.remove(p)
 
 
+def teil_bereit(b, f):
+    """Eigener Draft-MR: „↻ MR-Daten“ bringt den Knopf „✓ als bereit markieren“ am Badge, sein Klick nimmt in GitLab das
+    Präfix aus dem Titel, und der Kopf kommt ohne Badge und Knopf per Tausch. Nur MR."""
+    if not f.pfad.startswith("/mr/"):
+        return
+    mr1 = os.path.join(f.srv.umgebung["FAKE_GLAB_STATE"], "mr1.json")
+    json.dump({"title": "Draft: Fertig bald", "author": {"id": 1, "name": "Test Er"}}, open(mr1, "w"))  # fake-glab: ich
+    try:
+        f.srv.post("/api/gitlab", {"mr": f.mr, "aktion": "mrdaten"})
+        seite(b, f)
+        b.warten_bis("document.querySelector('#titel button[data-g=\"bereit\"]')")
+        b.klicken('#titel button[data-g="bereit"]')
+        b.warten_bis("!document.querySelector('#titel .badge') && document.getElementById('titel').textContent"
+                     ".includes('Fertig bald')", timeout=15)
+        assert json.load(open(mr1))["title"] == "Fertig bald"
+    finally:
+        os.remove(mr1)
+        f.srv.post("/api/gitlab", {"mr": f.mr, "aktion": "mrdaten"})  # wieder fremder MR ohne Draft
+
+
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
-         "mrerstellen": teil_mrerstellen}
+         "mrerstellen": teil_mrerstellen, "bereit": teil_bereit}
 
 
 def plugin_faelle():

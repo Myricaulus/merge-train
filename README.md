@@ -316,6 +316,8 @@ GitLab-Stand) und die MR-Liste für den Zug liegen im Cache. Geholt wird nur:
   Entwürfe und Diskussionen, parallel, ohne die Seiten zu bauen; ebenso die MRs der Projekt-Waggons, solange ihr Stand
   nicht gemergt oder geschlossen ist) und „↻ MR-Daten“ (dieser MR,
   mit Antworten und Erledigt-Status der veröffentlichten Kommentare),
+- beim eigenen Draft-MR **„✓ als bereit markieren“** neben dem Badge „Draft“: nimmt das Präfix („Draft:“, „[Draft]“,
+  „(Draft)“, „WIP:“) aus dem Titel, wie „Mark as ready“ in GitLab, und holt danach die MR-Daten,
 - beim **Review abschließen**: aktueller GitLab-Stand (steht GitLab woanders als die Seite, wird nichts übertragen),
   dann die Draft-Notes.
 

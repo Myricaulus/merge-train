@@ -1340,6 +1340,31 @@ def gitlab_test():
         pruefe(r["ok"] and any(w["name"].startswith("!1 demo") and "Demo-Änderung" in w["titel"] for w in z["wagen"]) and z["zeit"],
                "Güterbahnhof holt die MR-Liste, der Zug kommt danach aus dem Cache")
         pruefe(post("/api/gitlab", dict(k=k, aktion="mrdaten", mr=mr))["ok"], "Güterbahnhof holt MR-Daten")
+        # Draft-MR als bereit markieren: Knopf nur beim eigenen MR, nimmt das Präfix aus dem Titel
+        liste_pfad, mr1 = f"{T}/cache/merge-train/mrliste.json", f"{T}/glab/mr1.json"
+        liste_alt = open(liste_pfad).read()
+        json.dump({"title": "Draft: Demo-Änderung"}, open(mr1, "w"))
+        try:
+            post("/api/gitlab", dict(k=k, aktion="mrdaten", mr=mr))
+            seite = get("/mr/gitlab.example.com/gruppe/demo/1")
+            pruefe(">Draft</span>" in seite and 'data-g="bereit"' not in seite, "Draft-MR: Badge, fremder MR ohne Knopf")
+            pruefe(not post("/api/gitlab", dict(k=k, aktion="bereit", mr=mr)).get("ok")
+                   and json.load(open(mr1))["title"] == "Draft: Demo-Änderung", "bereit: fremder MR abgelehnt")
+            liste = json.loads(liste_alt)
+            for it in liste["items"]:
+                it["rollen"] = ["author"]
+            json.dump(liste, open(liste_pfad, "w"))
+            post("/api/gitlab", dict(k=k, aktion="mrdaten", mr=mr))
+            pruefe('data-g="bereit"' in get("/mr/gitlab.example.com/gruppe/demo/1"), "eigener Draft-MR: Knopf am Badge")
+            r = post("/api/gitlab", dict(k=k, aktion="bereit", mr=mr))
+            seite = get("/mr/gitlab.example.com/gruppe/demo/1")
+            pruefe(r["ok"] and r["neu_laden"] and "als bereit markiert" in r["text"]
+                   and json.load(open(mr1))["title"] == "Demo-Änderung" and ">Draft</span>" not in seite
+                   and 'data-g="bereit"' not in seite, f"bereit: Präfix weg, Seite ohne Badge ({r.get('text')})")
+        finally:
+            open(liste_pfad, "w").write(liste_alt)
+            os.remove(mr1)
+            post("/api/gitlab", dict(k=k, aktion="mrdaten", mr=mr))
         pruefe(not post("/api/gitlab", dict(k="falsch", aktion="mrliste"))["ok"], "Güterbahnhof braucht Schlüssel")
         r = sh(sys.executable, SKRIPT, "irgendwas", check=False)
         pruefe(r.returncode and "abgeschaltet" in r.stderr, "lokaler Modus abgeschaltet")

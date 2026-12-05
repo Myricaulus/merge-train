@@ -11,6 +11,8 @@ FAKE_GLAB_FEHLER_POSITION=1 → Draft-Notes mit Position werden abgelehnt (wie b
 Urteile (approve, GraphQL mergeRequestRequestChanges) landen in $FAKE_GLAB_STATE/urteile.json; approve_eof.json = n:
 die nächsten n approve brechen mit EOF ab.
 FAKE_GLAB_ZU_GROSS=a.cs,b.cs → für diese Dateien kein Diff („collapsed“, wie GitLab bei großen MRs).
+$FAKE_GLAB_STATE/mr1.json überschreibt Felder der MR-Daten von !1 (etwa title, author), PUT auf !1 schreibt dorthin;
+draft folgt dem Titel wie in GitLab.
 POST merge_requests legt !2, !3 … an ($FAKE_GLAB_STATE/erstellt.json; der Branch muss als origin/<branch> gepusht sein).
 """
 import json, os, re, subprocess, sys, urllib.parse
@@ -100,10 +102,16 @@ def main():
     if not m or urllib.parse.unquote(m.group(1)) not in (PROJEKT, p_enc):
         raise SystemExit(f"glab: 404 Not Found {weg}")
     rest = m.group(2) or ""
+    if rest == "" and methode == "PUT":  # Titel ändern („als bereit markieren“): in mr1.json
+        anders = dict(zustand("mr1.json", {}), **json.loads(eingabe))
+        json.dump(anders, open(os.path.join(STATE, "mr1.json"), "w"))
+        return raus(anders)
     if rest == "":
-        return raus({"iid": 1, "title": "Demo-Änderung <b>fett</b>", "description": "Beschreibung\nmit zwei Zeilen",
-                     "web_url": WEB, "source_branch": BRANCH, "target_branch": ZIEL, "author": {"name": "Agentin"},
-                     "sha": head, "diff_refs": {"base_sha": basis, "start_sha": git("rev-parse", ZIEL).strip(), "head_sha": head}})
+        x = dict({"iid": 1, "title": "Demo-Änderung <b>fett</b>", "description": "Beschreibung\nmit zwei Zeilen",
+                  "web_url": WEB, "source_branch": BRANCH, "target_branch": ZIEL, "author": {"name": "Agentin"},
+                  "sha": head, "diff_refs": {"base_sha": basis, "start_sha": git("rev-parse", ZIEL).strip(), "head_sha": head}},
+                 **zustand("mr1.json", {}))
+        return raus(dict(x, draft=bool(re.match(r"\s*(\[draft\]|\(draft\)|draft:)", x["title"], re.I))))
     if rest == "/diffs":
         if seite > 1:
             return raus([])

@@ -259,6 +259,16 @@ class TestArt(KennungArt):
     MUSTER = r"[a-z][a-z.]*(/[a-z.]+)?"
 
 
+class DraftTest(unittest.TestCase):
+    def test_ohne_draft(self):
+        """„als bereit markieren“ nimmt jedes Draft-Präfix vom Titelanfang, sonst nichts."""
+        from merge_train.gitlab import ohne_draft
+        for alt, neu in (("Draft: Titel", "Titel"), ("[Draft] Titel", "Titel"), ("(draft) Titel", "Titel"),
+                         ("WIP: Titel", "Titel"), ("Draft - Titel", "Titel"), ("Draft: WIP: Titel", "Titel"),
+                         ("Titel mit Draft: drin", "Titel mit Draft: drin"), ("Drafting", "Drafting"), ("", "")):
+            self.assertEqual(ohne_draft(alt), neu, alt)
+
+
 class WaggonTest(unittest.TestCase):
     def setUp(self):
         ARTEN.append(TEST_ART)

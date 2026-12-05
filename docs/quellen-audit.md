@@ -46,6 +46,11 @@ Nur sichtbar, wenn GitLab woanders steht und origin weiter ist.
 - `git fetch --recurse-submodules=on-demand origin` (`branch_aktualisieren`).
 - Danach dieselben Aufrufe wie bei „↻ MR-Daten“.
 
+### „✓ als bereit markieren“ am Badge „Draft“ (aktion `bereit` → `bereit_aktion`, `mr_bereit`; nur eigener MR)
+- `GET …/mr`: frischer Titel, damit eine Umbenennung in GitLab nicht überschrieben wird.
+- `PUT …/mr` mit dem Titel ohne Draft-Präfix: nur, wenn es eines gab.
+- Danach dieselben Aufrufe wie bei „↻ MR-Daten“.
+
 ### „Review abschließen“ (`api/abschliessen` → `abschliessen`/`abschluss_lauf`)
 Optionen: Urteil kommentieren / genehmigen / Änderungen anfordern, Häkchen „direkt veröffentlichen“.
 - `GET …/mr` + `GET …/mr/draft_notes`: immer. Abbruch, wenn GitLab auf einem anderen Stand ist als die Seite.
