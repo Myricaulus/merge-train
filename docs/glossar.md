@@ -135,7 +135,7 @@ Frachtbrief).
 
 | Begriff | Bedeutung | Seite | Quelle |
 |---|---|---|---|
-| **Plugin-Branch** | Branch eines Plugins (`myrbote`): `claude` und der Ordner des Plugins. Commits dort ändern nur diesen Ordner (Wache in `./testen`), den Kern holt `git merge claude`. | | A, `docs/plugins.md` |
+| **Plugin-Branch** | Branch eines Plugins (`myrbote`): `claude` und der Ordner des Plugins. Commits dort ändern nur diesen Ordner (Wache in `./testen`), den Kern holt `git rebase claude`. | | A, `docs/plugins.md` |
 
 ## 8 · Seite und Betrieb
 

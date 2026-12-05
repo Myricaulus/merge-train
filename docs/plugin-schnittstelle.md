@@ -19,7 +19,7 @@ Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
 | 1.1 | Bausteine `von_bis`, `abgelehnt`; Felder von `Anfrage`; Tests eines Plugins im Browser (`tests/ui.py`) |
 
 Braucht ein Plugin etwas Neues, kommt es zuerst auf `claude`: Schnittstelle, diese Datei, Beispiel-Plugin und
-Vertragstest. Danach `git merge claude` auf dem Plugin-Branch.
+Vertragstest. Danach `git rebase claude` auf dem Plugin-Branch.
 
 ## Ort und Laden
 

@@ -39,8 +39,9 @@ nach außen). Der Anlass eines myrbote-Laufs ist derselbe Platz: Darum kommt der
 | `myrbote` | `claude` + `src/merge_train/plugins/myrbote/` | nur `plugins/myrbote/` |
 | später `jira` | `claude` + `src/merge_train/plugins/jira/` | nur `plugins/jira/` |
 
-Ein Plugin-Branch heißt wie sein Plugin. Er holt den Kern mit `git merge claude`, wann immer es passt. Das bleibt
-konfliktfrei, weil beide Seiten verschiedene Dateien ändern. `claude` braucht keinen Plugin-Branch: Der Kern baut,
+Ein Plugin-Branch heißt wie sein Plugin. Er holt den Kern mit `git rebase claude`, wann immer es passt: So bleiben die
+Commits des Plugins getrennt obenauf, ohne Merge-Commits dazwischen. Das bleibt konfliktfrei, weil beide Seiten
+verschiedene Dateien ändern. `claude` braucht keinen Plugin-Branch: Der Kern baut,
 testet und deployt ohne sie (`main` auf dem WSL-Rechner sieht myrbote gar nicht).
 
 **Was dafür im Kern gelten muss:**
@@ -61,11 +62,11 @@ testet und deployt ohne sie (`main` auf dem WSL-Rechner sieht myrbote gar nicht)
    Kern-Tests. Wer am Kern die Schnittstelle bricht, merkt es auf `claude`, ohne Plugin-Branch.
 6. **Wache auf Plugin-Branches:** Auf einem Branch, der wie ein Plugin heißt, bricht `testen` ab, wenn ein Commit
    Dateien außerhalb von `plugins/<branch>/` ändert. Es zeigt dann den Weg: Kern-Änderung auf `claude` committen
-   (eigener Worktree), danach `git merge claude`.
+   (eigener Worktree), danach `git rebase claude`.
 
 **Braucht ein Plugin etwas Neues vom Kern** (einen Hook, einen Platz auf der Seite): zuerst auf `claude` in die
-Schnittstelle (zweite Zahl hoch, Beispiel-Plugin und `plugin-schnittstelle.md` mitziehen), dann `claude` in den
-Plugin-Branch mergen und dort benutzen.
+Schnittstelle (zweite Zahl hoch, Beispiel-Plugin und `plugin-schnittstelle.md` mitziehen), dann den
+Plugin-Branch auf `claude` rebasen und dort benutzen.
 
 ## Befund 1: was `myrbote` an allgemeinen Stellen ändert
 
@@ -166,8 +167,8 @@ Jeder Schritt ist ein Commit (bzw. einer je Teil) und läuft durch den pre-commi
    `myrling_seite`/`myrling_html`/`lauf_stand` aus `seite.py`, die Routen aus `server.py`, `lauf.js`, `.lauf-*`-CSS,
    `fake-myrbote`, die Tests, die Doku-Abschnitte) nach `src/merge_train/plugins/myrbote/`; der Anlass geht über
    den Frachtbrief. Danach ist `git diff claude myrbote` nur noch dieser Ordner.
-5. **Ab dann:** myrbote auf `myrbote`, Kern auf `claude`, Abgleich mit `git merge claude`. Ob und wann `myrbote` nach
-   `claude` kommt, entscheidet nur, ob das Plugin im Kern-Build dabei ist. Die Arbeit am Kern hängt nicht davon ab.
+5. **Ab dann:** myrbote auf `myrbote`, Kern auf `claude`, Abgleich mit `git rebase claude`.
+   Ob und wann `myrbote` nach `claude` kommt, entscheidet nur, ob das Plugin im Kern-Build dabei ist. Die Arbeit am Kern hängt nicht davon ab.
 6. **Jira** auf einem Branch `jira`, nur in `plugins/jira/`, als Frachtbrief (Ticket zum Branch). Was dabei an Hooks
    fehlt, kommt nach der Regel oben zuerst auf `claude`.
 

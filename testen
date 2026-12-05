@@ -230,7 +230,7 @@ def plugins_mit_tests():
 
 def wache():
     """pre-commit auf einem Plugin-Branch (heißt wie ein Ordner unter plugins/): nur dessen Ordner ändern. Kern-Änderungen
-    gehören auf claude (docs/plugins.md, „Nebeneinander ohne Konflikte“). Ein Merge (git merge claude) darf alles."""
+    gehören auf claude (docs/plugins.md, „Nebeneinander ohne Konflikte“). Rebase und Merge laufen ohne pre-commit, ein Merge darf zur Sicherheit alles."""
     branch = git("branch", "--show-current")[0]
     if not branch or not os.path.isdir(os.path.join(PLUGINS, branch)):
         return
@@ -241,7 +241,7 @@ def wache():
         print(f"✗ {branch} ist ein Plugin-Branch: ein Commit hier ändert nur src/merge_train/plugins/{branch}/.\n"
               "  Außerhalb geändert:\n" + "".join(f"    {p}\n" for p in fremd) +
               "  Weg: die Kern-Änderung auf claude committen (eigener Worktree: git worktree add ../mt-claude claude),\n"
-              "  danach hier git merge claude. Bis dahin aus diesem Commit nehmen: git restore --staged <datei>")
+              "  danach hier git rebase claude. Bis dahin aus diesem Commit nehmen: git restore --staged <datei>")
         sys.exit(1)
 
 
