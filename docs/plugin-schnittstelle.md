@@ -1,4 +1,4 @@
-# Plugin-Schnittstelle 1.1
+# Plugin-Schnittstelle 1.2
 
 Was ein Plugin vom Kern nutzen darf. Alles, was hier nicht steht, ist kein Vertrag und kann sich ohne neue Version
 ändern. Warum es Plugins gibt und wie Kern und Plugin-Branches nebeneinander leben: [`plugins.md`](plugins.md).
@@ -7,7 +7,7 @@ einmal benutzt; der Teil `plugin` von `tests/test_gitlab.py` prüft ihn (Vertrag
 
 ## Version
 
-`SCHNITTSTELLE = (1, 1)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 1)`).
+`SCHNITTSTELLE = (1, 2)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 2)`).
 Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
 
 - **Zweite Zahl hoch:** Neues mit Standard (Hook, Platz auf der Seite, Baustein, Feld von `Plugin`).
@@ -17,6 +17,7 @@ Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
 |---|---|
 | 1.0 | Laden, `PLUGIN`, Waggon-Art, Quelle, Frachtbrief, Plätze, Bausteine |
 | 1.1 | Bausteine `von_bis`, `abgelehnt`; Felder von `Anfrage`; Tests eines Plugins im Browser (`tests/ui.py`) |
+| 1.2 | Feld `fassung` von `wagen_eintrag`: neu angemeldete Wagen kommen in offenen Seiten nach vorn |
 
 Braucht ein Plugin etwas Neues, kommt es zuerst auf `claude`: Schnittstelle, diese Datei, Beispiel-Plugin und
 Vertragstest. Danach `git rebase claude` auf dem Plugin-Branch.
@@ -46,7 +47,7 @@ merge-train), in `merge-train status` und im Log des Servers.
 from .. import Plugin
 
 PLUGIN = Plugin(
-    name="beispiel", titel="Beispiel", braucht=(1, 1),
+    name="beispiel", titel="Beispiel", braucht=(1, 2),
     einstellungen={"datei": ""},     # Standardwerte von [beispiel]; lesen mit PLUGIN.einstellung("datei")
     arten=[ART],                     # Unterklassen von KennungArt
     quellen=[QUELLE],                # Unterklassen von Quelle
@@ -90,7 +91,7 @@ Pflicht:
 | Hook | Bedeutung |
 |---|---|
 | `name`, `titel`, `art` | Name (im Zug `quelle`), Titel, ihre `KennungArt` |
-| `wagen(akt)` | Wagen im Zug: Liste aus `wagen_eintrag(…)`; nur Gepuffertes lesen |
+| `wagen(akt)` | Wagen im Zug: Liste aus `wagen_eintrag(…)`, mit `fassung=` für einen Stand von außen (siehe unten); nur Gepuffertes lesen |
 | `seite(waggon, ansicht)` | Seite bauen (`seite_bauen` + `diff_seite`), `akte["struktur"]` setzen; Rückgabe `(html-pfad, struktur)` |
 | `branch(waggon)` | woran Fäden hängen (ein fester Name, wenn es keinen Branch gibt) |
 | `ziel(waggon)` | Ref des Ziels für `see_also` oder `None` |
@@ -116,6 +117,13 @@ Soll eine Quelle neue Wagen bringen, während Seiten offen sind, stößt sie des
 Hintergrund an, wenn ihr Puffer älter als ein paar Sekunden ist, höchstens einen zugleich und ohne zu warten, und gibt
 den Zähler zurück. Findet der Abruf etwas Neues, wächst der Zähler, und die nächste Abfrage holt den Zug
 (`App.zugNrPruefen`). Das Beispiel-Plugin zeigt das Muster (`FRISCH`, `_HOLT`).
+
+**Neu angemeldet nach vorn:** Gibt eine Quelle ihrem Wagen `fassung=` mit (ein Kennzeichen des angemeldeten Stands,
+etwa sein Hash), holt eine offene Seite einen offenen Wagen nach vorn, sobald er mit fassung neu in den Zug kommt oder
+sich seine fassung ändert: Sie wechselt zu seiner Seite. Tippt die Person gerade (Eingabefeld, Dialog) oder hat ein
+anderer Tab diese Fassung schon geholt, blinkt der Wagen nur, mit Meldung. Auslöser ist die neue Nummer aus `zug_nr()`;
+ein Werkzeug, das den Waggon anmeldet, braucht dafür nichts weiter zu tun und öffnet keinen neuen Tab. Der eigene Wagen
+einer Seite kommt über `veraltet` neu.
 
 Ein Waggon, der kein Branch ist und dessen Seite aus einem Klon gebaut wurde, gehört zu den Gesprächen dieses Klons
 (`agent feedback` ohne Kennung).

@@ -65,6 +65,8 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 #zug .kasten{fill:var(--bg);stroke:var(--rand);stroke-width:1.5} #zug .fuell{fill:#b08a5a;opacity:.45;pointer-events:none}
 #zug .wg:hover .kasten{stroke:var(--muted)}
 #zug .akt .kasten{stroke:var(--tn);stroke-width:3}
+#zug .vorn .kasten{stroke:var(--tn);stroke-width:3;animation:vorn 1.2s ease-in-out infinite alternate} @keyframes vorn{to{stroke-opacity:.2}}
+@media (prefers-reduced-motion:reduce){#zug .vorn .kasten{animation:none;stroke-dasharray:4 3}}
 #zug .fertig .kasten{fill:var(--dazu);stroke:var(--p)}
 #zug .abgegeben .kasten{stroke:var(--p);stroke-dasharray:6 3}
 #zug text{fill:var(--fg);font:12px system-ui,sans-serif} #zug .klein{fill:var(--muted);font-size:11px}

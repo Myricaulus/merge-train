@@ -1406,8 +1406,9 @@ def plugin_test():
         pruefe(hol("/kaputt").startswith("HTTP 404"), "Plugin: Routen eines nicht geladenen Plugins gibt es nicht")
         zug = json.loads(hol("/zug.js").split("=", 1)[1].rstrip(";"))
         x = next((x for x in zug["wagen"] if x["p"] == "beispiel:eins"), {})
-        pruefe(x.get("quelle") == "beispiel" and x.get("datei") == "/beispiel/eins" and x.get("zeile2") == "✉ Brief",
-               "Plugin: Quelle bringt ihren Wagen in den Zug, Frachtbrief die Marke – " + str(x))
+        pruefe(x.get("quelle") == "beispiel" and x.get("datei") == "/beispiel/eins" and x.get("zeile2") == "✉ Brief"
+               and x.get("fassung") == c2,
+               "Plugin: Quelle bringt ihren Wagen in den Zug, Frachtbrief die Marke, fassung den Stand – " + str(x))
         cli = lambda *a: subprocess.run([sys.executable, src, *a], cwd=w, env=env, capture_output=True, text=True)
         r1, r2, r3 = cli("beispiel:eins", "--nur-datei"), cli("--nur-datei"), cli("beispiel:gibts-nicht/../x", "--nur-datei")
         start = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=60).geturl()
@@ -1454,8 +1455,10 @@ def plugin_test():
             if st2["zug"] > st["zug"]:
                 break
             time.sleep(0.1)
-        pruefe(st2["zug"] > st["zug"] and st2["veraltet"],
-               f"Plugin: neuer Stand ohne Laden → zug_nr holt im Hintergrund, wächst, Seite veraltet – {st2}")
+        x2 = next((x for x in json.loads(hol("/api/zug"))["wagen"] if x["p"] == "beispiel:eins"), {})
+        pruefe(st2["zug"] > st["zug"] and st2["veraltet"] and x2.get("fassung") == c3,
+               f"Plugin: neuer Stand ohne Laden → zug_nr holt im Hintergrund, wächst, Seite veraltet, neue fassung "
+               f"(offene Seiten holen den Wagen nach vorn) – {st2} {x2.get('fassung')}")
         hol("/beispiel/eins")  # neu gebaut
         rv = json.loads(hol(f"/api/review?mr=beispiel:eins&k={k}"))
         f1 = next((x for x in rv["faeden"] if x["id"] == fid), {})

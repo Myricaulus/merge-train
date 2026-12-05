@@ -13,7 +13,7 @@ from .. import quellen, server, web
 
 # (erste, zweite Zahl): Neues mit Standard (Hook, Platz, Baustein) erhöht die zweite, was ein Plugin brechen kann
 # (umbenannt, andere Signatur, weggefallen) die erste. Was dazugehört, steht in docs/plugin-schnittstelle.md.
-SCHNITTSTELLE = (1, 1)
+SCHNITTSTELLE = (1, 2)
 NAME = re.compile(r"[a-z_]+")  # Ordnername: kein Pfad aus der Einstellung
 
 

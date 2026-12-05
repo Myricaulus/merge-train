@@ -5,9 +5,12 @@
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
 // Diff-Seiten), serverWeg, neuHolen. Stellt bereit: zugSetzen, wagenFuellen.
 // Kopfhörer auf dem Waggondach: wer an dem Waggon zuhört (api/zuhoerer, alle 5 s) und was er gerade tut.
+// Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
+// Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
 (() => {
   const {waggon, el} = App;
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
+  let vornWagen = null; // p des neu angemeldeten Wagens, der blinkt (nachVorn)
   const esc = t =>
     String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   // Kopfhörer: alle .hoerer[data-tut] (Waggons, HUD) wechselt ein Takt. hoert → meist 🎧, ab und zu Freizeit oder
@@ -96,6 +99,7 @@
     zugWagen.forEach((w, i) => {
       const x = 4 + i * (W + G),
         akt = w.p === waggon.projekt,
+        vorn = w.p === vornWagen,
         f = w.status === 'fertig',
         mr = w.quelle && w.quelle !== 'lokal',
         fehlt = w.status === 'fehlt',
@@ -136,7 +140,7 @@
             `<rect x="${x + 10 + bp}" y="${y + 43}" width="${W - 20 - bp}" height="4" class="tm"/>`
           : '';
       const klassen =
-        `wg ${akt ? 'akt' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
+        `wg ${akt ? 'akt' : ''} ${vorn ? 'vorn' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
         (fehlt ? 'fehlt' : '');
       const auf = mr
         ? ''
@@ -314,11 +318,38 @@
     karteZu();
     zugZeichnen();
   });
-  /** Neue Waggons (vom Server) zeigen */
-  function zugSetzen(wagen) {
+  /** Offener Wagen mit fassung, der neu im Zug ist oder dessen fassung sich geändert hat (nicht der eigene). */
+  function neuAngemeldet(alt, neu) {
+    const vorher = new Map(alt.map(w => [w.p, w.fassung]));
+    return neu.find(w => w.fassung && w.status === 'offen' && w.p !== waggon.projekt && vorher.get(w.p) !== w.fassung);
+  }
+  /** Ein neu angemeldeter Wagen kommt nach vorn: die Seite wechselt zu ihm. Tippt die Person gerade (Eingabefeld, Dialog,
+   * Waggon-Karte) oder hat ein anderer Tab diese Fassung schon geholt, blinkt er nur, mit Meldung. */
+  function nachVorn(w) {
+    const name = w.name || w.p,
+      schluessel = w.p + ' ' + w.fassung,
+      a = document.activeElement;
+    let schonGeholt = false;
+    try {
+      schonGeholt = localStorage.vorgeholt === schluessel; // mehrere Tabs: nur einer wechselt
+      localStorage.vorgeholt = schluessel;
+    } catch (_) {}
+    if (schonGeholt || document.querySelector('textarea, dialog[open], #wagenkarte') || (a && /^(INPUT|SELECT)$/.test(a.tagName))) {
+      vornWagen = w.p;
+      zugZeichnen();
+      App.melden('Neu angemeldet: ' + name + ' – Klick auf den blinkenden Waggon zeigt ihn');
+      return;
+    }
+    App.melden('→ neu angemeldet: ' + name);
+    setTimeout(() => (location.href = w.datei), 600);
+  }
+  /** Neue Waggons (vom Server) zeigen; vorholen (neue Nummer des Zugs): ein neu angemeldeter kommt nach vorn. */
+  function zugSetzen(wagen, vorholen) {
+    const neu = vorholen && neuAngemeldet(zugWagen, wagen);
     zugWagen = wagen;
     zugZeichnen();
     App.kopfhoeheSetzen?.();
+    if (neu) nachVorn(neu);
   }
   App.zugSetzen = zugSetzen;
   /** Füllung des eigenen Waggons nach dem Abhaken (ohne den Zug neu zu laden). */

@@ -11,11 +11,11 @@
     const t = document.getElementById('bhzeit');
     if (t && mitGitlab) t.textContent = z ? 'MRs vom ' + z : 'MRs noch nicht geholt';
   }
-  function zugHolen(warten) {
+  function zugHolen(warten, vorholen) {
     return fetch('/api/zug?akt=' + encodeURIComponent(waggon.id) + (warten ? '&warten=1' : ''))
       .then(r => r.json())
       .then(z => {
-        App.zugSetzen(z.wagen || []);
+        App.zugSetzen(z.wagen || [], vorholen);
         mrZeitZeigen(z.zeit);
       })
       .catch(() => {});
@@ -168,9 +168,10 @@
   }
   let zugNr = null;
   function zugNrPruefen(nr) {
-    // Nummer des Zugs aus der 4-s-Abfrage (api/stand, api/hud): ändert sie sich, kommt der Zug neu (neuer Lauf u. ä.)
+    // Nummer des Zugs aus der 4-s-Abfrage (api/stand, api/hud): ändert sie sich, kommt der Zug neu (neuer Lauf u. ä.),
+    // und ein neu angemeldeter Wagen nach vorn (zugSetzen mit vorholen)
     if (nr == null || nr === zugNr) return;
-    if (zugNr != null) zugHolen();
+    if (zugNr != null) zugHolen(false, true);
     zugNr = nr;
   }
   Object.assign(App, {zugHolen, zugNrPruefen});

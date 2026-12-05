@@ -155,10 +155,13 @@ def projekt_einstellen(projekt, von, bis):
     return True, f"{projekt}: {bis} → {von}" + (" (Standard)" if (von, bis) == std else "")
 
 
-def wagen_eintrag(p, name, titel, datei, marke, *, zeile2=None, plus=0, minus=0, dateien=0, status="offen", **mehr):
-    """Ein Wagen im Zug, mit optionaler Anzeige der Quelle."""
+def wagen_eintrag(p, name, titel, datei, marke, *, zeile2=None, plus=0, minus=0, dateien=0, status="offen", fassung=None,
+                  **mehr):
+    """Ein Wagen im Zug, mit optionaler Anzeige der Quelle. fassung: Kennzeichen des Stands, den eine Quelle von außen
+    angemeldet bekommt (etwa ein Hash); kommt ein offener Wagen mit fassung neu dazu oder ändert sie sich, holt eine
+    offene Seite ihn nach vorn (nachVorn in web/zug.js). Branches setzen keine: ihre Commits holt niemand nach vorn."""
     return {"p": p, "name": name, "titel": titel, "zeile2": zeile2, "datei": datei, "plus": plus, "minus": minus,
-            "dateien": dateien, "commits": 0, "todos": [], "status": status, "marke": marke, **mehr}
+            "dateien": dateien, "commits": 0, "todos": [], "status": status, "marke": marke, "fassung": fassung, **mehr}
 
 
 def faeden_marke(gs_neu, sonst):

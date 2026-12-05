@@ -77,7 +77,8 @@ class Beispiel(Quelle):
             gs, gs_neu = faeden_zaehlen(w, self.branch(w))
             n = git(e["repo"], "diff", "--numstat", e["basis"], e["stand"]).splitlines()
             out.append(wagen_eintrag(w.id, "◇ " + e["name"], "\n".join(t for t in (e["name"], faeden_text(gs, gs_neu)) if t),
-                                     w.url, faeden_marke(gs_neu, "● Beispiel"), dateien=len(n), gs=gs, gs_neu=gs_neu))
+                                     w.url, faeden_marke(gs_neu, "● Beispiel"), dateien=len(n), fassung=e["stand"],
+                                     gs=gs, gs_neu=gs_neu))
         return out
 
     def veraltet(self, waggon, struktur, akte):
@@ -170,5 +171,5 @@ def beispiel_knopf(anfrage, waggon):
             "bis": von_bis(projektname(e["repo"]))[1]}
 
 
-PLUGIN = Plugin(name="beispiel", titel="Beispiel", braucht=(1, 1), einstellungen={"datei": ""}, arten=[ART],
+PLUGIN = Plugin(name="beispiel", titel="Beispiel", braucht=(1, 2), einstellungen={"datei": ""}, arten=[ART],
                 quellen=[QUELLE], frachtbriefe=[BeispielBrief()], js=["beispiel.js"], css=["beispiel.css"])
