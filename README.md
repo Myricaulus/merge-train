@@ -44,6 +44,13 @@ zusätzlich kann (Review, „fertig“), bestimmt seine Quelle. GitLab wird nur 
 (siehe [GitLab nur auf Knopfdruck](#gitlab-nur-auf-knopfdruck)). GitHub-PRs kämen als weitere Schicht auf die
 Branches (`Branch` in `src/merge_train/quellen.py`), eine andere Art Waggon als weitere `Quelle`.
 
+Ein Waggon, an dem gerade nichts weitergeht, kommt aufs **Abstellgleis**: Die Kupplung ⛓ hinter seinem Wagen stellt ihn
+ab, er fährt aus dem Zug. Das Auge über dem Tor des Verladegebäudes zählt die abgestellten Wagen. Ein Klick zeigt sie
+grau und gestrichelt im Zug, jeweils mit „⛓ ankuppeln“. Ändert sich von außen etwas am Waggon (neue Commits oder
+Änderungen im Arbeitsstand, Push oder neuer Stand des MR, Beiträge anderer in GitLab, eine Antwort des Agenten, ein neuer
+Lauf), kuppelt er von selbst wieder an. Was du selbst auf der Seite tust (abhaken, eigene Kommentare), zählt nicht.
+Abgestellte Waggons zählen nicht für „weiter“ (n) und die Abfahrt, und `merge-train` ohne Ziel öffnet sie nicht.
+
 Ein einzelnes Python-Skript, ohne Abhängigkeiten außer `git` (Syntaxfarben mit `pygments`, GitLab mit `glab`).
 Gebaut wird es aus `src/` (siehe [Entwicklung](#entwicklung)).
 Ein kleiner Server auf `127.0.0.1:8771` liefert die Seiten aus und beendet sich nach einer Stunde ohne Anfrage

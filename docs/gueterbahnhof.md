@@ -57,7 +57,7 @@ sich wieder entfernen. Die Füllung steht in der Akte des Waggons. Gilt für lok
   wieder.
 
 - **Teilabgabe (lokal, `<von>-wip`), Stand:** umgesetzt (`docs/funktionen.md`, Abschnitt 15). Die Füllung beginnt
-  danach für den Rest wieder bei 0. Das Ausblenden nach der Abfahrt und das Rangiergleis fehlen noch.
+  danach für den Rest wieder bei 0. Das Ausblenden nach der Abfahrt und das Abstellgleis als eigene Ansicht fehlen noch.
 - **Teilabgabe (lokal, `<von>-wip`):** Ein großer Diff muss nicht auf einmal fertig werden. Klickt man auf
   „abgeben“, wenn erst ein Teil der Dateien abgehakt ist, schreibt merge-train die abgehakten Dateien in der
   Fassung aus `bis` als Commit auf `<von>-wip`, also z. B. `reviewed-wip`. Das geschieht per Plumbing, Arbeitsverzeichnis
@@ -66,7 +66,7 @@ sich wieder entfernen. Die Füllung steht in der Akte des Waggons. Gilt für lok
   `<von>-wip` gelöscht.
 - **„abgeben“ statt „fertig“:** Ein abgegebener Teilstand zählt für die Abfahrt, sonst fährt der Zug bei einem
   zu großen MR nie ab. Der Wagen bekommt dafür einen grünen, aber gestrichelten Rahmen. Ist der Zug abgefahren,
-  wird der Wagen an diesem Tag nicht mehr angezeigt. Ist sein wip noch offen, kommt er aufs Rangiergleis
+  wird der Wagen an diesem Tag nicht mehr angezeigt. Ist sein wip noch offen, kommt er aufs Abstellgleis
   (Schritt 6).
 
 ## Schritt 4: Rangieren
@@ -90,16 +90,25 @@ sich wieder entfernen. Die Füllung steht in der Akte des Waggons. Gilt für lok
   rollt dann rechts raus, und von links kommt eine neue S 3/6 ohne Wagen. Wer zu viele MRs hat, sieht es daran,
   dass der Zug nie abfährt.
 
-## Schritt 6: Rangiergleis (Konzept, noch nicht umsetzen)
+## Schritt 6: Abstellgleis
 
-Eine zweite Ansicht neben dem Bahnhof. Dort stehen die gerade inaktiven Wagen: abgegebene wip-Wagen, Projekte
+Abgestellt wird zum Parken, rangiert zum Umsortieren (Schritt 4); deshalb heißt es Abstellgleis.
+
+**Stand (Vorläufer, verstecken):** Die Kupplung ⛓ hinter einem Wagen stellt ihn ab: er fährt nach links weg (noch
+ohne Köf) und fehlt im Zug. Ein Auge als Fenster über dem Tor des Verladegebäudes zählt die abgestellten Wagen;
+offen zeigt es sie als Geisterwagen (grau, gestrichelt) mit „⛓ ankuppeln“. Ändert sich ein abgestellter Wagen von
+außen (sein Fingerabdruck, `docs/glossar.md`), kuppelt er von selbst an und kommt von links wieder herein. Die Akte
+merkt sich das Abstellen mit dem Fingerabdruck (`abgestellt`), die Ansicht unten nutzt später dieselben Daten; aus dem
+Auge wird dann das Schild „Abstellgleis“.
+
+**Konzept (noch nicht umsetzen):** Eine zweite Ansicht neben dem Bahnhof. Dort stehen die gerade inaktiven Wagen: abgegebene wip-Wagen, Projekte
 ohne Änderungen und Wagen, die man herausgenommen hat.
 
-- **Hinweg:** Links oben, über dem Verladegebäude, zeigt ein Schild nach links, darauf der Knopf „Rangiergleis“.
+- **Hinweg:** Links oben, über dem Verladegebäude, zeigt ein Schild nach links, darauf der Knopf „Abstellgleis“.
   Ein Klick schwenkt die Seite zügig (etwa 1 s) nach links. Am besten schwenkt die Diff-Ansicht nach rechts
-  hinaus und die Rangiergleis-Ansicht herein, mindestens aber der Kopf mit dem Zug. Das Hintergrundbild schwenkt
+  hinaus und die Abstellgleis-Ansicht herein, mindestens aber der Kopf mit dem Zug. Das Hintergrundbild schwenkt
   dabei schneller (Parallaxe).
-- **Auf dem Rangiergleis:**
+- **Auf dem Abstellgleis:**
   - Man kann die inaktiven Wagen ansehen, ihre Branches einstellen (wie mit der Waggon-Karte) und Wagen wieder
     aktiv schalten, z. B. einen abgegebenen wip-Wagen.
   - Links oben steht die Köf. Aktivierte Wagen werden an sie angehängt. Sie materialisieren sich in etwa 0,5 s,

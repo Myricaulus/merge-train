@@ -771,6 +771,42 @@ class DiskussionenTest(unittest.TestCase):
         self.assertTrue(mr_offen(akte_lesen(mr)))
         self.assertNotIn("MR-Stand", wagen()["titel"])
 
+    def test_abstellgleis(self):
+        """Abgestellt bleibt der Wagen, solange sich von außen nichts ändert – auch wenn der Nutzer abhakt oder eigene
+        Kommentare schreibt; ein Beitrag eines anderen in GitLab oder eine Antwort des Agenten kuppelt ihn an."""
+        from merge_train.quellen import abstell_stand, abstellen, ankuppeln, branch_fingerabdruck
+        mr = mr_akte("g/abstellen", 5)
+        with akte_bearbeiten(mr) as akte:
+            akte.update(meta={"state": "opened", "sha": "abc"}, ich_id=1, diskussionen=[{"id": "d", "wer_id": 2, "antworten": []}])
+
+        def wagen():
+            akte = akte_lesen(mr)
+            w = {"p": mr.id, "fingerabdruck": branch_fingerabdruck(akte, {"sha": "abc"}, True)}
+            abstell_stand(w, akte)
+            return w
+        abstellen(mr, wagen()["fingerabdruck"])
+        self.assertTrue(wagen().get("abgestellt"))
+        with akte_bearbeiten(mr) as akte:  # eigenes: abhaken, eigene Antwort in GitLab
+            akte["fuellung"] = {"anteil": 0.5}
+            akte["diskussionen"][0]["antworten"].append({"id": 7, "wer_id": 1})
+        self.assertTrue(wagen().get("abgestellt"))
+        with akte_bearbeiten(mr) as akte:  # von außen: ein anderer antwortet
+            akte["diskussionen"][0]["antworten"].append({"id": 8, "wer_id": 3})
+        w = wagen()
+        self.assertFalse(w.get("abgestellt"))
+        self.assertTrue(w.get("angekuppelt"))
+        self.assertNotIn("abgestellt", akte_lesen(mr))
+        abstellen(mr, w["fingerabdruck"])
+        self.assertNotIn("angekuppelt", wagen())
+        with akte_bearbeiten(mr) as akte:  # Antwort des Agenten in einem Faden
+            akte["kommentare"].append({"id": "f", "nachrichten": [{"von": "ich"}, {"von": "claude"}]})
+        self.assertTrue(wagen().get("angekuppelt"))
+        abstellen(mr, wagen()["fingerabdruck"])
+        ankuppeln(mr)
+        self.assertFalse(wagen().get("abgestellt"))
+        with self.assertRaises(Fehler):
+            abstellen(mr, "<script>")
+
 
 # ---- Review abschließen als Ganzes, gegen ein GitLab-Fake
 

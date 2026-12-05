@@ -7,10 +7,14 @@
 // Kopfhörer auf dem Waggondach: wer an dem Waggon zuhört (api/zuhoerer, alle 5 s) und was er gerade tut.
 // Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
 // Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
+// Abstellgleis: die Kupplung ⛓ hinter einem Wagen stellt ihn ab (api/abstellen), er fährt nach links weg; das Auge im
+// Gebäude (#auge, mit Zahl) zeigt abgestellte als Geisterwagen mit „ankuppeln“. Ändert sich ein abgestellter von außen,
+// kuppelt der Server ihn an (Feld angekuppelt) und er kommt von links wieder herein.
 (() => {
   const {waggon, el} = App;
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
   let vornWagen = null; // p des neu angemeldeten Wagens, der blinkt (nachVorn)
+  let augeAuf = false; // Auge offen: abgestellte Wagen stehen als Geister im Zug
   const esc = t =>
     String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   // Kopfhörer: alle .hoerer[data-tut] (Waggons, HUD) wechselt ein Takt. hoert → meist 🎧, ab und zu Freizeit oder
@@ -73,13 +77,15 @@
   setTimeout(hoererHolen, 200);
   function naechsterWagen() {
     const i = zugWagen.findIndex(w => w.p === waggon.projekt);
-    const offen = zugWagen.filter(w => w.status === 'offen' && !w.abgegeben && w.p !== waggon.projekt);
+    const offen = zugWagen.filter(w => w.status === 'offen' && !w.abgegeben && !w.abgestellt && w.p !== waggon.projekt);
     return offen.find(w => zugWagen.indexOf(w) > i) || offen[0] || null;
   }
   function zugZeichnen() {
     const box = document.getElementById('zug');
     if (!box) return;
     box.innerHTML = '';
+    augeSetzen();
+    const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => augeAuf || !w.abgestellt);
     if (!zugWagen.length) {
       App.anlageZeichnen();
       return;
@@ -92,12 +98,12 @@
       yr = y + H + 10,
       ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg'),
-      breite = 4 + zugWagen.length * (W + G) + LW + 6;
+      breite = 4 + zeigen.length * (W + G) + LW + 6;
     svg.setAttribute('width', breite);
     svg.setAttribute('height', yr + 4);
     let s = `<line x1="0" y1="${yr}" x2="${breite}" y2="${yr}" class="schiene"/>`;
-    zugWagen.forEach((w, i) => {
-      const x = 4 + i * (W + G),
+    zeigen.forEach(([w, i], platz) => {
+      const x = 4 + platz * (W + G),
         akt = w.p === waggon.projekt,
         vorn = w.p === vornWagen,
         f = w.status === 'fertig',
@@ -141,7 +147,16 @@
           : '';
       const klassen =
         `wg ${akt ? 'akt' : ''} ${vorn ? 'vorn' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
-        (fehlt ? 'fehlt' : '');
+        `${fehlt ? 'fehlt' : ''} ${w.abgestellt ? 'geist' : ''}`;
+      // Kupplung hinter dem Wagen (zur Lok hin): abstellen; ein Geist hat stattdessen „ankuppeln“
+      const kupplung = w.abgestellt
+        ? `<g class="ankuppeln"><title>wieder in den Zug</title><rect x="${x + W / 2 - 42}" y="${y + 23}" width="84"
+     height="20" rx="4"/><text x="${x + W / 2}" y="${y + 37}" text-anchor="middle">⛓ ankuppeln</text></g>`
+        : w.ohne_daten || !w.fingerabdruck
+          ? ''
+          : `<g class="kupplung"><title>abkuppeln: aufs Abstellgleis – der Wagen verschwindet, bis sich von außen etwas an ihm
+ändert (Commits, MR, Diskussionen, Antwort des Agenten)</title><circle cx="${x + W + G / 2}" cy="${y + H - 8}" r="7"/>
+     <text x="${x + W + G / 2}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`;
       const auf = mr
         ? ''
         : `<g class="auf"><rect x="${x + W - 26}" y="${y + 2}" width="24" height="22" rx="4"/>` +
@@ -162,11 +177,11 @@
    <g class="hoerer-g" data-i="${i}"><title></title><text class="hoerer" data-versatz="${(i * 3.7) % 9}"
      x="${x + W - 16}" y="${y - 5}" text-anchor="middle"></text></g>
    <circle cx="${x + 24}" cy="${y + H + 4}" r="6" class="rad"/>
-   <circle cx="${x + W - 24}" cy="${y + H + 4}" r="6" class="rad"/></g>
+   <circle cx="${x + W - 24}" cy="${y + H + 4}" r="6" class="rad"/>
    <line x1="${x + W}" y1="${y + H - 8}" x2="${x + W + G}" y2="${y + H - 8}" class="rad"
-     stroke="currentColor" stroke-width="2"/>`;
+     stroke="currentColor" stroke-width="2"/>${kupplung}</g>`;
     });
-    s += `<g transform="translate(${4 + zugWagen.length * (W + G)},${yr - 70})">${App.lokSvg()}</g>`;
+    s += `<g transform="translate(${4 + zeigen.length * (W + G)},${yr - 70})">${App.lokSvg()}</g>`;
     svg.innerHTML = s;
     box.appendChild(svg);
     hoererSetzen();
@@ -174,6 +189,8 @@
       g.addEventListener('click', e => {
         const w = zugWagen[+g.dataset.i];
         if (!w) return;
+        if (e.target.closest('.kupplung')) return abstellen(w, g);
+        if (e.target.closest('.ankuppeln')) return ankuppeln(w);
         if (e.target.closest('.auf') || w.status === 'fehlt') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
         if (w.p !== waggon.projekt && (w.status === 'offen' || (w.quelle && w.quelle !== 'lokal')))
           location.href = w.datei;
@@ -189,6 +206,93 @@
       const x = +a.querySelector('.kasten').getAttribute('x');
       box.scrollLeft = Math.max(0, x + W / 2 - (cx != null ? 0 : box.clientWidth / 2));
     }
+    ankunft(svg);
+  }
+  // Abstellgleis
+  function augeSetzen() {
+    const n = zugWagen.filter(w => w.abgestellt).length;
+    if (!n) augeAuf = false;
+    let auge = document.getElementById('auge');
+    if (!auge) {
+      const ort = document.querySelector('.szene');
+      if (!ort) return;
+      auge = el('button', {id: 'auge', type: 'button'});
+      auge.addEventListener('click', () => {
+        augeAuf = !augeAuf;
+        zugZeichnen();
+      });
+      ort.append(auge);
+    }
+    auge.hidden = !n;
+    auge.classList.toggle('auf', augeAuf);
+    auge.textContent = (augeAuf ? '👁' : '◉') + ' ' + n;
+    auge.title = `${n} Wagen auf dem Abstellgleis – ${augeAuf ? 'wieder verbergen' : 'als Geister im Zug zeigen'}`;
+  }
+  function abstellenSenden(w, ab) {
+    return fetch('/api/abstellen', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({p: w.p, ab, fingerabdruck: w.fingerabdruck, k: waggon.k})
+    })
+      .then(r => r.json())
+      .then(d => {
+        App.melden(d.ok ? (w.name || w.projekt || w.p) + ': ' + d.text : d.text);
+        return d.ok;
+      })
+      .catch(() => {
+        App.melden(App.serverWeg);
+        return false;
+      });
+  }
+  /** Wagen abkuppeln: er fährt nach links weg (ins Gebäude), dann fehlt er im Zug. */
+  function abstellen(w, g) {
+    g.style.pointerEvents = 'none';
+    const weg = g.animate([{transform: 'none', opacity: 1}, {transform: 'translateX(-90px)', opacity: 0}], {
+      duration: 450,
+      easing: 'ease-in',
+      fill: 'forwards'
+    });
+    Promise.all([abstellenSenden(w, true), weg.finished]).then(([ok]) => {
+      if (ok) w.abgestellt = true;
+      zugZeichnen();
+    });
+  }
+  function ankuppeln(w) {
+    abstellenSenden(w, false).then(ok => {
+      if (!ok) return;
+      w.abgestellt = false;
+      w.angekuppelt = true;
+      zugZeichnen();
+    });
+  }
+  /** Wagen, die gerade (wieder) angekuppelt sind, kommen von links herein: von Hand (angekuppelt true) oder von selbst
+   * (Zeit vom Server, je Ankunft einmal, auch über Tabs und Seiten hinweg; mit Meldung). */
+  function ankunft(svg) {
+    let gesehen = [];
+    try {
+      gesehen = JSON.parse(localStorage.ankunft || '[]');
+    } catch (_) {}
+    const neu = zugWagen.filter(
+      w => w.angekuppelt && !w.abgestellt && (w.angekuppelt === true || !gesehen.includes(w.p + ' ' + w.angekuppelt))
+    );
+    const vonSelbst = neu.filter(w => w.angekuppelt !== true);
+    if (vonSelbst.length) {
+      App.melden?.('wieder im Zug, von außen geändert: ' + vonSelbst.map(w => w.name || w.projekt || w.p).join(', '));
+      try {
+        localStorage.ankunft = JSON.stringify(
+          [...gesehen, ...vonSelbst.map(w => w.p + ' ' + w.angekuppelt)].slice(-50)
+        );
+      } catch (_) {}
+    }
+    neu.forEach(w => {
+      w.angekuppelt = false;
+      const g = svg.querySelector(`.wg[data-i="${zugWagen.indexOf(w)}"]`);
+      if (g)
+        g.animate([{transform: 'translateX(-90px)', opacity: 0}, {transform: 'none', opacity: 1}], {
+          duration: 600,
+          easing: 'ease-out'
+        });
+    });
   }
   // Waggon-Karte (aufgeklappter lokaler Waggon): Projektinfos, von/bis wählen (gespeichert in der Akte des Projekts),
   // „↺ Standard“ = wie in der Einstellung

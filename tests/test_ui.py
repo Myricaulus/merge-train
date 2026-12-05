@@ -685,11 +685,84 @@ def teil_bereit(b, f):
         f.srv.post("/api/gitlab", {"mr": f.mr, "aktion": "mrdaten"})  # wieder fremder MR ohne Draft
 
 
+def eigener_wagen(b, f):
+    """Der Wagen der Seite im frisch gebauten Zug (api/zug mit akt: ein MR steht auch ohne MR-Liste drin)."""
+    if not b.js("window.App && App.waggon && App.waggon.id"):
+        seite(b, f)
+    wid = b.js("App.waggon.id")
+    wagen = json.loads(urllib.request.urlopen(f.srv.url("/api/zug?akt=" + urllib.parse.quote(wid))).read())["wagen"]
+    w = next((w for w in wagen if w["p"] == wid), None)
+    assert w, f"Wagen {wid} nicht im Zug: {[w['p'] for w in wagen]}"
+    return w
+
+
+def abstellen(b, f, ab=True):
+    w = eigener_wagen(b, f)
+    d = f.srv.post("/api/abstellen", {"p": w["p"], "ab": ab, "fingerabdruck": w["fingerabdruck"]})
+    assert d.get("ok"), d
+
+
+def teil_abkuppeln(b, f):
+    """Die Kupplung hinter dem eigenen Wagen stellt ihn ab: er fährt weg, das Auge im Gebäude zeigt 1, und auch nach
+    dem Neuladen fehlt er im Zug."""
+    seite(b, f)
+    try:
+        b.warten_bis("document.querySelector('#zug .wg.akt .kupplung') && document.getElementById('auge').hidden")
+        b.klicken("#zug .wg.akt .kupplung")
+        b.warten_bis("!document.querySelector('#zug .wg.akt') && !document.getElementById('auge').hidden"
+                     " && document.getElementById('auge').textContent.includes('1')")
+        assert eigener_wagen(b, f).get("abgestellt"), "Server hat den Wagen nicht abgestellt"
+        seite(b, f)
+        b.warten_bis("!document.querySelector('#zug .wg.akt') && !document.getElementById('auge').hidden")
+    finally:
+        abstellen(b, f, False)
+
+
+def teil_auge(b, f):
+    """Auge auf: der abgestellte Wagen steht als Geist im Zug, Auge zu: weg; „ankuppeln“ am Geist holt ihn zurück, das
+    Auge verschwindet."""
+    abstellen(b, f)
+    try:
+        seite(b, f)
+        b.warten_bis("!document.getElementById('auge').hidden && !document.querySelector('#zug .wg.akt')")
+        b.klicken("#auge")
+        b.warten_bis("document.querySelector('#zug .wg.akt.geist .ankuppeln')")
+        b.klicken("#auge")
+        b.warten_bis("!document.querySelector('#zug .wg.geist')")
+        b.klicken("#auge")
+        b.warten_bis("document.querySelector('#zug .wg.akt.geist .ankuppeln')")
+        b.klicken("#zug .wg.akt.geist .ankuppeln")
+        b.warten_bis("document.querySelector('#zug .wg.akt:not(.geist)') && document.getElementById('auge').hidden")
+        assert not eigener_wagen(b, f).get("abgestellt"), "Server hat den Wagen nicht angekuppelt"
+    finally:
+        abstellen(b, f, False)
+
+
+def teil_ankuppeln(b, f):
+    """Ein abgestellter Wagen, an dem sich von außen etwas ändert (neuer Commit), kuppelt von selbst an: er steht wieder
+    im Zug, mit Meldung, ohne dass die Seite neu lädt."""
+    abstellen(b, f)
+    try:
+        seite(b, f)
+        b.warten_bis("!document.getElementById('auge').hidden && !document.querySelector('#zug .wg.akt')")
+        b.js("window.ohneNeuladen = 1")
+        datei = "lib/rechnen.py" if f.mr.startswith("projekt:") else "App.cs"
+        open(os.path.join(f.repo, datei), "a").write("# von außen\n" if datei.endswith(".py") else "// von außen\n")
+        git(f.repo, "commit", "-qam", "von außen")
+        b.js("App.zugHolen()")
+        b.warten_bis("document.querySelector('#zug .wg.akt:not(.geist)') && document.getElementById('auge').hidden"
+                     " && (localStorage.ankunft || '').includes(App.waggon.id)", timeout=15)  # gemeldet (Meldung wechselt)
+        assert b.js("window.ohneNeuladen === 1"), "Seite wurde neu geladen"
+    finally:
+        abstellen(b, f, False)
+
+
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
-         "mrerstellen": teil_mrerstellen, "bereit": teil_bereit}
+         "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
+         "ankuppeln": teil_ankuppeln}
 
 
 def plugin_faelle():

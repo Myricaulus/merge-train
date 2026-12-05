@@ -1,14 +1,15 @@
 """Die Quellen der Waggons – Branches (in den Klonen, mit GitLab als Schicht: docs/branch-waggon.md) und die der Plugins
 (plugins/) – und was sie können."""
-import json, os, re, subprocess
+import hashlib, json, os, re, subprocess
 from datetime import datetime
-from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, melden, projektname
-from .waggon import BRANCH_ART, Fehler, Waggon, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
+from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, jetzt, melden, projektname
+from .waggon import BRANCH_ART, Fehler, Ungueltig, Waggon, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
 from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlende_zweige, finde_repos, finde_repos_vergessen,
                   git, git_oder_fehler, haupt_klon, kurzpfad, ohne_basis, projekt_wurzel, repo_kennung, stand_zu_gitlab,
                   statistik, wip_name, wip_sha, worktrees)
 from .akte import (akte_bearbeiten, akte_lesen, akten_sperre, ausstehend, diskussionen_stand, faeden_archivieren,
-                   faeden_zaehlen, in_gitlab, projekt_akte_bearbeiten, review_kommentare, struktur_laden, zweig_ordner)
+                   faeden_zaehlen, in_gitlab, notizen_von_anderen, projekt_akte_bearbeiten, review_kommentare, struktur_laden, zeitpunkt,
+                   zweig_ordner)
 from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, mr_anlegen, mr_index, mr_liste, mr_ref, mr_uebernehmen,
                      mr_von, mr_waggon, mrs_zum_branch)
 from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
@@ -174,6 +175,73 @@ def faeden_text(gs, gs_neu):
     return f"{gs} Faden/Fäden" + (f" ({gs_neu} neu)" if gs_neu else "") if gs else ""
 
 
+# Abstellgleis (docs/glossar.md): ein abgestellter Wagen fehlt im Zug, bis sich von außen etwas an ihm ändert. Die Akte
+# merkt sich beim Abstellen den Fingerabdruck seines Stands von außen (Feld „fingerabdruck“ am Wagen: Branch-Stand,
+# MR-Stand und Beiträge anderer, bei Plugins die fassung; dazu die Nachrichten des Agenten in den Fäden). Was der Nutzer
+# auf der Seite tut (abhaken, eigene Kommentare, gelesene Antworten), zählt nicht hinein.
+
+def fingerabdruck(*teile):
+    """Kurzer Fingerabdruck aus den Teilen eines Stands von außen (None = keiner)."""
+    if all(t is None for t in teile):
+        return None
+    return hashlib.sha1("|".join(map(str, teile)).encode()).hexdigest()[:12]
+
+
+def branch_fingerabdruck(akte, zahlen, mr):
+    """Stand von außen eines Branch-Wagens: lokal der Stand von bis und seine Zahlen (auch der Arbeitsstand ändert sie),
+    mit MR-Schicht der Stand in GitLab (Push, state) und die Zahl der Beiträge anderer in den Diskussionen."""
+    if mr:
+        meta = akte.get("meta") or {}
+        return fingerabdruck(zahlen.get("sha"), meta.get("sha"), meta.get("state"),
+                             len(notizen_von_anderen(akte, akte.get("ich_id"))))
+    return fingerabdruck(zahlen.get("sha"), zahlen.get("plus"), zahlen.get("minus"), zahlen.get("dateien"))
+
+
+def agent_nachrichten(akte):
+    """Nachrichten des Agenten in allen Fäden der Akte (auch archivierten): wächst nur, wenn der Agent schreibt."""
+    return sum(1 for k in akte.get("kommentare") or [] for n in k.get("nachrichten") or [] if n.get("von") != "ich")
+
+
+ANKUNFT_S = 600  # so lange zeigt der Zug, dass ein Wagen von selbst angekuppelt hat (die Seite meldet es je Ankunft einmal)
+
+
+def abstell_stand(w, akte):
+    """Wagen gegen das Abstellgleis prüfen: abgestellt und von außen unverändert → w["abgestellt"]; hat sich etwas
+    geändert, kuppelt er an (in der Akte „angekuppelt“ mit Zeit statt „abgestellt“). Eine Ankunft der letzten
+    ANKUNFT_S Sekunden steht als w["angekuppelt"] (Zeit) am Wagen. Setzt w["fingerabdruck"] (der Quelle, sonst die
+    fassung) samt Nachrichten des Agenten."""
+    eigen = w.get("fingerabdruck") if w.get("fingerabdruck") is not None else w.get("fassung")
+    w["fingerabdruck"] = fingerabdruck(eigen, agent_nachrichten(akte))
+    ab, ankunft = akte.get("abgestellt"), akte.get("angekuppelt")
+    if ab and ab.get("fingerabdruck") == w["fingerabdruck"]:
+        w["abgestellt"] = True
+        return
+    if ab:
+        ankunft = jetzt()
+        with akte_bearbeiten(Waggon.aus_id(w["p"])) as a:
+            if a.get("abgestellt") == ab:
+                del a["abgestellt"]
+                a["angekuppelt"] = ankunft
+    t = ankunft and zeitpunkt(ankunft)
+    if t and (datetime.now().astimezone() - t).total_seconds() < ANKUNFT_S:
+        w["angekuppelt"] = ankunft
+
+
+def abstellen(waggon, fingerabdruck_jetzt):
+    """Wagen aufs Abstellgleis: mit dem Fingerabdruck, den die Seite zuletzt bekam (was der Nutzer gesehen hat)."""
+    if not isinstance(fingerabdruck_jetzt, str) or not re.fullmatch(r"[0-9a-f]{12}", fingerabdruck_jetzt):
+        raise Ungueltig("Fingerabdruck fehlt – Seite neu laden")
+    with akte_bearbeiten(waggon) as akte:
+        akte["abgestellt"] = {"fingerabdruck": fingerabdruck_jetzt, "zeit": jetzt()}
+        akte.pop("angekuppelt", None)
+
+
+def ankuppeln(waggon):
+    """Wagen vom Abstellgleis wieder in den Zug."""
+    with akte_bearbeiten(waggon) as akte:
+        akte.pop("abgestellt", None)
+
+
 # Stand eines MR in GitLab (meta.state), der den Wagen beendet: er bleibt stehen (der Klon steht ja auf dem Branch), aber
 # fertig und gekennzeichnet. Ohne state (MR-Daten von früher) ist er unbekannt, nicht offen: „↻ MRs“ holt ihn (projekt_mrs).
 MR_ENDE = {"merged": ("✓ gemergt", "MR gemergt – auf {ziel} wechseln?"), "closed": ("✗ geschlossen", "MR geschlossen")}
@@ -254,7 +322,8 @@ def branch_wagen_fuer(w, akte, wurzel, runde, liste):
             grund = f"{bis} und {von} haben keinen gemeinsamen Vorgänger (Rebase?)" if ohne else str(e)
             return wagen_eintrag(w.id, None, f"{grund} – ▾ zum Einstellen", w.url,
                                  "⚠ keine Basis" if ohne else "⚠ fehlt", zeile2=f"{bis} → {von}",
-                                 status="fehlt", projekt=projekt, quelle="lokal", sha="")
+                                 status="fehlt", projekt=projekt, quelle="lokal", sha="",
+                                 fingerabdruck=fingerabdruck(grund, bis, von))
     if mr:
         wagen = mr_wagen_fuer(w, akte, titel or (akte.get("meta") or {}).get("title", ""), rollen)
     else:
@@ -269,7 +338,7 @@ def branch_wagen_fuer(w, akte, wurzel, runde, liste):
         wagen["projekt"] = projekt
         if wagen["status"] == "offen" and runde.get("status") == "abgegeben":
             wagen["abgegeben"] = True
-    return dict(wagen, **zahlen)
+    return dict(wagen, **zahlen, fingerabdruck=branch_fingerabdruck(akte, zahlen, mr))
 
 
 def branch_wagen(akt=None):
@@ -623,26 +692,40 @@ def zug_nr():
 
 def offene_wagen():
     """Wohin ohne Ziel (merge-train ohne Projekt, Startseite): erst die offenen Waggons der Plugins (etwa ein Lauf, der
-    auf die Sichtung wartet), dann die offenen Projekt-Branches, größter zuerst. Jeder mit „datei“ (URL der Seite)."""
+    auf die Sichtung wartet), dann die offenen Projekt-Branches, größter zuerst. Jeder mit „datei“ (URL der Seite), ohne
+    abgestellte."""
     wagen = [w for q in QUELLEN if q is not BRANCH and q.an() for w in q.wagen()]
     if LOKAL.an():
         wagen += [w for w in BRANCH.wagen() if w.get("projekt")]
-    return [w for w in wagen if w.get("status") == "offen" and w.get("datei")]
+    return [w for w in wagen if w.get("status") == "offen" and w.get("datei") and not wagen_akte(w)[0].get("abgestellt")]
+
+
+def wagen_akte(w):
+    """(Akte, Waggon) eines Wagens samt Abstellgleis (abstell_stand); ({}, None) für einen ohne gültige Kennung (etwa
+    der Fehler-Wagen einer Quelle); ohne MR-Daten ({}, Waggon): seine Akte gibt es noch nicht."""
+    try:
+        waggon = Waggon.aus_id(w["p"]) if w.get("p") else None
+    except Fehler:
+        waggon = None
+    if not waggon or w.get("ohne_daten"):
+        return {}, waggon
+    akte = akte_lesen(waggon)
+    abstell_stand(w, akte)
+    return akte, waggon
 
 
 def alle_wagen(akt=None):
-    """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen)."""
+    """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen) und
+    Abstellgleis (abstell_stand: abgestellte stehen mit „abgestellt“ drin, die Seite blendet sie aus)."""
     wagen = []
     for q in QUELLEN:
         if q.an():
             for w in q.wagen(akt):
                 w = dict({"quelle": q.name}, **w)
-                if w.get("status") == "offen" and not w.get("ohne_daten"):  # Füllung aus den abgehakten Dateien (abhaken.py)
-                    w["fuellung"] = akte_lesen(Waggon.aus_id(w["p"])).get("fuellung")
-                if FRACHTBRIEFE and w.get("p"):
-                    try:
-                        frachtbrief_wagen(w, frachtbriefe(Waggon.aus_id(w["p"])))
-                    except Fehler:  # Wagen ohne gültige Kennung (Fehler-Wagen einer Quelle)
-                        pass
+                akte, waggon = wagen_akte(w)
+                if w.get("status") == "offen" and akte:  # Füllung aus den abgehakten Dateien (abhaken.py)
+                    w["fuellung"] = akte.get("fuellung")
+                if FRACHTBRIEFE and waggon:
+                    frachtbrief_wagen(w, frachtbriefe(waggon))
                 wagen.append(w)
     return wagen

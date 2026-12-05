@@ -65,6 +65,10 @@ details.kliste>div{max-height:30vh;overflow-y:auto;overflow-x:hidden}
 #bahnhof button{font:600 11px system-ui,sans-serif;color:#efe7d2;background:linear-gradient(#4a5058,#2c3137);border:1px solid #15181c;
  border-radius:3px;padding:2px 7px;cursor:pointer;box-shadow:0 1px 0 #ffffff26 inset,0 1px 2px #0006}
 #bahnhof button:hover:not(:disabled){background:linear-gradient(#59616b,#363c43)} #bahnhof button:disabled{opacity:.45;cursor:default}
+/* Auge im Verladegebäude (Abstellgleis, zug.js): ein Fenster über dem Tor, mit der Zahl der abgestellten Wagen */
+#auge{position:absolute;left:66px;top:144px;z-index:3;height:15px;padding:0 6px;border-radius:8px;border:1px solid #575047;
+ background:#3b4650;color:#d9d1bb;font:600 10px/13px system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 2px #0006 inset}
+#auge:hover,#auge.auf{background:#59616b;color:#fff} #auge[hidden]{display:none}
 #bhzeit{display:block;margin-top:4px;color:#d9d1bb;font-size:10px;white-space:nowrap}
 /* Zeichnung: Gebäude, Band, Gleis */
 .bh-wand{fill:#b3aa9b} .bh-welle{stroke:#a1988a;stroke-width:1} .bh-dach{fill:#6c655c} .bh-turm{fill:#a59c8d}

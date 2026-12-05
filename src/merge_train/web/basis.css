@@ -49,6 +49,12 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 #zug .wg{cursor:pointer} #zug .wg.fertig{cursor:default} #zug .wg.fertig.mr{cursor:pointer}
 #zug .auf rect{fill:transparent} #zug .auf text{fill:var(--muted);font-size:14px} #zug .auf:hover rect{fill:var(--rand)} #zug .auf:hover text{fill:var(--fg)}
 #zug .fehlt .kasten{stroke-dasharray:5 3}
+/* Abstellgleis: Kupplung hinter dem Wagen (abkuppeln), Geisterwagen mit „ankuppeln“ (Auge offen) */
+#zug .kupplung circle{fill:var(--bg);stroke:var(--rand)} #zug .kupplung text{font-size:9px} #zug .kupplung{opacity:.55}
+#zug .wg:hover .kupplung{opacity:.8} #zug .wg .kupplung:hover{opacity:1} #zug .kupplung:hover circle{stroke:var(--tb)}
+#zug .geist{opacity:.5} #zug .geist .kasten{fill:transparent;stroke-dasharray:6 4;stroke:var(--muted)} #zug .geist .fuell{display:none}
+#zug .ankuppeln rect{fill:var(--bg);stroke:var(--tb)} #zug .ankuppeln text{fill:var(--tb);font-weight:600}
+#zug .geist:hover{opacity:.85} #zug .ankuppeln:hover rect{fill:var(--rand)}
 #zug .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} #zug .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
 .hoerer-g.arbeitet .hoerer{animation:werkeln .5s ease-in-out infinite alternate}
 @keyframes werkeln{from{transform:rotate(-15deg)}to{transform:rotate(15deg) translateY(-2px)}}

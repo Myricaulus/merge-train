@@ -125,6 +125,10 @@ anderer Tab diese Fassung schon geholt, blinkt der Wagen nur, mit Meldung. Ausl�
 ein Werkzeug, das den Waggon anmeldet, braucht dafür nichts weiter zu tun und öffnet keinen neuen Tab. Der eigene Wagen
 einer Seite kommt über `veraltet` neu.
 
+**Abstellgleis:** Die `fassung` ist zugleich der Stand von außen, gegen den ein abgestellter Wagen geprüft wird
+(`abstell_stand` in `quellen.py`): Ändert sie sich, kuppelt er von selbst wieder an. Ein Wagen ohne fassung kuppelt
+nur bei einer neuen Antwort des Agenten in seinen Fäden an.
+
 Ein Waggon, der kein Branch ist und dessen Seite aus einem Klon gebaut wurde, gehört zu den Gesprächen dieses Klons
 (`agent feedback` ohne Kennung).
 

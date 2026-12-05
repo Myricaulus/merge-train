@@ -13,7 +13,7 @@ from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import GitLabFehler, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
-from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
+from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abstellen, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, projekt_mrs, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
@@ -315,6 +315,25 @@ def zug(anfrage):
     if anfrage.pfad == "api/zug":
         return d
     return Antwort(200, "window.MR_ZUG=" + json.dumps(d, ensure_ascii=False) + ";", "text/javascript; charset=utf-8")
+
+
+@route("POST", "api/abstellen")
+def api_abstellen(anfrage):
+    """Abstellgleis: Wagen p abstellen (ab, mit dem fingerabdruck, den die Seite von ihm hat) oder wieder ankuppeln. Der
+    zuletzt gebaute Zug merkt es gleich (zug.js beim nächsten Laden), die Seite zeichnet ihn selbst neu."""
+    d = anfrage.daten
+    waggon = Waggon.aus_id(str(d.get("p", "")))
+    if d.get("ab"):
+        abstellen(waggon, d.get("fingerabdruck"))
+    else:
+        ankuppeln(waggon)
+    for w in _ZUG["wagen"] or []:
+        if w.get("p") == waggon.id:
+            if d.get("ab"):
+                w["abgestellt"] = True
+            else:
+                w.pop("abgestellt", None)
+    return {"ok": True, "text": "abgestellt – das Auge im Bahnhof zeigt ihn" if d.get("ab") else "angekuppelt"}
 
 
 @route("GET", "api/review", waggon=True)
