@@ -220,7 +220,9 @@ Zug nach `zweige/<repo>/archiv/`.
   „✓ in GitLab“ (abgeschlossen) bzw. „✓ erledigt“ oder „● N Komm.“. Fertig (grüner Rahmen) ist der Waggon, sobald
   nichts mehr bei dir liegt: keine Diskussion, in der du dran bist, keine Entwürfe (lokal oder in GitLab). Wartet eine
   Diskussion auf die anderen, hält das nicht auf. Der Tooltip nennt Rolle (Reviewer/Autor), Diskussionen je Stand,
-  Entwürfe in GitLab, neue Antworten, eigene Kommentare und Fäden.
+  Entwürfe in GitLab, neue Antworten, eigene Kommentare und Fäden. Ist der MR in GitLab gemergt oder geschlossen, bleibt
+  der Waggon stehen (der Klon steht ja noch auf dem Branch), ist aber fertig: „✓ gemergt“ (Tooltip: „auf main
+  wechseln?“) bzw. „✗ geschlossen“. Fehlt der Stand des MR (MR-Daten von früher), steht „MR-Stand unbekannt“ im Tooltip.
 - Kommentare zu Zeilen außerhalb des Diffs versucht das Tool zuerst als Zeilen-Kommentar. Lehnt GitLab das ab, wird daraus
   ein allgemeiner Kommentar mit Link auf `datei:zeile`.
 - **Ein Waggon je Branch** ([`docs/branch-waggon.md`](docs/branch-waggon.md)): Ein MR ist kein eigener Waggon, sondern
@@ -311,7 +313,8 @@ GitLab-Stand) und die MR-Liste für den Zug liegen im Cache. Geholt wird nur:
 
 - von `merge-train agent pruefen|zeigen` (macht der mr-review-Skill, wenn er den Branch aktualisiert hat) und `merge-train <MR>`,
 - im **Güterbahnhof** links vom Zug: „↻ MRs“ (offene MRs, bei denen ich Reviewer oder Autor bin, dazu je MR MR-Daten,
-  Entwürfe und Diskussionen, parallel, ohne die Seiten zu bauen) und „↻ MR-Daten“ (dieser MR,
+  Entwürfe und Diskussionen, parallel, ohne die Seiten zu bauen; ebenso die MRs der Projekt-Waggons, solange ihr Stand
+  nicht gemergt oder geschlossen ist) und „↻ MR-Daten“ (dieser MR,
   mit Antworten und Erledigt-Status der veröffentlichten Kommentare),
 - beim **Review abschließen**: aktueller GitLab-Stand (steht GitLab woanders als die Seite, wird nichts übertragen),
   dann die Draft-Notes.

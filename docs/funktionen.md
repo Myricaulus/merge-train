@@ -141,6 +141,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
   holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Neue Wagen ohne
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);
   neu angemeldeter Wagen nach vorn: Feld `fassung` (`wagen_eintrag`), `neuAngemeldet`/`nachVorn` (`web/zug.js`).
+  MR gemergt/geschlossen: `MR_ENDE`, `mr_offen` (nur geholtes `state` „opened“ ist offen), `projekt_mrs` (holt „↻ MRs“
+  mit, `mr_liste_aktion` in `server.py`).
   Was ein Waggon mitführt (Ticket, Anlass): `Frachtbrief` in `FRACHTBRIEFE` (`frachtbrief.py`), auf der Seite über dem
   Diff (Teil `frachtbrief`), am Wagen `frachtbrief_wagen` (aus `alle_wagen`).
 

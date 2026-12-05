@@ -174,9 +174,34 @@ def faeden_text(gs, gs_neu):
     return f"{gs} Faden/Fäden" + (f" ({gs_neu} neu)" if gs_neu else "") if gs else ""
 
 
+# Stand eines MR in GitLab (meta.state), der den Wagen beendet: er bleibt stehen (der Klon steht ja auf dem Branch), aber
+# fertig und gekennzeichnet. Ohne state (MR-Daten von früher) ist er unbekannt, nicht offen: „↻ MRs“ holt ihn (projekt_mrs).
+MR_ENDE = {"merged": ("✓ gemergt", "MR gemergt – auf {ziel} wechseln?"), "closed": ("✗ geschlossen", "MR geschlossen")}
+
+
+def mr_offen(akte):
+    """Ist der MR der Akte in GitLab offen? Nur ein geholtes state „opened“ zählt."""
+    return (akte.get("meta") or {}).get("state") == "opened"
+
+
+def projekt_mrs():
+    """MRs der Projekt-Waggons, deren Stand nicht als beendet bekannt ist: „↻ MRs“ holt ihre MR-Daten mit, auch wenn sie
+    nicht (mehr) in der MR-Liste stehen – so erfährt der Zug, dass ein MR gemergt oder geschlossen ist."""
+    out = []
+    for wurzel in finde_repos(alle=True) if KONF["lokal"] and KONF["gitlab"] else ():
+        akte = akte_lesen(projekt_waggon(wurzel))
+        mr = mr_von(akte)
+        if mr and (akte.get("meta") or {}).get("state") not in MR_ENDE and mr not in out:
+            out.append(mr)
+    return out
+
+
 def mr_wagen_fuer(w, akte, titel, rollen=()):
-    """Anzeige der MR-Schicht: Marke und Titel aus Diskussionen, Kommentaren und Fäden; ⎇ für ausgecheckt."""
+    """Anzeige der MR-Schicht: Marke und Titel aus Diskussionen, Kommentaren und Fäden; ⎇ für ausgecheckt; ein
+    gemergter oder geschlossener MR (MR_ENDE) ist fertig und sagt es."""
     mr = mr_von(akte)
+    meta = akte.get("meta") or {}
+    ende = MR_ENDE.get(meta.get("state"))
     n = sum(1 for k in review_kommentare(akte) if not k.get("geloescht"))
     gs, gs_neu = faeden_zaehlen(w, w.branch)
     ds = diskussionen_stand(akte)
@@ -191,7 +216,11 @@ def mr_wagen_fuer(w, akte, titel, rollen=()):
     kurz = mr.projekt.rsplit("/", 1)[-1]
     marke = faeden_marke(gs_neu, f"● {ds['dran']} dran" if ds["dran"] else (
         "✓ in GitLab" if akte.get("abgeschlossen") else "✓ erledigt") if fertig else f"● {n} Komm." if n else "● offen")
+    if ende:
+        marke = faeden_marke(gs_neu, ende[0])
     stand = " · ".join(t for t in (
+        ende[1].format(ziel=meta.get("target_branch") or "main") if ende else
+        "" if meta.get("state") else "MR-Stand unbekannt – „↻ MRs“ holt ihn",
         ", ".join({"reviewer": "Reviewer", "author": "Autor", "assignee": "zugewiesen"}.get(r, r) for r in rollen),
         ("eigener MR" if eigen else "") + (", " if eigen and aus else "")
         + (f"{w.branch} im Haupt-Klon ausgecheckt" if aus else ""),
@@ -202,7 +231,7 @@ def mr_wagen_fuer(w, akte, titel, rollen=()):
         f"{n} eigene Kommentare" if n else "", faeden_text(gs, gs_neu)) if t)
     return wagen_eintrag(w.id, f'!{mr.iid} {kurz}' + (" ⎇" if aus else ""),
                         f'{mr.name}: {titel}' + (f"\n{stand}" if stand else ""), w.url, marke, zeile2=titel,
-                        status="fertig" if fertig and not gs_neu else "offen", ausgecheckt=aus, quelle="gitlab")
+                        status="fertig" if (fertig or ende) and not gs_neu else "offen", ausgecheckt=aus, quelle="gitlab")
 
 
 def branch_wagen_fuer(w, akte, wurzel, runde, liste):
@@ -287,7 +316,7 @@ def branch_wagen(akt=None):
             if w.repo not in haupt_branch:
                 h = haupt_klon(w.repo)
                 haupt_branch[w.repo] = h and ausgecheckt(h)
-            if haupt_branch[w.repo] == w.branch and (akte_lesen(w).get("meta") or {}).get("state") in (None, "opened"):
+            if haupt_branch[w.repo] == w.branch and mr_offen(akte_lesen(w)):
                 mrs[w] = ("", 0, ())
 
     def bauen(w):
@@ -437,7 +466,7 @@ def zweige_aufraeumen(wurzel, jetzt_s=None):
             akte = json.load(open(pfad, encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if akte.get("gitlab") and (akte.get("meta") or {}).get("state") in (None, "opened"):
+        if akte.get("gitlab") and mr_offen(akte):
             continue
         da = ref(f"refs/heads/{b}") or ref(f"refs/remotes/origin/{b}")
         if da and not (ref(von) and git(wurzel, "merge-base", "--is-ancestor", da, von, check=False) is not None):

@@ -740,6 +740,27 @@ class DiskussionenTest(unittest.TestCase):
             review.diskussion_abhaken(akte, {"aktion": "abhaken", "diskussion": "y"})
         self.assertEqual((wagen()["status"], wagen()["marke"]), ("fertig", "✓ erledigt"))
 
+    def test_waggon_mr_beendet(self):
+        """Gemergter oder geschlossener MR: Wagen bleibt, ist fertig und sagt es; ohne state ist er unbekannt, nicht offen."""
+        from merge_train.quellen import mr_offen, mr_wagen_fuer
+        mr = mr_akte("g/ende", 4)
+        wagen = lambda: mr_wagen_fuer(mr, akte_lesen(mr), "")
+        with akte_bearbeiten(mr) as akte:
+            akte["meta"] = {"target_branch": "main"}
+        self.assertEqual(wagen()["status"], "offen")
+        self.assertIn("MR-Stand unbekannt", wagen()["titel"])
+        self.assertFalse(mr_offen(akte_lesen(mr)))
+        for state, marke, text in (("merged", "✓ gemergt", "MR gemergt – auf main wechseln?"),
+                                   ("closed", "✗ geschlossen", "MR geschlossen")):
+            with akte_bearbeiten(mr) as akte:
+                akte["meta"]["state"] = state
+            self.assertEqual((wagen()["status"], wagen()["marke"]), ("fertig", marke))
+            self.assertIn(text, wagen()["titel"])
+        with akte_bearbeiten(mr) as akte:
+            akte["meta"]["state"] = "opened"
+        self.assertTrue(mr_offen(akte_lesen(mr)))
+        self.assertNotIn("MR-Stand", wagen()["titel"])
+
 
 # ---- Review abschließen als Ganzes, gegen ein GitLab-Fake
 

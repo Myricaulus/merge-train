@@ -33,7 +33,8 @@ Code: `cli.py`, nur mit `gitlab = true`.
 - `GET user`: immer, ungecacht.
 - `GET merge_requests?scope=all&state=opened&reviewer_username=<ich>&per_page=50`: je nach Einstellung `mr_liste`.
 - Dasselbe mit `author_username` bzw. `assignee_username`, ebenfalls je nach `mr_liste`.
-- Danach für jeden MR (4 parallel) `mr_gitlab_holen`, also dieselben Aufrufe wie bei „↻ MR-Daten“.
+- Danach für jeden MR (4 parallel) `mr_gitlab_holen`, also dieselben Aufrufe wie bei „↻ MR-Daten“. Dazu kommen die MRs
+  der Projekt-Waggons, die nicht in der Liste stehen und nicht als gemergt oder geschlossen bekannt sind (`projekt_mrs`).
 
 ### Güterbahnhof „↻ MR-Daten“ (aktion `mrdaten` → `mr_daten_holen` → `mr_gitlab_holen`; nur auf einer MR-Seite)
 - `GET …/mr` und `GET …/mr/draft_notes`: parallel (`meta_und_entwuerfe`).

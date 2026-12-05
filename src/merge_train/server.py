@@ -14,7 +14,7 @@ from .gitlab import GitLabFehler, mr_aus_kennung, mr_index, mr_liste, mr_liste_h
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
-                      offene_wagen, projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen, zug_nr)
+                      offene_wagen, projekt_einstellen, projekt_einstellung, projekt_mrs, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
 from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, seiten_struktur, stand,
@@ -552,7 +552,8 @@ def api_projekt_einstellen(anfrage):
 
 
 def mr_liste_aktion(anfrage):
-    """„↻ MRs“: die Liste, dann je MR MR-Daten, Entwürfe und Diskussionen (parallel, ohne die Seiten zu bauen)."""
+    """„↻ MRs“: die Liste, dann je MR MR-Daten, Entwürfe und Diskussionen (parallel, ohne die Seiten zu bauen). Dazu die
+    MRs der Projekt-Waggons, die nicht mehr in der Liste stehen (projekt_mrs): ihr Stand sagt, ob sie gemergt sind."""
     from concurrent.futures import ThreadPoolExecutor
     items, _ = mr_liste_holen()
     mrs = []
@@ -561,6 +562,7 @@ def mr_liste_aktion(anfrage):
             mrs.append(mr_ref(it.get("web_url", "")))
         except Fehler:
             pass
+    mrs += [mr for mr in projekt_mrs() if mr not in mrs]
     name, index = anlass(), mr_index()
     def holen(mr):
         ANLASS.name = name
