@@ -100,9 +100,16 @@ Mit Standard:
 | `kann(waggon)` | `review`/`fertig`/`schicht` aus, `committen` an | Fähigkeiten (`Waggon.kann`) |
 | `ort(waggon)` | aus der zuletzt gebauten Seite | `(Klon, Stand)` |
 | `veraltet(waggon, struktur, akte)` | `repo_bewegt` | hat sich der Waggon seit dem Bau der Seite bewegt? |
-| `vorher_holen()` | nichts | im Hintergrund vor dem Zugbau: Daten von außen holen und puffern |
-| `zug_nr()` | `0` | wächst, wenn sich ihre Wagen von außen ändern; die Seiten holen dann den Zug |
+| `vorher_holen()` | nichts | im Hintergrund vor dem Zugbau (beim Laden einer Seite, `zug.js`): Daten von außen holen und puffern |
+| `zug_nr()` | `0` | wächst, wenn sich ihre Wagen von außen ändern; die Seiten holen dann den Zug (siehe unten) |
 | `schaut_nach` | `None` | Text für „↻ Änderungen“ im Leitstand (Dativ: „nach neuen Läufen“) |
+
+**Neue Wagen ohne Neuladen:** Der Kern fragt draußen nie von selbst nach. `vorher_holen` läuft nur, wenn eine Seite
+lädt. `zug_nr()` dagegen fragt jede offene Seite alle 4 s (über `api/stand` bzw. `api/hud`, als Summe aller Quellen).
+Soll eine Quelle neue Wagen bringen, während Seiten offen sind, stößt sie deshalb in `zug_nr()` selbst einen Abruf im
+Hintergrund an, wenn ihr Puffer älter als ein paar Sekunden ist, höchstens einen zugleich und ohne zu warten, und gibt
+den Zähler zurück. Findet der Abruf etwas Neues, wächst der Zähler, und die nächste Abfrage holt den Zug
+(`App.zugNrPruefen`). Das Beispiel-Plugin zeigt das Muster (`FRISCH`, `_HOLT`).
 
 Ein Waggon, der kein Branch ist und dessen Seite aus einem Klon gebaut wurde, gehört zu den Gesprächen dieses Klons
 (`agent feedback` ohne Kennung).

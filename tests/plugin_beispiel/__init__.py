@@ -4,7 +4,7 @@
 Quelle „beispiel“: ein Waggon je Eintrag der Datei aus der Einstellung [beispiel] datei (JSON-Liste aus
 {name, repo, basis, stand}), Diff basis → stand im Repo. Dazu ein Frachtbrief je Waggon, eine Seite unter /beispiel/<name>,
 ein Knopf (POST api/beispiel), JS und CSS."""
-import html, json, os, re
+import html, json, os, re, threading, time
 from ...einstellungen import melden, projektname
 from ...waggon import Fehler, KennungArt, von_bis
 from ...git import git, stand_mit, aussen_log
@@ -22,7 +22,9 @@ class BeispielArt(KennungArt):
 
 
 ART = BeispielArt()
-_PUFFER = {"eintraege": None, "nr": 0, "geholt": 0}  # vorher_holen füllt, wagen und seite lesen
+_PUFFER = {"eintraege": None, "nr": 0, "geholt": 0, "zeit": 0.0}  # vorher_holen füllt, wagen und seite lesen
+_HOLT = threading.Lock()  # gehalten, solange ein Abruf im Hintergrund läuft
+FRISCH = 1  # so viele Sekunden gilt der Puffer für zug_nr als aktuell (echte Quellen: einige Sekunden)
 
 
 def eintraege_lesen():
@@ -85,6 +87,7 @@ class Beispiel(Quelle):
             return True
 
     def vorher_holen(self):
+        _PUFFER["zeit"] = time.time()
         try:
             neu = eintraege_lesen()
         except Fehler:
@@ -96,6 +99,15 @@ class Beispiel(Quelle):
         aussen_log("beisp", PLUGIN.einstellung("datei"), "lesen", 0.0, f"{len(neu)} Einträge")
 
     def zug_nr(self):
+        """Der Kern fragt draußen nie von selbst nach: Ist der Puffer älter als FRISCH, hier einen Abruf im Hintergrund
+        anstoßen (ohne zu warten). Was er findet, zeigt die nächste Abfrage der Seite als neue Nummer."""
+        if time.time() - _PUFFER["zeit"] > FRISCH and _HOLT.acquire(blocking=False):
+            def holen():
+                try:
+                    self.vorher_holen()
+                finally:
+                    _HOLT.release()
+            threading.Thread(target=holen, daemon=True).start()
         return _PUFFER["nr"]
 
     def stand_kurz(self, waggon, branch, head, wurzel):

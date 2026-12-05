@@ -1436,18 +1436,19 @@ def plugin_test():
         zug = json.loads(hol("/api/zug"))
         pruefe(r.returncode == 0 and next(x for x in zug["wagen"] if x["p"] == "beispiel:eins").get("gs_neu") == 1,
                "Plugin: Antwort zählt am Wagen – " + r.stderr[-300:])
-        # neuer Stand von außen: vorher_holen (beim Laden im Hintergrund) holt ihn, zug_nr wächst, die Seite ist veraltet
+        # neuer Stand von außen, ohne dass eine Seite lädt: zug_nr (4-s-Abfrage) stößt den Abruf an, die Nummer wächst,
+        # die Seite ist veraltet
         alt = open(datei).read()
         open(datei, "w").write("# neu\n" + alt); g("commit", "-qam", "Kopf")
         c3 = g("rev-parse", "HEAD")
         json.dump([{"name": "eins", "repo": w, "basis": c1, "stand": c3}], open(liste, "w"))
-        hol("/zug.js")
         for _ in range(50):
             st2 = json.loads(hol(f"/api/stand?mr=beispiel:eins&k={k}&seite={urllib.parse.quote(sk)}"))
             if st2["zug"] > st["zug"]:
                 break
             time.sleep(0.1)
-        pruefe(st2["zug"] > st["zug"] and st2["veraltet"], f"Plugin: neuer Stand → zug_nr wächst, Seite veraltet – {st2}")
+        pruefe(st2["zug"] > st["zug"] and st2["veraltet"],
+               f"Plugin: neuer Stand ohne Laden → zug_nr holt im Hintergrund, wächst, Seite veraltet – {st2}")
         hol("/beispiel/eins")  # neu gebaut
         rv = json.loads(hol(f"/api/review?mr=beispiel:eins&k={k}"))
         f1 = next((x for x in rv["faeden"] if x["id"] == fid), {})
