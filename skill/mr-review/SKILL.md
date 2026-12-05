@@ -155,7 +155,7 @@ merge-train agent zeigen  tasks/<KEY>-review-markers.json   # register the file 
 ```
 
 - The merge-train server need not be running: `pruefen` works without it, `zeigen` starts it if needed.
-- Without a recognized harness add `--als "<Harness> (<Model>)"`, the same string as in `agent`.
+- Without a recognized harness add `--als "<Model>"`, the same string as in `agent`.
 - `pruefen` until the output is clean (`FEHLT` = fix `needle`/`path`/`see_also`; `needle passt N×` = make it unique),
   then `zeigen` once when the user wants to look at it. Meaning of every output line and exit code: docs.
 - `Achtung: GitLab steht auf …` or exit 3: the local branch is not at the MR head → step 2, then again.

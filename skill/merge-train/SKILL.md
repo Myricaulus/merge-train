@@ -89,7 +89,7 @@ the user wants a reply for GitLab, `merge-train agent kommentar <thread-id> "Rep
 ## Say who you are
 
 merge-train recognizes Claude Code, Cursor, Gemini CLI, Codex and the `AI_AGENT` variable. Otherwise a command fails
-with "stell dich mit --als vor": then pass `--als "<Harness> (<Model>)"` to every call, always the same string.
+with "stell dich mit --als vor": then pass `--als "<Model>"` to every call, always the same string.
 
 ## Commands
 

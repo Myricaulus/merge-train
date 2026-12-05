@@ -313,8 +313,8 @@ antwortet im Faden. Soll er eine Antwort für GitLab schreiben, legt `agent komm
 Antwortentwurf an, den man als Antwort in die Diskussion übernimmt; der Faden ist dann erledigt.
 
 **Wer schreibt:** Auf der Seite steht der Name des Agenten (Antworten, Threads, Hinweise). merge-train erkennt ihn aus
-der Umgebung (Claude Code, Cursor, Gemini CLI, Codex, `AI_AGENT`). Andere stellen sich mit `--als "Copilot (Claude Sonnet 4.5)"`
-vor oder setzen `MERGE_TRAIN_AGENT`. Ohne Namen lehnen `thread`, `horchen` und `kommentar` ab, `antworten` nimmt den
+der Umgebung (Claude Code, Cursor, Gemini CLI, Codex, `AI_AGENT`). Andere stellen sich mit dem Modell vor,
+`--als "Sonnet 4.5"`, oder setzen `MERGE_TRAIN_AGENT`. Ohne Namen lehnen `thread`, `horchen` und `kommentar` ab, `antworten` nimmt den
 gefragten Agenten. Für Hinweise nennt die Review-JSON den Namen im Feld `agent`. Sonst gilt der Agent, der sie mit
 `agent pruefen|zeigen` angemeldet hat.
 

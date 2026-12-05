@@ -43,7 +43,7 @@
 | **Aktenschrank** | `~/.local/share/merge-train/`, im Repo als Symlink `aktenschrank`. | | R |
 | **Einstellung** | `~/.config/merge-train/config.toml`, im Repo als Symlink `config`. | | R |
 | **Nutzer** (du) | Der Mensch, der reviewt, entscheidet und freigibt. Auf der Seite „du“, Symbol `ich_symbol` (🤓). | 🤓 | A, R |
-| **Agent** | Ein KI-Harness mit Namen (Claude, Copilot …), der Fragen beantwortet, Hinweise schreibt oder umsetzt. Stellt sich vor (Umgebung, `--als`, `MERGE_TRAIN_AGENT`). | 🤖 | R „Wer schreibt“ |
+| **Agent** | Ein KI-Harness mit Namen (Claude, Copilot …), der Fragen beantwortet, Hinweise schreibt oder umsetzt. Stellt sich vor (Umgebung, sonst mit dem Modell: `--als "Sonnet 4.5"`, `MERGE_TRAIN_AGENT`). | 🤖 | R „Wer schreibt“ |
 
 ## 2 · Vergleich und Diff
 

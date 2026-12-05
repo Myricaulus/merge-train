@@ -28,8 +28,8 @@ AI_AGENT_NAMEN = {"claude-code": "Claude", "claude": "Claude", "cursor": "Cursor
                   "codex": "Codex", "github-copilot": "Copilot", "copilot": "Copilot"}
 AGENT_UMGEBUNG = (("CLAUDECODE", "Claude"), ("CURSOR_AGENT", "Cursor"), ("GEMINI_CLI", "Gemini"),
                   ("CODEX_SANDBOX", "Codex"), ("OPENCODE", "opencode"))
-VORSTELLEN = ('merge-train erkennt nicht, welcher Agent du bist – stell dich mit --als vor (Harness und Modell, '
-              'z. B. --als "Copilot (Claude Sonnet 4.5)") oder setze MERGE_TRAIN_AGENT')
+VORSTELLEN = ('merge-train erkennt nicht, welcher Agent du bist – stell dich mit --als vor (nur das Modell, '
+              'z. B. --als "Sonnet 4.5") oder setze MERGE_TRAIN_AGENT')
 
 
 def agent_name(als=None, sonst=None):
@@ -937,7 +937,7 @@ def agent_parser():
                                         "das Zuhören (Seite zu, „🎧 ✕“), wartet es stumm bis zum Ende der Session")
     p.add_argument("projekt", nargs="?", help="Projektordner, Name oder MR (Standard: aktuelles Repo samt seinen MRs)")
     p.add_argument("--als", help="Name, der auf der Seite als Zuhörer erscheint (Standard: aus der Umgebung erkannt, "
-                                 "z. B. Claude in Claude Code; sonst Pflicht, z. B. \"Copilot (Claude Sonnet 4.5)\")")
+                                 "z. B. Claude in Claude Code; sonst Pflicht, z. B. \"Sonnet 4.5\")")
     p.add_argument("--timeout", type=int, default=0, metavar="S", help="nach S Sekunden aufgeben (Exit 1)")
     p.set_defaults(aufruf=befehl_horchen)
     return ap
@@ -1256,7 +1256,7 @@ def befehl_hinweise(o):
         agent = str(daten.get("agent") or "").strip() or agent_name(o.als)
     except Fehler:
         agent, vorstellen = None, "Achtung: die JSON nennt kein „agent“ – auf der Seite steht dann nur „Agent“. " \
-            "Feld \"agent\" (Harness und Modell) eintragen oder --als angeben."
+            "Feld \"agent\" (Modell) eintragen oder --als angeben."
     with akte_bearbeiten(mr) as akte:
         if o.befehl == "zeigen" and pfad not in akte["hinweis_dateien"]:
             akte["hinweis_dateien"].append(pfad)
