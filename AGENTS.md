@@ -45,6 +45,11 @@ Funktion = neuer Eintrag, neue Variante = ein Wort in ihrer Achse.
 Änderungen nur in `src/` (Python-Module in `src/merge_train/`, `src/merge_train/web/*.css|js`), danach `./bauen`. `merge-train` ist das gebaute
 Ergebnis: nicht eingecheckt, nie direkt bearbeiten. Die Tests bauen zuerst.
 
+**Nie die ganze Seite neu laden** (`location.reload()`), außer wenn sich die Version von merge-train geändert hat.
+Alles andere (neuer Stand, Knöpfe, Kopf, Ergebnis einer Aktion) kommt dynamisch: per Tausch (`App.neuHolen`,
+`tausch.js`, Teile über `teil()` in `seite.py`) oder durch gezieltes Ändern im DOM. Ein neuer Knopf, der sich mit dem
+Stand ändert, gehört in einen Tausch-Teil und wird danach neu verdrahtet.
+
 ## Tests
 
 **Keine eigenen Testläufe: ändern → committen.** Der pre-commit-Hook ruft `./testen` auf, das nur prüft, was die

@@ -301,9 +301,10 @@ class WaggonTest(unittest.TestCase):
         self.assertFalse(Waggon(repo="g/ohne", branch="x").kann["review"])
 
     def test_kern_ohne_plugin_namen(self):
-        """Der Kern nennt kein Plugin (docs/plugins.md): nichts davon außerhalb von plugins/<name>/."""
+        """Der Kern nennt kein Plugin (docs/plugins.md): nichts davon außerhalb von plugins/<name>/ (die Pathspec
+        plugins/*/* nimmt alles darunter aus, den Lader plugins/__init__.py nicht)."""
         r = subprocess.run(["git", "grep", "-n", "-i", "-E", "myrling|myrbote", "--", "src/merge_train",
-                            ":!src/merge_train/plugins/*/"], capture_output=True, text=True,
+                            ":!src/merge_train/plugins/*/*"], capture_output=True, text=True,
                            cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
         self.assertEqual(r.stdout, "")
 
