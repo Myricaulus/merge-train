@@ -601,6 +601,18 @@
         {class: 'kk'},
         el('span', {class: 'badge ' + cl}, st),
         k.finding ? el('span', {class: 'badge b-agent'}, 'aus ' + (k.agent || 'Agent') + ' ' + k.finding) : null,
+        k.allgemein && k.status === 'neu'
+          ? el(
+              'span',
+              {
+                class: 'badge b-geaendert',
+                title:
+                  'Die Datei steht nicht im MR-Diff, oder GitLab hat den Kommentar an der Zeile beim Veröffentlichen ' +
+                  'verworfen: „Review abschließen“ sendet ihn als allgemeinen Kommentar mit Link auf die Zeile.'
+              },
+              'geht allgemein'
+            )
+          : null,
         mitOrt ? ortLink(k) : null,
         kn
       ),

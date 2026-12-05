@@ -83,6 +83,9 @@ draft at the discussion's line; the user takes it over as a reply in that discus
 GitLab-Diskussion …" is the user's question about that discussion: answer it in the thread (`agent antworten`); if
 the user wants a reply for GitLab, `merge-train agent kommentar <thread-id> "Reply"` drafts it and closes the thread.
 
+**Delete a review comment** only when the user explicitly asks: `merge-train agent kommentar <kommentar-id> --loeschen`
+(ids from `merge-train agent kommentare`), same as "🗑 löschen" on the page. Sending to GitLab stays with the user.
+
 ## Say who you are
 
 merge-train recognizes Claude Code, Cursor, Gemini CLI, Codex and the `AI_AGENT` variable. Otherwise a command fails

@@ -27,6 +27,7 @@ complete -c merge-train -n '__fish_seen_subcommand_from thread' -l ort -x -d 'pf
 complete -c merge-train -n '__fish_seen_subcommand_from thread antworten' -l siehe -x -d 'pfad[:zeile[-bis]][@ziel|@basis|@ref][|Label]: Aufrufer, Test, altes Verhalten, Stand auf dem Ziel'
 complete -c merge-train -n '__fish_seen_subcommand_from thread antworten' -l vergleich -x -d 'A[:von-bis] B[:von-bis][|Label]: nebeneinander'
 complete -c merge-train -n '__fish_seen_subcommand_from antworten' -l erledigt -d 'Wunsch umgesetzt'
+complete -c merge-train -n '__fish_seen_subcommand_from kommentar' -l loeschen -d 'Review-Kommentar löschen (nur auf Bitte)'
 complete -c merge-train -n '__fish_seen_subcommand_from feedback' -l alle -d 'auch beantwortete Fäden'
 complete -c merge-train -n '__fish_seen_subcommand_from feedback' -l horchen -d 'was wartet sofort, sonst horchen'
 complete -c merge-train -n '__fish_seen_subcommand_from thread antworten horchen kommentar feedback' -l als -x -d 'Harness (Modell), wenn nicht erkannt'

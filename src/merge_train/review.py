@@ -58,7 +58,8 @@ def gitlab_reihenfolge(akte, kommentare, hinweise):
 
 
 def kommentare_fuer_seite(akte, struktur):
-    """Review-Kommentare, wie die Seite sie braucht: Datei-Index, im Diff, Stufe."""
+    """Review-Kommentare, wie die Seite sie braucht: Datei-Index, im Diff, Stufe; allgemein = geht trotz Ort als
+    allgemeiner Kommentar mit Link (position_moeglich)."""
     out = []
     for k in review_kommentare(akte):
         if k.get("gitlab_weg") and k.get("gitlab_diskussion"):
@@ -72,6 +73,7 @@ def kommentare_fuer_seite(akte, struktur):
             a = alt_zeile(f, b) if f and b else None
         out.append({"id": k["id"], "text": k["text"], "path": k.get("path"), "a": a, "b": b,
                     "datei": i, "im_diff": bool(f and (a or b) and im_diff(f, a, b)),
+                    "allgemein": bool(k.get("path") and not k.get("antwort_auf") and not position_moeglich(struktur, k)),
                     "finding": k.get("finding"), "agent": k.get("agent"), "hinweis": k.get("hinweis"), "status": kommentar_status(k),
                     "antwort_auf": k.get("antwort_auf"), **dict(zip(("stand", "wer"), kommentar_stand(k)))})
     return out

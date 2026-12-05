@@ -861,8 +861,14 @@ def mr_gespraech_test(mr, k, basis, struktur):
     r = post("/api/kommentar", dict(basis, aktion="neu", hinweis=h["key"]))
     rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
     pruefe(r["ok"] and len(rv["kommentare"]) == n + 1, "Kommentar umformulieren: staged erst durch „übernehmen“")
+    pruefe(sh(sys.executable, SKRIPT, "agent", "kommentar", "h:" + h["key"], "--loeschen", env=genv, check=False).returncode == 2,
+           "agent kommentar --loeschen: nur Review-Kommentare, keine drafts")
+    r = sh(sys.executable, SKRIPT, "agent", "kommentar", km["id"], "--loeschen", env=genv, check=False)
+    rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
+    pruefe(r.returncode == 0 and f'[{km["id"]}] gelöscht' in r.stdout and not any(x["id"] == km["id"] for x in rv["kommentare"]),
+           f"agent kommentar --loeschen: staged Kommentar weg wie mit „🗑 löschen“ – {r.stdout}{r.stderr}")
     for x in rv["kommentare"]:
-        if x["id"] == km["id"] or x["text"] == "Shortest.":
+        if x["text"] == "Shortest.":
             post("/api/kommentar", dict(basis, aktion="loeschen", id=x["id"]))
     pruefe(not os.path.exists(f'{T}/data/merge-train/zweige/gruppe%2Fdemo/feature.agent.json'),
            "Kommentar umformulieren: drafts in der Review-JSON, keine eigene Datei")

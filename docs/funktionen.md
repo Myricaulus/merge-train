@@ -118,7 +118,7 @@ Kommentare schreiben, „Review abschließen“, Urteil.
 Review-JSON eines Agenten, an ihrer Zeile übernehmen oder verwerfen.
 - Achsen: Marker-Feld (`reply_to` = Antwortentwurf auf eine GitLab-Diskussion), Prüf-Ergebnis, Zuordnung zum MR
   (`mr_fuer_hinweise`).
-- Ort: `hinweise.py` (Prüfung auf Belege ohne Link: `unbelegte_namen`), `agent_cli.py` (`pruefen`, `zeigen`, `kommentar`, `kommentare`), `hinweis_aktion` (`review.py`),
+- Ort: `hinweise.py` (Prüfung auf Belege ohne Link: `unbelegte_namen`), `agent_cli.py` (`pruefen`, `zeigen`, `kommentar` samt `--loeschen` über `kommentar_aktion`, `kommentare`), `hinweis_aktion` (`review.py`),
   Route `api/hinweis`. Format: `docs/agent-hinweise.md`.
 
 ### 12. GitLab-Diskussionen

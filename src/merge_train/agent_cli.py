@@ -17,7 +17,7 @@ from .quellen import quelle
 from .git import repo_klone
 from .zweig import klon_waggon
 from .zuhoerer import SEITE_WEG_S, _prozess, agent_datei, agent_session, horcht_datei, prompt_merken, seite_datei, todo_offen
-from .review import review_daten
+from .review import kommentar_aktion, review_daten
 from .gespraech import alle_gespraeche, neue_nachricht
 from .prozess import im_browser
 from .plugins import FEHLER as PLUGIN_FEHLER  # der Import lädt die eingeschalteten Plugins
@@ -366,6 +366,21 @@ def kommentar_umformulieren(ziel, text, ziele=None, als=None):
     else:
         meldung, datei, nr = draft_daneben(waggon, art, x, text, agent)
     return meldung + (faden_nach_kommentar(waggon, faden["id"], datei, nr, agent) if faden else "")
+
+
+def kommentar_loeschen_cli(ziel, ziele=None):
+    """agent kommentar <id> --loeschen, nur auf ausdrückliche Bitte des Nutzers: staged Review-Kommentar löschen wie
+    „🗑 löschen“ auf der Seite (kommentar_aktion). Schon in GitLab als Entwurf: dort beim nächsten „Review abschließen“.
+    Rückgabe: Meldung."""
+    waggon, art, x = umformulieren_ziel_finden(ziel, ziele)
+    if art != "k":
+        raise Fehler(f"{ziel}: kein Review-Kommentar (staged/sent) – löschen geht nur dort (ids: agent kommentare)")
+    ok, text = kommentar_aktion(waggon, {"aktion": "loeschen", "id": x["id"]})
+    if not ok:
+        raise Fehler(f'{x["id"]}: {text}')
+    if x.get("gitlab_id") and not x.get("gitlab_weg"):
+        return f'[{x["id"]}] wird beim nächsten „Review abschließen“ in GitLab gelöscht (auf der Seite wiederherstellbar)'
+    return f'[{x["id"]}] gelöscht' + (" – nur lokal, in GitLab bleibt er veröffentlicht" if x.get("gitlab_weg") else "")
 
 
 def hinweis_key(waggon, datei, nr):
@@ -869,9 +884,13 @@ def agent_parser():
                                    "Kommentar-id (staged/sent) oder Faden-id legt einen neuen draft an derselben Stelle an (der "
                                    "alte bleibt); eine Diskussions-id (fremde GitLab-Diskussion) legt einen Antwortentwurf an, "
                                    "den der Nutzer als Antwort übernimmt. staged wird ein Kommentar nur, wenn der Nutzer ihn "
-                                   "übernimmt. IDs zeigen „agent feedback“ und „agent kommentare“; Stufen siehe AGENTS.md.")
+                                   "übernimmt. IDs zeigen „agent feedback“ und „agent kommentare“; Stufen siehe AGENTS.md. "
+                                   "--loeschen (nur auf ausdrückliche Bitte des Nutzers) löscht einen Review-Kommentar wie "
+                                   "„🗑 löschen“ auf der Seite.")
     p.add_argument("ziel", help="h:<key> (draft), Kommentar-id, Faden-id oder Diskussions-id (Anfang genügt)")
-    p.add_argument("text", help="neuer Kommentartext; - = von stdin")
+    p.add_argument("text", nargs="?", help="neuer Kommentartext; - = von stdin")
+    p.add_argument("--loeschen", action="store_true", help="Review-Kommentar (Kommentar-id) löschen statt umformulieren; "
+                   "nur auf ausdrückliche Bitte des Nutzers. Schon in GitLab als Entwurf: dort beim nächsten „Review abschließen“")
     p.add_argument("-p", "--projekt", help="MR (Standard: in allen MRs suchen)")
     p.add_argument("--als", help="wer den draft schreibt (Standard: aus der Umgebung erkannt, sonst Pflicht)")
     p.set_defaults(aufruf=befehl_kommentar)
@@ -1162,7 +1181,14 @@ def befehl_thread(o):
 
 
 def befehl_kommentar(o):
-    print(kommentar_umformulieren(o.ziel, text_von(o), gespraech_ziele(o.projekt) if o.projekt else None, o.als)); return 0
+    ziele = gespraech_ziele(o.projekt) if o.projekt else None
+    if o.loeschen:
+        if o.text:
+            print("merge-train: mit --loeschen keinen Text angeben", file=sys.stderr); return 2
+        print(kommentar_loeschen_cli(o.ziel, ziele)); return 0
+    if o.text is None:
+        print("merge-train: Kommentartext fehlt", file=sys.stderr); return 2
+    print(kommentar_umformulieren(o.ziel, text_von(o), ziele, o.als)); return 0
 
 
 def befehl_antworten(o):
