@@ -1445,6 +1445,25 @@ class ZweigeTest(unittest.TestCase):
             self.assertNotIn("source_branch", akte["meta"])
             self.assertTrue(akte["meta"]["web_url"].endswith("/merge_requests/1"))
 
+    def test_mr_mit_bericht_faehrt_ohne_mr_liste(self):
+        """Ein MR, für den eine Review-JSON angemeldet ist, steht im Zug, auch wenn ich dort nicht Reviewer bin (nicht in
+        der MR-Liste); „↻ MRs“ holt ihn mit. Ohne Bericht, mit verschwundener JSON oder gemergt nicht."""
+        from unittest.mock import patch
+        from merge_train import einstellungen as e, quellen as q
+        bericht = f"{tempfile.mkdtemp(dir=T)}/KEY-review-markers.json"
+        schreiben(bericht, "{}")
+        self.addCleanup(os.remove, bericht)  # sonst führen die Akten in anderen Tests des Zugs mit
+        mit = mr_akte("g/bericht", 7, hinweis_dateien=[bericht])
+        ohne = mr_akte("g/bericht", 8, branch="anderer")
+        weg = mr_akte("g/bericht", 9, branch="weg", hinweis_dateien=[bericht + ".weg"])
+        gemergt = mr_akte("g/bericht", 10, branch="gemergt", hinweis_dateien=[bericht], meta={"state": "merged"})
+        index = {("g/bericht", i): ("gitlab.example", w) for i, w in ((7, mit), (8, ohne), (9, weg), (10, gemergt))}
+        with patch.dict(e.KONF, lokal=False, gitlab=True), patch.object(q, "mr_liste", return_value=([], None)), \
+                patch.object(q, "mr_index", return_value=index), patch.object(q, "haupt_klon", return_value=None), \
+                patch.object(q, "branch_wagen_fuer", side_effect=lambda w, akte, wurzel, runde, liste: {"p": w.id, "rollen": liste[2]}):
+            self.assertEqual(q.branch_wagen(), [{"p": mit.id, "rollen": ("bericht",)}])
+            self.assertEqual([mr.iid for mr in q.mrs_nachholen()], [7])
+
     def test_toml_ohne_tomllib(self):
         from merge_train.einstellungen import _toml_einfach
         d = _toml_einfach('lokal = true\n[zweige.merge-train]\nvon = "reviewed"\n[zweige."a/b"]\nbis = "x"\n[repos]\n"g/p" = "~/k"\n')

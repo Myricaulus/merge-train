@@ -370,7 +370,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | `plugins` | `[]` | Plugins, die geladen werden (Ordner unter `src/merge_train/plugins/`); ihre Einstellungen je in `[<name>]` (siehe README des Plugins) |
 | `gitlab` | `true` | Quelle „GitLab“ (MRs) an/aus |
 | `gitlab_host` | leer | Host, wenn ihn weder URL noch Remote liefern |
-| `mr_liste` | `reviewer,author` | welche MRs der Zug zeigt: `reviewer`, `author`, `assignee` (mehrere mit Komma) oder `keine` |
+| `mr_liste` | `reviewer,author` | welche MRs der Zug zeigt: `reviewer`, `author`, `assignee` (mehrere mit Komma) oder `keine`; ein MR mit angemeldetem Review-Bericht (`agent zeigen`) fährt immer mit |
 | `hinweise` | `[]` | Globs für Agent-Hinweis-Dateien (automatische Zuordnung über `branch`) |
 | `repos` | `{}` | lokale Klone der GitLab-Projekte (Diff und Dateien kommen nur von dort) |
 | `[zweige]` | leer | je lokalem Projekt eigene von/bis: `[zweige.merge-train]` mit `von = "reviewed"`, `bis = "claude"` (auf der Seite gewählte gehen vor) |

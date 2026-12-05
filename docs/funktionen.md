@@ -143,8 +143,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
   holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Neue Wagen ohne
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);
   neu angemeldeter Wagen nach vorn: Feld `fassung` (`wagen_eintrag`), `neuAngemeldet`/`nachVorn` (`web/zug.js`).
-  MR gemergt/geschlossen: `MR_ENDE`, `mr_offen` (nur geholtes `state` „opened“ ist offen), `projekt_mrs` (holt „↻ MRs“
-  mit, `mr_liste_aktion` in `server.py`).
+  MR gemergt/geschlossen: `MR_ENDE`, `mr_offen` (nur geholtes `state` „opened“ ist offen), `mrs_nachholen` (holt „↻ MRs“
+  mit, `mr_liste_aktion` in `server.py`). MR mit Review-Bericht auch ohne MR-Liste: `mit_bericht`.
   Abstellgleis: `abstellen`/`ankuppeln` (Route `api/abstellen`), Prüfung je Wagen `abstell_stand` über `wagen_akte` (in
   `alle_wagen` und `offene_wagen`; die Akte nennt `akten_waggon`, bei einem MR ohne MR-Daten die seines Quell-Branches aus
   der MR-Liste, `liste_waggon` in `gitlab.py`), Stand von außen als `fingerabdruck` (Quelle setzt ihn am Wagen, Branches

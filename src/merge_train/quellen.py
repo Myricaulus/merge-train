@@ -250,7 +250,7 @@ def ankuppeln(waggon):
 
 
 # Stand eines MR in GitLab (meta.state), der den Wagen beendet: er bleibt stehen (der Klon steht ja auf dem Branch), aber
-# fertig und gekennzeichnet. Ohne state (MR-Daten von früher) ist er unbekannt, nicht offen: „↻ MRs“ holt ihn (projekt_mrs).
+# fertig und gekennzeichnet. Ohne state (MR-Daten von früher) ist er unbekannt, nicht offen: „↻ MRs“ holt ihn (mrs_nachholen).
 MR_ENDE = {"merged": ("✓ gemergt", "MR gemergt – auf {ziel} wechseln?"), "closed": ("✗ geschlossen", "MR geschlossen")}
 
 
@@ -259,16 +259,23 @@ def mr_offen(akte):
     return (akte.get("meta") or {}).get("state") == "opened"
 
 
-def projekt_mrs():
-    """MRs der Projekt-Waggons, deren Stand nicht als beendet bekannt ist: „↻ MRs“ holt ihre MR-Daten mit, auch wenn sie
-    nicht (mehr) in der MR-Liste stehen – so erfährt der Zug, dass ein MR gemergt oder geschlossen ist."""
-    out = []
-    for wurzel in finde_repos(alle=True) if KONF["lokal"] and KONF["gitlab"] else ():
-        akte = akte_lesen(projekt_waggon(wurzel))
-        mr = mr_von(akte)
-        if mr and (akte.get("meta") or {}).get("state") not in MR_ENDE and mr not in out:
-            out.append(mr)
-    return out
+def mit_bericht(akte):
+    """Hat der MR eine angemeldete Review-JSON (agent zeigen), die es noch gibt, und ist nicht als beendet bekannt? Dann
+    fährt er im Zug, auch wenn ich dort nicht Reviewer bin (er also nicht in der MR-Liste steht)."""
+    return ((akte.get("meta") or {}).get("state") not in MR_ENDE
+            and any(os.path.exists(p) for p in akte.get("hinweis_dateien") or []))
+
+
+def mrs_nachholen():
+    """MRs der Projekt-Waggons und MRs mit Review-Bericht (mit_bericht), deren Stand nicht als beendet bekannt ist:
+    „↻ MRs“ holt ihre MR-Daten mit, auch wenn sie nicht (mehr) in der MR-Liste stehen – so erfährt der Zug, dass ein MR
+    gemergt oder geschlossen ist."""
+    if not KONF["gitlab"]:
+        return []
+    akten = [akte_lesen(projekt_waggon(wurzel)) for wurzel in (finde_repos(alle=True) if KONF["lokal"] else ())]
+    akten = [a for a in akten if (a.get("meta") or {}).get("state") not in MR_ENDE]
+    akten += [a for a in map(akte_lesen, (w for _, w in mr_index().values())) if mit_bericht(a)]
+    return list(dict.fromkeys(mr for mr in map(mr_von, akten) if mr))
 
 
 def mr_wagen_fuer(w, akte, titel, rollen=()):
@@ -296,7 +303,8 @@ def mr_wagen_fuer(w, akte, titel, rollen=()):
     stand = " · ".join(t for t in (
         ende[1].format(ziel=meta.get("target_branch") or "main") if ende else
         "" if meta.get("state") else "MR-Stand unbekannt – „↻ MRs“ holt ihn",
-        ", ".join({"reviewer": "Reviewer", "author": "Autor", "assignee": "zugewiesen"}.get(r, r) for r in rollen),
+        ", ".join({"reviewer": "Reviewer", "author": "Autor", "assignee": "zugewiesen", "bericht": "Review-Bericht (agent zeigen)"}
+                  .get(r, r) for r in rollen),
         ("eigener MR" if eigen else "") + (", " if eigen and aus else "")
         + (f"{w.branch} im Haupt-Klon ausgecheckt" if aus else ""),
         f"{ds['dran']} Diskussion(en): du bist dran" if ds["dran"] else "",
@@ -357,7 +365,7 @@ def liste_fingerabdruck(sha):
 def branch_wagen(akt=None):
     """Der Zug der Branches: je Projekt-Ordner der Branch, den es zeigt; je MR aus der MR-Liste sein Branch – ein Wagen je
     Kennung, mit MR-Schicht als MR-Wagen. Branches mit MR-Schicht, die ein Projekt zeigt oder die im Haupt-Klon
-    ausgecheckt sind, stehen auch ohne Eintrag in der MR-Liste da. MRs der Liste ohne MR-Daten: ein Wagen, der die Seite
+    ausgecheckt sind oder einen Review-Bericht haben (mit_bericht), stehen auch ohne Eintrag in der MR-Liste da. MRs der Liste ohne MR-Daten: ein Wagen, der die Seite
     zum Holen öffnet (ohne_daten); kennt die Liste seinen Branch (liste_waggon) und steht der nicht schon im Zug, trägt er
     ihn als quell_branch: dessen Akte hält sein Abstellgleis."""
     from concurrent.futures import ThreadPoolExecutor
@@ -396,10 +404,14 @@ def branch_wagen(akt=None):
             if w.id == akt:
                 mrs[w] = ("", 0, ())
                 continue
+            akte = akte_lesen(w)
+            if mit_bericht(akte):
+                mrs[w] = ("", 0, ("bericht",))
+                continue
             if w.repo not in haupt_branch:
                 h = haupt_klon(w.repo)
                 haupt_branch[w.repo] = h and ausgecheckt(h)
-            if haupt_branch[w.repo] == w.branch and mr_offen(akte_lesen(w)):
+            if haupt_branch[w.repo] == w.branch and mr_offen(akte):
                 mrs[w] = ("", 0, ())
 
     def bauen(w):
