@@ -583,6 +583,27 @@ def teil_anker(b, f):
         akte = json.load(open(ap)); akte["meta"]["author"]["id"] = None; json.dump(akte, open(ap, "w"))
 
 
+def teil_hinweisfaden(b, f):
+    """Faden an einem Agent-Hinweis (zu h:<key>), Hinweis übernommen, Review „direkt veröffentlicht“: der Faden steht
+    danach in der Box der GitLab-Diskussion, nicht lose an der Zeile. Nur MR mit Agent."""
+    if not f.pfad.startswith("/mr/") or not f.startet:
+        return
+    basis = {"mr": f.mr, "sha": git(f.repo, "rev-parse", "HEAD").strip()}
+    rv = lambda: json.loads(urllib.request.urlopen(f.srv.url(f"/api/review?{urllib.parse.urlencode({'mr': f.mr, 'k': f.srv.schluessel})}")).read())
+    h = next(h for h in rv()["hinweise"] if h["status"] == "offen")
+    for d in ({"gespraech": 1, "aktion": "neu", "an": "Claude", "zu": "h:" + h["key"], "text": "Faden am Hinweis"},
+              {"aktion": "neu", "hinweis": h["key"]}):
+        r = f.srv.post("/api/kommentar", dict(basis, **d))
+        assert r.get("ok"), r
+    r = f.srv.post("/api/abschliessen", dict(basis, direkt=1))
+    assert r.get("ok"), r
+    assert any(d.get("hinweis") == h["key"] for d in rv()["diskussionen"]), "Diskussion ohne ihren Hinweis"
+    seite(b, f)
+    sel = "[...document.querySelectorAll('.kbox.gs:not(.gl)')].find(x => x.textContent.includes('Faden am Hinweis'))"
+    b.warten_bis(sel)
+    assert b.js(f"!!{sel}.closest('.anhang')?.closest('.kbox.gl')"), "Faden am Hinweis hängt nicht an seiner Diskussion"
+
+
 def teil_auschecken(b, f):
     """MR, dessen Quell-Branch im Klon nicht (mehr) ausgecheckt ist: Hinweis „nur lesen“ unter den Commits, der Knopf
     darin checkt ihn aus, danach ist der Hinweis weg. Nur MR."""
@@ -647,7 +668,7 @@ def teil_mrerstellen(b, f):
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
-         "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken,
+         "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen}
 
 

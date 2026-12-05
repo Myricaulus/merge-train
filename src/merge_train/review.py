@@ -121,6 +121,7 @@ def diskussionen_fuer_seite(akte, struktur):
         erledigt, abgehakt = d.get("erledigt"), diskussion_abgehakt(akte, d)
         stand_, wer = diskussion_stand(akte, d)
         out.append({"id": "gl:" + str(d["id"]), "ziel": "gitlab", "diskussion": d["id"], "kommentar": k["id"] if k else None,
+                    "hinweis": k.get("hinweis") if k else None,
                     "finding": k.get("finding") if k else None, "agent": k.get("agent") if k else None, "text": nachrichten[0]["text"], "path": ort.get("path"),
                     "a": a, "b": b, "datei": i, "im_diff": drin, "unter": unter if i is not None else None, "problem": unter,
                     "geaendert": geaendert, "anker": bool(anker),

@@ -384,11 +384,13 @@
     '(als Agent-Hinweis zum Übernehmen) – geht nicht nach GitLab';
   /** Schlüssel, unter denen Fäden an einem GitLab-Kommentar hängen (Faden.zu): Review-Kommentar k:<id>, Hinweis
    *  h:<key> – ein übernommener Hinweis gehört zu seinem Kommentar –, GitLab-Diskussion d:<id> (eigene wie fremde;
-   *  ältere Fäden an einer eigenen hängen an ihrem Kommentar k:<id>). Neue Fäden bekommen den ersten Schlüssel. */
+   *  eine eigene behält die Schlüssel ihres Kommentars, auch nach dem Veröffentlichen). Neue Fäden bekommen den ersten
+   *  Schlüssel. */
   const zuSchluessel = {
     kommentar: k => ['k:' + k.id].concat(k.hinweis ? ['h:' + k.hinweis] : []),
     hinweis: h => ['h:' + h.key],
-    diskussion: k => ['d:' + k.diskussion].concat(k.kommentar ? ['k:' + k.kommentar] : [])
+    diskussion: k =>
+      ['d:' + k.diskussion].concat(k.kommentar ? zuSchluessel.kommentar({id: k.kommentar, hinweis: k.hinweis}) : [])
   };
   /** Fäden zu diesem GitLab-Kommentar unter die Box, dazu der Knopf „💬 an Agent“ in kn (neuer Faden mit zu; titel:
    *  was der Agent damit tut, Standard ZU_TITEL). */
