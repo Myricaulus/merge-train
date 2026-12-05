@@ -77,6 +77,12 @@ Der Waggon ist seine Kennung `<praefix><name>` im Feld `Waggon.kennung`; `Waggon
 Daraus folgen Kennung, URL (`/<art>/<name>`), Dateiname (`quote`), Akten-Ordner. `art.waggon(name)` baut einen Waggon
 und prüft den Namen.
 
+**Von außen auf den Waggon zeigen:** Ein Werkzeug, das einen Waggon anmeldet, ruft danach
+`merge-train <praefix><name> --nur-datei`. Das stellt den Server sicher und gibt die URL der Seite aus (falsche
+Kennung oder Plugin nicht geladen: Exit ≠ 0, Grund auf stderr). `merge-train` ohne Ziel und die Startseite `/` zeigen
+offene Waggons der Plugins vor den Branches (`offene_wagen`, `quellen.py`); `--nur-datei` ohne offenen Waggon gibt die
+URL des Zugs aus.
+
 ## Quelle (`Quelle`, `quellen.py`)
 
 Pflicht:

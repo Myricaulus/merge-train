@@ -53,8 +53,10 @@ Ein kleiner Server auf `127.0.0.1:8771` liefert die Seiten aus und beendet sich 
 ## Aufruf
 
 ```sh
-merge-train                     # lokaler Zug (bei lokal = false: Liste der MRs zum Review)
+merge-train                     # erster offener Waggon: erst die der Plugins, dann der größte Branch (bei lokal = false: Liste der MRs zum Review)
 merge-train myproj              # nur dieses Projekt
+merge-train <art>:<name>        # Waggon über seine Kennung (Plugin-Waggon; auch repo@branch)
+merge-train --nur-datei [ziel]  # Server sicherstellen und nur die URL ausgeben; ohne offenen Waggon die des Zugs
 merge-train https://gitlab.example.com/gruppe/projekt/-/merge_requests/42
 merge-train '!42'               # MR 42 des Projekts im aktuellen Ordner (git remote origin)
 merge-train gruppe/projekt!42

@@ -589,6 +589,15 @@ def zug_nr():
     return sum(q.zug_nr() for q in QUELLEN if q.an())
 
 
+def offene_wagen():
+    """Wohin ohne Ziel (merge-train ohne Projekt, Startseite): erst die offenen Waggons der Plugins (etwa ein Lauf, der
+    auf die Sichtung wartet), dann die offenen Projekt-Branches, größter zuerst. Jeder mit „datei“ (URL der Seite)."""
+    wagen = [w for q in QUELLEN if q is not BRANCH and q.an() for w in q.wagen()]
+    if LOKAL.an():
+        wagen += [w for w in BRANCH.wagen() if w.get("projekt")]
+    return [w for w in wagen if w.get("status") == "offen" and w.get("datei")]
+
+
 def alle_wagen(akt=None):
     """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen)."""
     wagen = []

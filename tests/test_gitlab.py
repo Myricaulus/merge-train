@@ -1408,6 +1408,13 @@ def plugin_test():
         x = next((x for x in zug["wagen"] if x["p"] == "beispiel:eins"), {})
         pruefe(x.get("quelle") == "beispiel" and x.get("datei") == "/beispiel/eins" and x.get("zeile2") == "✉ Brief",
                "Plugin: Quelle bringt ihren Wagen in den Zug, Frachtbrief die Marke – " + str(x))
+        cli = lambda *a: subprocess.run([sys.executable, src, *a], cwd=w, env=env, capture_output=True, text=True)
+        r1, r2, r3 = cli("beispiel:eins", "--nur-datei"), cli("--nur-datei"), cli("beispiel:gibts-nicht/../x", "--nur-datei")
+        start = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=60).geturl()
+        pruefe(r1.stdout.strip().endswith("/beispiel/eins") and r2.stdout.strip().endswith("/beispiel/eins")
+               and start.endswith("/beispiel/eins") and r3.returncode != 0 and "ungültige Kennung" in r3.stderr,
+               "Plugin: merge-train <kennung> --nur-datei und ohne Projekt (offene_wagen) zeigen den Plugin-Waggon, „/“ "
+               f"leitet dorthin, falsche Kennung scheitert – {r1.stdout!r} {r2.stdout!r} {r2.stderr[-200:]!r} {start} {r3.stderr[-200:]!r}")
         seite = hol("/beispiel/eins")
         pruefe(all(t in seite for t in ('id="beispiel-knopf"', "beispiel-liste", "beispiel-nach", "Brief zu eins",
                                          "getElementById('beispiel-knopf')", ".beispiel-sub", "Nach neuen Beispielen")),

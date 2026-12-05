@@ -4,7 +4,7 @@ from .einstellungen import ARBEITSSTAND, BIS, KONF, KONFIG_DATEI, VON, dateiname
 from .waggon import Fehler, von_bis
 from .git import ANLASS, fehlende_zweige, finde_repos, git, projekt_ordner, statistik
 from .gitlab import ist_mr_ref, mr_meta_holen, mr_ref, mr_vollstaendig
-from .quellen import BRANCH
+from .quellen import offene_wagen, schluessel_von
 from .prozess import im_browser, server, server_stoppen
 from .instanz import beobachten_starten, zur_instanz
 from .agent_cli import agent_main
@@ -16,8 +16,10 @@ def main():
         sys.exit(agent_main(sys.argv[2:] if sys.argv[1] == "agent" else sys.argv[1:]))
     ap = argparse.ArgumentParser(prog="merge-train", description=f"merge-train: Merge-Requests {BIS} → {VON} aller Projekte, GitLab-MRs reviewen "
                                              "(„merge-train agent -h“ für Agent-Hinweise)")
-    ap.add_argument("ordner", nargs="?", help="nur dieses Projekt (Ordner oder Name unter ~/Projects), oder ein GitLab-MR "
-                                              "(URL, '!42', gruppe/projekt!42); ohne: der ganze Zug, beginnend beim größten")
+    ap.add_argument("ordner", nargs="?", help="nur dieses Projekt (Ordner oder Name unter ~/Projects), ein GitLab-MR (URL, '!42', "
+                                              "gruppe/projekt!42) oder die Kennung eines Waggons (repo@branch, "
+                                              "<art>:<name> eines Plugins); ohne: der erste offene Waggon (erst die der "
+                                              "Plugins, dann der größte Branch)")
     ap.add_argument("--mrs", action="store_true", help="GitLab-MRs zum Review (Reviewer = ich) zeigen")
     ap.add_argument("--nur-datei", action="store_true", help="nur die URL ausgeben, nicht öffnen")
     ap.add_argument("--stopp", action="store_true", help="den Server (Port aus der Einstellung) beenden; "
@@ -58,11 +60,18 @@ def main():
         except Fehler as e:
             sys.exit(f"merge-train: {e}")
         return im_browser(w.url, o.nur_datei)
-    if o.mrs or (not o.ordner and not KONF["lokal"]):
+    if o.ordner and ("@" in o.ordner or ":" in o.ordner) and not os.path.exists(o.ordner):
+        from . import plugins  # noqa: F401 – lädt die eingeschalteten Plugins (ihre Waggon-Arten; Fehler auf stderr)
+        try:
+            w = schluessel_von(o.ordner)
+        except Fehler as e:
+            sys.exit(f"merge-train: {e}")
+        return im_browser(w.url, o.nur_datei)
+    if o.mrs or (not o.ordner and not KONF["lokal"] and KONF["gitlab"]):  # „/“ zeigt erst die offenen Plugin-Waggons
         if not KONF["gitlab"]:
             sys.exit("merge-train: lokal und gitlab sind beide abgeschaltet – siehe " + KONFIG_DATEI)
         return im_browser("/mrs" if KONF["lokal"] else "/", o.nur_datei)
-    if not KONF["lokal"]:
+    if o.ordner and not KONF["lokal"]:
         sys.exit(f"merge-train: lokaler Projekt-Diff ist abgeschaltet (lokal = false in {KONFIG_DATEI}) – "
                  "MR-URL, '!42' oder --mrs angeben")
     wurzel = None
@@ -79,7 +88,11 @@ def main():
                  "im Zug den Waggon aufklappen oder [zweige] in der Einstellung)")
     if wurzel:  # der Server baut die Seite beim Abruf (und danach die übrigen offenen im Hintergrund)
         return im_browser("/" + dateiname(projektname(wurzel)), o.nur_datei)
-    offen = [w for w in BRANCH.wagen() if w.get("projekt") and w["status"] == "offen"]
+    from . import plugins  # noqa: F401 – lädt die eingeschalteten Plugins, ihre Waggons zählen mit
+    offen = offene_wagen()
     if not offen:
-        print("merge-train: nichts zu prüfen – überall ist bis auf dem Stand von von"); return
+        print("merge-train: nichts zu prüfen – überall ist bis auf dem Stand von von", file=sys.stderr)
+        if o.nur_datei:  # wer nur die URL will, bekommt trotzdem Server und Zug (etwa nach dem Anmelden eines Waggons)
+            return im_browser("/", True)
+        return
     return im_browser(offen[0]["datei"], o.nur_datei)

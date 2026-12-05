@@ -163,7 +163,8 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
   über `akte_bearbeiten`/`aktion_ausfuehren`.
 
 ### 19. Kommandozeile
-- Ort: `cli.py`, `agent_cli.py`, MR-Verweise in `gitlab.py` (`mr_ref`); `agent vorfall`: `vorfall_todo`,
+- Ort: `cli.py`, `agent_cli.py`, MR-Verweise in `gitlab.py` (`mr_ref`); ohne Ziel und auf `/` der erste aus
+  `offene_wagen` (`quellen.py`: Plugins vor Branches), mit Kennung `schluessel_von`; `agent vorfall`: `vorfall_todo`,
   `vorfall_issue`, `vorfall_ablegen`. Doku für Agenten: `skill/merge-train/SKILL.md`.
 
 ### 20. Einstellungen und Installation

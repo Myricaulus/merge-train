@@ -14,7 +14,7 @@ from .gitlab import GitLabFehler, mr_aus_kennung, mr_index, mr_liste, mr_liste_h
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, alle_wagen, fertig, mr_erstellen, mr_planen,
-                      projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen, zug_nr)
+                      offene_wagen, projekt_einstellen, projekt_einstellung, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
 from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, seiten_struktur, stand,
@@ -196,11 +196,11 @@ def logo(anfrage, name):
 
 @route("GET", "", mit_schluessel=False)
 def start(anfrage):
-    """Start: erster offener Waggon eines Projekts, sonst Zug (mit MR-Feld)."""
+    """Start: erster offener Waggon (offene_wagen: Plugins, dann Projekte), sonst Zug (mit MR-Feld)."""
+    offen = offene_wagen()
+    if offen:
+        return weiterleitung(offen[0]["datei"])
     if LOKAL.an():
-        offen = [w for w in BRANCH.wagen() if w.get("projekt") and w["status"] == "offen"]
-        if offen:
-            return weiterleitung(offen[0]["datei"])
         if not (GITLAB.an() or any(q.an() for q in QUELLEN if q is not BRANCH)):
             return Antwort(200, ALLES_DURCH)
     return Antwort(200, startseite())
