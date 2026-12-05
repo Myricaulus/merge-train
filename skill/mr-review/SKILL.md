@@ -120,6 +120,9 @@ What makes the entries good:
   - Non-obvious mechanisms (locks, transactions, concurrency, caching, ordering, cross-module dependencies) need the
     chain explained: who else uses it, what happens when, the consequence. Up to about twice the usual length, with a
     `see_also` for every dependency the author has to look at.
+  - Process, description or ticket points (wording of the MR description, missing note, scope) as a question or
+    suggestion ("Maybe …?"); code findings directly. Where it suggests itself, offer an alternative that prevents the
+    mistake in future (e.g. cut the API so the wrong call is not possible).
   - Removal proposals end with "…, or explain why it should stay."
   - Missing tests: "Missing test: <what should be tested>" at a related test or the changed code.
   - Follow-up entries of the same finding stay short: "Same as in <file/class>: …".
@@ -129,7 +132,9 @@ What makes the entries good:
 - `needle`: text on the line in the MR state (substring; with `=` the whole line). `line` only if no needle can be
   made unique.
 - `see_also`: **every place the `text` mentions** (another file, class, i18n key, "already exists in …") gets one – a
-  comparison without the link is useless. Always with a line or range, the most telling one; file-only only with
+  comparison without the link is useless. A chain of calls ("writes in X", "loads in Y without a filter") gets one
+  `see_also` per step, in call order. `pruefen` warns "nennt X, kein see_also dorthin" for names in `text` that are
+  neither in the marked block nor in a linked range: add the link. Always with a line or range, the most telling one; file-only only with
   `"diff"` or when the whole file is meant. Never link the marker's own block. Copies: `"diff": true` (or
   `"diff": "other/path"`, ranges as in the docs). Code that exists only on the target branch (coming merge conflict,
   "main is ahead"): `"ref": "ziel"` (also `"basis"` or any ref); files in submodules work as plain paths.
@@ -138,6 +143,9 @@ What makes the entries good:
   copies side by side – the same as "Rich threads" in the merge-train skill, here via the JSON fields.
 - `title`: a few keywords in the user's language for merge-train's comment list; follow-up entries say so ("… (zu #4)").
 - `problem`/`decision`/`status`: from the chat overview (user's language). `agent` on top level, always.
+- `problem` is read by the user, who may not know the area (not built it themselves): for changed behaviour say
+  before → after in 1–2 sentences and explain every technical term once. Call chains go into `see_also` in order,
+  not only into the text.
 
 After every write of the JSON, from the repo root:
 

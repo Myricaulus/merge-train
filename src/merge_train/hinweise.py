@@ -123,6 +123,45 @@ def needle_anderswo(ordner, head, path, needle, tag, ziel, name):
     return f' – steht aber auf {ziel.removeprefix("origin/")}: "ref": "ziel" angeben' if t and needle_zeilen(t, needle, tag) else ""
 
 
+# Namen im Hinweis-Text, die einen Beleg brauchen: Bezeichner in Backticks (auch a.b.C(), der letzte Teil zählt) und
+# CamelCase-Namen mit Klammer oder auf Async; Schlüsselwörter und Kurzes nicht
+NAME_BACKTICK = re.compile(r"`([A-Za-z_][\w.:]*)(?:\(\w*\))?`")
+NAME_CAMEL = re.compile(r"\b([A-Za-z_]\w*[a-z0-9][A-Z]\w*)\s*\(|\b(\w+Async)\b")
+KEIN_NAME = {"null", "true", "false", "none", "None", "undefined", "this", "self", "await", "async", "void", "string",
+             "return", "const", "var", "let", "new", "int", "bool"}
+
+
+def genannte_namen(text):
+    """Bezeichner, die ein Hinweis-Text nennt (NAME_BACKTICK, NAME_CAMEL), in der Reihenfolge des Textes, ohne Doppelte."""
+    namen = [m.group(1).replace("::", ".").split(".")[-1] for m in NAME_BACKTICK.finditer(text)]
+    namen += [a or b for a, b in NAME_CAMEL.findall(text)]
+    return [n for n in dict.fromkeys(namen) if len(n) > 2 and n not in KEIN_NAME]
+
+
+def unbelegte_namen(h, ordner, head):
+    """Namen aus genannte_namen(h["text"]), zu denen der Hinweis keinen Link hat: sie stehen weder im Block des Markers
+    (Zeile bis "end") noch in einem see_also (Bereich, ohne Zeile die ganze Datei, mit "diff" auch die Gegenseite) und
+    sind kein Dateiname dort. Für die Warnung in „agent pruefen“: der Beleg fehlt, bevor der Nutzer danach fragt."""
+    namen = genannte_namen(h["text"])
+    if not namen or not head:
+        return []
+
+    def stueck(path, stand, von, bis):
+        t = inhalt(ordner, stand, path) if path else None
+        if t is None or not von:
+            return t or ""
+        return "\n".join(t.splitlines()[von - 1:bis or von])
+
+    ende = (h.get("extra") or {}).get("end")
+    orte = [(h["path"], head, h["zeile"], ende if isinstance(ende, int) and ende > (h["zeile"] or 0) else None)] if h["zeile"] else []
+    for s in h["see_also"]:
+        orte.append((s["path"], s.get("sha") or head, s["zeile"], s["bis"]))
+        if s["vergleich"]:
+            orte.append((s["vergleich"], head, s["vzeile"], s["vbis"]))
+    belege = "\n".join([stueck(*o) for o in orte] + [os.path.basename(o[0] or "") for o in orte + [(h["path"],)]])
+    return [n for n in namen if not re.search(rf"\b{re.escape(n)}\b", belege)]
+
+
 _HW_CACHE = {}
 
 

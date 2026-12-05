@@ -10,7 +10,8 @@ from .akte import (akte_bearbeiten, akte_datei, akte_lesen, andere_zweig_akten, 
                    faden_geaendert, faden_status, faeden_von, kommentar_finden,
     kommentar_status, review_kommentare, struktur_laden)
 from .gitlab import enc, geaenderte_dateien, glab, ist_mr_ref, mr_meta_holen, mr_ref, mr_vollstaendig, mr_von, mr_waggon, remote_info
-from .hinweise import hinweis_dateien, hinweise_aufloesen, hinweise_lesen, ort_lesen, pfad_norm, see_also_aufloesen
+from .hinweise import (hinweis_dateien, hinweise_aufloesen, hinweise_lesen, ort_lesen, pfad_norm, see_also_aufloesen,
+                       unbelegte_namen)
 from .seite import branch_seite
 from .quellen import quelle
 from .git import repo_klone
@@ -1267,6 +1268,9 @@ def befehl_hinweise(o):
                 print(f'{"":<5}   siehe auch {s["path"] or "-"}: FEHLT: {s["problem"]}'); schlecht += 1
             elif s["warnung"]:
                 print(f'{"":<5}   siehe auch {s["path"]}: Achtung: {s["warnung"]}')
+        ohne = unbelegte_namen(h, struktur["ordner"], head)
+        if ohne:
+            print(f'{"":<5}   Achtung: nennt {", ".join(ohne)}, kein see_also dorthin')
     if o.befehl == "zeigen":
         im_browser(mr.url, nur_url=o.nicht_oeffnen)
     if schlecht:

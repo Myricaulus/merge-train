@@ -25,7 +25,7 @@ from merge_train.git import branch_aktualisieren, branch_pushen, origin_voraus, 
 from merge_train.zeilen import (alt_zeile, bereich_anfang_vorwaerts, bereich_vorwaerts, im_diff, kontext_zeile, paare_und_hunks, zeile_vorwaerts,
                                 zurueck_diffs)
 from merge_train.akte import ausstehend, ist_sent, ist_staged, kommentar_status
-from merge_train.hinweise import needle_zeilen, see_also_aufloesen
+from merge_train.hinweise import genannte_namen, needle_zeilen, see_also_aufloesen, unbelegte_namen
 from merge_train.review import (Schritt, abschluss_planen, entwuerfe_abgleichen, gitlab_reihenfolge, schritt_eintragen,
                                 vergleich_daten)
 from merge_train.einstellungen import DATEN, schluessel
@@ -397,6 +397,17 @@ class Hinweise(unittest.TestCase):
                                                          "needle nicht gefunden", "diff: fehlt.txt nicht im MR-Stand"])
         self.assertEqual(see_also_aufloesen(REPO, B, {"path": "a.txt", "diff": True}, "")[0]["problem"],
                          "diff: Hinweis hat keine eigene Datei – Pfad angeben")
+
+    def test_unbelegte_namen(self):
+        """Namen im Text ohne Link: nicht im Block des Markers, nicht in einem see_also-Bereich, kein Dateiname dort."""
+        self.assertEqual(genannte_namen("`Foo.BarBaz()` ruft EnsureFoo (), dann LadeAsync; `null`, `x = 1`, `ab`, `Foo::Qux`"),
+                         ["BarBaz", "Qux", "EnsureFoo", "LadeAsync"])
+        text = "`z5` und `z12` und `z17` und `bleibt` und `GibtEsNicht()`"
+        h = {"text": text, "path": "a.txt", "zeile": 4, "extra": {"end": 5},
+             "see_also": see_also_aufloesen(REPO, B, ["a.txt:12-13", "bleibt.txt"], "")}
+        self.assertEqual(unbelegte_namen(h, REPO, B), ["z17", "GibtEsNicht"])  # z5 im Block, z12 im Bereich, bleibt = Datei
+        self.assertEqual(unbelegte_namen(dict(h, path="", zeile=None, see_also=[]), REPO, B),
+                         ["z12", "z17", "bleibt", "GibtEsNicht"])  # allgemeiner Hinweis ohne Links
 
     def test_see_also_seit_review(self):
         """Zeilen beziehen sich auf reviewed_commit: verschoben → umgerechnet, im Bereich geändert → Warnung."""

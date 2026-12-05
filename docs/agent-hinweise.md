@@ -32,6 +32,7 @@ Danach eine Zeile pro Eintrag:
 | `FEHLT: needle nicht gefunden` | needle passt auf keine Zeile im MR-Stand | needle korrigieren |
 | `FEHLT: Datei nicht im MR-Stand` | Pfad gibt es im MR-Stand nicht | `path` prüfen (relativ zum Repo-Root, `/` als Trenner) |
 | `siehe auch …: FEHLT: …` | ein `see_also`-Eintrag passt nicht | Pfad/needle/Zeile korrigieren |
+| `Achtung: nennt X, kein see_also dorthin` | `text` nennt einen Bezeichner (in Backticks, CamelCase mit Klammer, `…Async`), der weder im Block des Eintrags noch in einem `see_also` steht | `see_also` zur Stelle ergänzen, die die Aussage belegt (Aufrufketten der Reihe nach); kein Fehler, Exit-Code unverändert |
 | `(needle passt N×)` | needle trifft mehrere Zeilen | gewollt? Sonst needle genauer oder mit `=` |
 
 Exit-Code: 0 = alles passt, 1 = etwas `FEHLT`, 2 = Datei nicht lesbar oder kein MR zuzuordnen,
