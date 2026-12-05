@@ -27,6 +27,14 @@ yourself (`--als`, field `agent`): "Say who you are" in the `merge-train` skill.
    Ubuntu) has no `--output json` for `mr view`.
 2. Requirements: what the change is supposed to do. Without a project skill: the MR description and a linked issue.
    Note acceptance criteria and **decisions made in comments** (who decided what, when) – they often change the scope.
+   **The MR description is a source of claims, not only orientation** (authors, often their agents, write long
+   descriptions now). Go through it sentence by sentence: every concrete statement (numbers, defaults, behaviour,
+   "shared"/"removed"/"unchanged", API tables, migrations, docs updated) becomes a verification row in the review
+   (`requirements`, source "MR description") and is checked against the code, the generated clients and the diff.
+   Also check the reverse: what the diff contains but the description omits (migrations, behaviour changes, deletes
+   of data), and what the description claims that is **not in the diff** (compare with `git diff <merge-base> HEAD`,
+   not with the files as they are). Deviations are findings (usually one general comment: "please correct the
+   description"). Name in the overview which parts were not checked.
 3. Read the repo conventions (`AGENTS.md`, `CONTRIBUTING.md`, `README.md`) before judging the code. Look for existing
    follow-ups/TODOs (e.g. `tasks/`) before reporting something as new.
 4. **`merge-train status <MR>`** (in the clone): whether the clone is at the MR head, the review JSON registered
