@@ -1,5 +1,5 @@
 """merge-train agent …: die Befehle für den Agenten (status, feedback, antworten, horchen, kommentar, thread, zeigen, pruefen)."""
-import argparse, hashlib, json, os, re, shlex, shutil, subprocess, sys, time
+import argparse, glob, hashlib, json, os, re, shlex, shutil, subprocess, sys, time
 from datetime import datetime
 from .einstellungen import ARBEITSSTAND, DATEN, INSTANZ, KONF, KONFIG_DATEI, SKRIPT, ersetzen, jetzt, konfig_maengel, melden
 from .waggon import Fehler, Waggon
@@ -23,7 +23,8 @@ from .prozess import im_browser
 from .plugins import FEHLER as PLUGIN_FEHLER  # der Import lädt die eingeschalteten Plugins
 
 # Wer ruft an? Harnesses setzen Umgebungsvariablen: AI_AGENT (z. B. „claude-code_2-1-322_agent“, Konvention mehrerer
-# Werkzeuge) oder eigene. Was davon nicht erkannt wird, stellt sich mit --als vor (oder MERGE_TRAIN_AGENT).
+# Werkzeuge) oder eigene; das Modell steht im Session-Log des Harness (Claude Code, Copilot: harness_erkennen). Was
+# davon nicht erkannt wird, stellt sich mit --als vor (oder MERGE_TRAIN_AGENT).
 AI_AGENT_NAMEN = {"claude-code": "Claude", "claude": "Claude", "cursor": "Cursor", "gemini-cli": "Gemini",
                   "codex": "Codex", "github-copilot": "Copilot", "copilot": "Copilot"}
 AGENT_UMGEBUNG = (("CLAUDECODE", "Claude"), ("CURSOR_AGENT", "Cursor"), ("GEMINI_CLI", "Gemini"),
@@ -32,15 +33,85 @@ VORSTELLEN = ('merge-train erkennt nicht, welcher Agent du bist – stell dich m
               'z. B. --als "Sonnet 4.5") oder setze MERGE_TRAIN_AGENT')
 
 
+def modell_name(m):
+    """Modell-id des Harness → Anzeigename: claude-opus-5-5 → Opus 5.5, mai-code-2 → MAI Code 2, gpt-6.2-sol → GPT 6.2 Sol."""
+    teile = [t for t in re.split(r"[-_\s]+", re.sub(r"^claude-", "", str(m or "").strip().lower())) if t and not re.fullmatch(r"\d{8}", t)]
+    out = []
+    for t in teile:
+        if re.fullmatch(r"[\d.]+", t) and out and re.fullmatch(r"[\d.]+", out[-1]):
+            out[-1] += "." + t  # 5-5 → 5.5
+        else:
+            out.append(t)
+    return " ".join(t.upper() if t in ("gpt", "mai", "o1", "o3", "o4") else t.capitalize() if not t[0].isdigit() else t for t in out)
+
+
+def log_modell(pfad):
+    """Letztes „model“ im Ende eines Session-Logs (JSONL des Harness), ohne die ganze Datei zu lesen."""
+    try:
+        with open(pfad, "rb") as f:
+            f.seek(max(0, os.path.getsize(pfad) - 256 * 1024))
+            ende = f.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    treffer = re.findall(r'"(?:model|newModel|selectedModel)":\s*"([\w.:-]+)"', ende)
+    return treffer[-1] if treffer else None
+
+
+def claude_modell():
+    """Claude Code: Modell der laufenden Session aus ihrem Transkript (CLAUDE_CODE_SESSION_ID), folgt auch /model."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not re.fullmatch(r"[\w-]+", sid):
+        return None
+    basis = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    return next((m for p in glob.glob(os.path.join(basis, "projects", "*", sid + ".jsonl")) for m in [log_modell(p)] if m), None)
+
+
+def copilot_modell():
+    """Copilot CLI setzt keine Variable, legt aber session-state/<id>/inuse.<PID>.lock an: die Elternprozesse hinauf
+    nach seiner PID suchen, das Modell steht in events.jsonl derselben Session. Mehrdeutig oder nichts: None."""
+    basis = os.path.join(os.environ.get("COPILOT_HOME") or os.path.expanduser("~/.copilot"), "session-state")
+    if not os.path.isdir(basis):
+        return None
+    pid = os.getppid()
+    for _ in range(12):
+        if pid <= 1:
+            return None
+        sitzungen = glob.glob(os.path.join(basis, "*", f"inuse.{pid}.lock"))
+        if len(sitzungen) == 1:
+            return log_modell(os.path.join(os.path.dirname(sitzungen[0]), "events.jsonl")) or ""
+        if sitzungen:
+            return None
+        try:
+            pid = int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return None
+    return None
+
+
+def harness_erkennen():
+    """(Harness, Modell-Anzeigename oder None) aus der Umgebung, sonst (None, None)."""
+    ai = (os.environ.get("AI_AGENT") or "").strip().lower()
+    harness = AI_AGENT_NAMEN.get(ai.split("_")[0], ai.split("_")[0]) if ai else ""
+    harness = harness or next((n for var, n in AGENT_UMGEBUNG if os.environ.get(var)), "")
+    if harness == "Claude":
+        m = claude_modell()
+        return harness, modell_name(m) if m else None
+    if not harness or harness == "Copilot":
+        m = copilot_modell()
+        if m is not None:
+            return "Copilot", modell_name(m) if m else None
+    return harness or None, None
+
+
 def agent_zeile(als=None):
-    """Kopfzeile für status: Wer schreibt hier? Nicht erkannt → wie man sich vorstellt; am Harness erkannt → nur der
-    Harness, parallele Sessions desselben Harness unterscheidet erst --als."""
+    """Kopfzeile für status: Wer schreibt hier? Mit Modell erkannt → alles gut; nur der Harness → parallele Sessions
+    unterscheidet erst --als; nicht erkannt → wie man sich vorstellt."""
     try:
         name = agent_name(als)
     except Fehler:
         return ('Agent: nicht erkannt – an thread, antworten, kommentar, zeigen/pruefen und vorfall immer --als "<Modell>" '
                 'anhängen, immer derselbe Text (z. B. --als "Sonnet 4.5")')
-    if als or os.environ.get("MERGE_TRAIN_AGENT"):
+    if als or os.environ.get("MERGE_TRAIN_AGENT") or harness_erkennen()[1]:
         return f"Agent: {name}"
     return (f'Agent: {name} (am Harness erkannt, ohne Modell – laufen mehrere {name}-Sessions parallel, jede mit '
             '--als "<Modell>" unterscheiden)')
@@ -54,9 +125,9 @@ def agent_name(als=None, sonst=None):
     Fehler (VORSTELLEN) – auf der Seite soll stehen, wer geschrieben hat, nicht „Agent“."""
     name = (als or os.environ.get("MERGE_TRAIN_AGENT") or "").strip()
     if not name:
-        ai = (os.environ.get("AI_AGENT") or "").strip().lower()
-        name = AI_AGENT_NAMEN.get(ai.split("_")[0], ai.split("_")[0]) if ai else ""
-    name = name or next((n for var, n in AGENT_UMGEBUNG if os.environ.get(var)), "") or (sonst or "")
+        harness, modell = harness_erkennen()
+        name = f"{harness} ({modell})" if harness and modell else harness or ""
+    name = name or (sonst or "")
     if not name:
         raise Fehler(VORSTELLEN)
     return name[:40]

@@ -32,7 +32,7 @@ AGENT_VARS = ("AI_AGENT", "CLAUDECODE", "CURSOR_AGENT", "GEMINI_CLI", "CODEX_SAN
 ohne_agent = lambda env: {k: v for k, v in env.items() if k not in AGENT_VARS}  # kein Harness erkennbar
 ENV = dict(ohne_agent(os.environ), CLAUDECODE="1", XDG_CONFIG_HOME=f"{T}/config", XDG_CACHE_HOME=f"{T}/cache", XDG_DATA_HOME=f"{T}/data",
            MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/config.toml",
-           FAKE_GLAB_REPO=REPO, FAKE_GLAB_STATE=f"{T}/glab", CLAUDE_CONFIG_DIR=f"{T}/claude",
+           FAKE_GLAB_REPO=REPO, FAKE_GLAB_STATE=f"{T}/glab", CLAUDE_CONFIG_DIR=f"{T}/claude", COPILOT_HOME=f"{T}/copilot",
            CLAUDE_CODE_SESSION_ID="sitzung-1",
            PATH=f"{T}/bin:" + os.environ["PATH"], TODO_DIR=f"{T}/todo", TODO_LOG=f"{T}/todo.log")  # todo, notify-send: Ersatz
 fehler = []
@@ -796,6 +796,19 @@ def mr_gespraech_test(mr, k, basis, struktur):
     r3 = sh(sys.executable, SKRIPT, "agent", "status", "--als", "Opus Test", cwd=REPO, env=ohne_agent(genv), check=False)
     pruefe("\nAgent: " in r.stdout and "Agent: nicht erkannt" in r2.stdout and "--als" in r2.stdout.split("Agent:")[1]
            and "Agent: Opus Test\n" in r3.stdout, f"merge-train status: Zeile „Agent: …“ (erkannt, nicht erkannt, --als) – {r3.stdout[:300]}")
+    # Modell aus dem Session-Log des Harness: Claude Code (Transkript zur Session-id), Copilot (inuse.<PID>.lock)
+    os.makedirs(f"{T}/claude/projects/demo", exist_ok=True)
+    open(f"{T}/claude/projects/demo/sitzung-modell.jsonl", "w").write(
+        json.dumps({"type": "assistant", "message": {"model": "claude-sonnet-5-5"}}) + "\n"
+        + json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5"}}) + "\n")
+    r2 = sh(sys.executable, SKRIPT, "agent", "status", cwd=REPO, env=dict(genv, CLAUDE_CODE_SESSION_ID="sitzung-modell"), check=False)
+    os.makedirs(f"{T}/copilot/session-state/s1", exist_ok=True)
+    open(f"{T}/copilot/session-state/s1/inuse.{os.getpid()}.lock", "w").write(str(os.getpid()))
+    open(f"{T}/copilot/session-state/s1/events.jsonl", "w").write(json.dumps({"type": "tool.execution_start", "data": {"model": "mai-code-2"}}) + "\n")
+    r3 = sh(sys.executable, SKRIPT, "agent", "status", cwd=REPO, env=ohne_agent(genv), check=False)
+    os.remove(f"{T}/copilot/session-state/s1/inuse.{os.getpid()}.lock")
+    pruefe("Agent: Claude (Opus 5.5)\n" in r2.stdout and "Agent: Copilot (MAI Code 2)\n" in r3.stdout,
+           f"Agent erkannt samt Modell aus dem Session-Log (Claude Code, Copilot) – {r2.stdout[:200]} {r3.stdout[:200]}")
     r = sh(sys.executable, SKRIPT, "agent", "antworten", "abcd", "--ort", "App.cs:1", "x", env=genv, check=False)
     r2 = sh(sys.executable, SKRIPT, "agent", "thread", "zwei", "Worte", env=genv, check=False)
     pruefe(r.returncode == 2 and "Tipp: --ort gibt es nur bei thread" in r.stderr and "Tipp: Text mit Leerzeichen" in r2.stderr,
