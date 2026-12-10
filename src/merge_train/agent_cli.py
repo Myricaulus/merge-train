@@ -32,6 +32,9 @@ VORSTELLEN = ('merge-train erkennt nicht, welcher Agent du bist – stell dich m
               'z. B. --als "Sonnet 4.5") oder setze MERGE_TRAIN_AGENT')
 
 
+KLON_HILFE = "alle Gespräche dieses Klons: auch die anderer Branches mit MR (nur auf ausdrückliche Bitte des Nutzers)"
+
+
 def agent_name(als=None, sonst=None):
     """Name des aufrufenden Agenten: --als, MERGE_TRAIN_AGENT, erkannt aus der Umgebung, sonst `sonst`. Ohne alles:
     Fehler (VORSTELLEN) – auf der Seite soll stehen, wer geschrieben hat, nicht „Agent“."""
@@ -45,10 +48,11 @@ def agent_name(als=None, sonst=None):
     return name[:40]
 
 
-def gespraech_ziele(name=None):
+def gespraech_ziele(name=None, klon=False):
     """Welche Gespräche meint der Agent? Eine Kennung (repo@branch, <praefix><name> einer anderen Art, projekt:<name>)
     bzw. MR-Kennung/URL → dieser Waggon; ein Projekt oder Ordner bzw. ohne Angabe das aktuelle Repo: der Branch, den der
-    Klon zeigt (klon_waggon), dazu Branches mit MR-Schicht und Waggons anderer Arten, deren Seite aus diesem Klon gebaut ist.
+    Klon zeigt (klon_waggon), und Waggons anderer Arten (Plugins), deren Seite aus diesem Klon gebaut ist. klon (--klon):
+    dazu die anderen Branches mit MR-Schicht – ohne den Schalter holt ein Agent auf Branch A nie die Fäden von Branch B ab.
     Rückgabe: Liste von Waggons."""
     if name:
         try:
@@ -71,12 +75,12 @@ def gespraech_ziele(name=None):
     ziele = [eigen] if eigen and (KONF["lokal"] or akte_lesen(eigen).get("gitlab")) else []
     echt = os.path.realpath(wurzel)
     for waggon in alle_gespraeche(leere=True):
-        if waggon != eigen and (not waggon.branch or akte_lesen(waggon).get("gitlab")):
+        if waggon != eigen and (not waggon.branch or (klon and akte_lesen(waggon).get("gitlab"))):
             struktur = struktur_laden(akte_lesen(waggon))
             if struktur and os.path.realpath(struktur["ordner"]) == echt:
                 ziele.append(waggon)
     if not ziele:
-        raise Fehler(f"kein Gespräch zu {wurzel}")
+        raise Fehler(f"kein Gespräch zu {wurzel}" + (f" (Branch {eigen.branch})" if eigen and eigen.branch and not klon else ""))
     return ziele
 
 
@@ -852,7 +856,8 @@ def agent_parser():
     p = sub.add_parser("feedback", help="Gespräch: Fragen/Feedback des Nutzers abholen",
                        description=gespraech + "Fäden ausgeben, die auf eine Antwort warten (markiert sie als abgeholt)")
     p.add_argument("projekt", nargs="?", help="Projektordner, Name unter ~/Projects oder MR (Kennung/URL/gruppe/projekt!42); "
-                                              "Standard: aktuelles Repo samt seinen MRs")
+                                              "Standard: der ausgecheckte Branch des aktuellen Repos")
+    p.add_argument("--klon", action="store_true", help=KLON_HILFE)
     p.add_argument("--alle", action="store_true", help="auch beantwortete Fäden zeigen")
     p.add_argument("--horchen", action="store_true", help="wartet nichts, gleich wie „horchen“ auf neue Nachrichten warten "
                                                             "(im Hintergrund laufen lassen)")
@@ -877,7 +882,7 @@ def agent_parser():
                                    "Review-Kommentare und GitLab-Diskussionen, je mit Ort, Stufe, id und Text. Nur lesen, "
                                    "fragt GitLab nicht. Vor eigenen Anmerkungen aufrufen, damit nichts doppelt entsteht.")
     p.add_argument("projekt", nargs="?", help="MR (Kennung/URL/gruppe/projekt!42) oder Projektordner; Standard: die MRs des aktuellen Repos")
-    p.set_defaults(aufruf=lambda o: print(kommentare_ausgeben(gespraech_ziele(o.projekt))) or 0)
+    p.set_defaults(aufruf=lambda o: print(kommentare_ausgeben(gespraech_ziele(o.projekt, klon=True))) or 0)
     p = sub.add_parser("kommentar", help="GitLab-Kommentar umformulieren oder Antwort vorschlagen (draft)",
                        description="GitLab-Kommentar für den Nutzer umformulieren: h:<key> eines drafts (noch nicht übernommener "
                                    "Agent-Hinweis) ändert dessen text in der JSON, Fäden daran hängen weiter daran; eine "
@@ -935,7 +940,8 @@ def agent_parser():
                        description=gespraech + "warten, bis der Nutzer „An Agent senden“ drückt, dann wie „feedback“ ausgeben "
                                         "und beenden (im Hintergrund laufen lassen, danach neu starten). Stoppt der Nutzer "
                                         "das Zuhören (Seite zu, „🎧 ✕“), wartet es stumm bis zum Ende der Session")
-    p.add_argument("projekt", nargs="?", help="Projektordner, Name oder MR (Standard: aktuelles Repo samt seinen MRs)")
+    p.add_argument("projekt", nargs="?", help="Projektordner, Name oder MR (Standard: der ausgecheckte Branch des aktuellen Repos)")
+    p.add_argument("--klon", action="store_true", help=KLON_HILFE)
     p.add_argument("--als", help="Name, der auf der Seite als Zuhörer erscheint (Standard: aus der Umgebung erkannt, "
                                  "z. B. Claude in Claude Code; sonst Pflicht, z. B. \"Sonnet 4.5\")")
     p.add_argument("--timeout", type=int, default=0, metavar="S", help="nach S Sekunden aufgeben (Exit 1)")
@@ -1114,7 +1120,7 @@ def befehl_status(o):
 def befehl_feedback(o):
     """--horchen: was schon wartet, sofort ausgeben; wartet nichts, gleich horchen (ein Aufruf statt zwei)."""
     server_wecken()
-    ziele = gespraech_ziele(o.projekt)
+    ziele = gespraech_ziele(o.projekt, o.klon)
     wer = agent_name(o.als) if o.horchen else None
     text, n = faeden_abholen(ziele, alle=o.alle, weg="feedback", wer=wer)
     if n or not o.horchen:
@@ -1124,7 +1130,7 @@ def befehl_feedback(o):
 
 def befehl_horchen(o):
     server_wecken()
-    return horchen_ausgeben(gespraech_ziele(o.projekt), o.timeout, agent_name(o.als))
+    return horchen_ausgeben(gespraech_ziele(o.projekt, o.klon), o.timeout, agent_name(o.als))
 
 
 def horchen_ausgeben(ziele, timeout, wer):

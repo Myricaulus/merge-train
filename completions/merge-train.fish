@@ -30,6 +30,7 @@ complete -c merge-train -n '__fish_seen_subcommand_from antworten' -l erledigt -
 complete -c merge-train -n '__fish_seen_subcommand_from kommentar' -l loeschen -d 'Review-Kommentar löschen (nur auf Bitte)'
 complete -c merge-train -n '__fish_seen_subcommand_from feedback' -l alle -d 'auch beantwortete Fäden'
 complete -c merge-train -n '__fish_seen_subcommand_from feedback' -l horchen -d 'was wartet sofort, sonst horchen'
+complete -c merge-train -n '__fish_seen_subcommand_from feedback horchen' -l klon -d 'auch andere Branches des Klons mit MR'
 complete -c merge-train -n '__fish_seen_subcommand_from thread antworten horchen kommentar feedback' -l als -x -d 'Modell, z. B. "Opus 5.5", wenn nicht erkannt'
 complete -c merge-train -n '__fish_seen_subcommand_from thread antworten feedback horchen kommentar kommentare' -s p -l projekt -x -d 'Projekt oder MR'
 complete -c merge-train -n '__fish_seen_subcommand_from zeigen pruefen' -F -a '(__fish_complete_suffix .json)'

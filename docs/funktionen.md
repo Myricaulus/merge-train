@@ -96,6 +96,8 @@ Fäden an Zeile, Bereich, GitLab-Kommentar (draft/staged), GitLab-Diskussion (ei
 - Ort: `gespraech.py`, `agent_cli.py` (`status_ausgeben`, `feedback`, `antworten`, `thread`, `agent_name`), Route
   `api/gespraech`, `web/review.js`; Faden an Kommentar oder Diskussion (`zu` = `k:`/`h:`/`d:`): `faden_zu`/`faden_ziel`, nach neuem Text eines drafts
   `faeden_umhaengen` (der key hängt am Text).
+- Umfang: ohne Angabe der ausgecheckte Branch samt Plugin-Waggons aus dem Klon (`gespraech_ziele`), `--klon` bei
+  `feedback`/`horchen` auch die anderen Branches mit MR, `kommentare` immer die MRs des Klons.
 - Erweitern: neue Einrichtungs-Prüfung für `status` = Zeile in `einrichtung_teile`; neuer Harness in
   `AGENT_UMGEBUNG`; Befehlsübersicht in `completions/merge-train.fish` mitpflegen.
 

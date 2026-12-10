@@ -778,6 +778,14 @@ def mr_gespraech_test(mr, k, basis, struktur):
     pruefe(r.returncode == 0 and "Was macht Zeile 11?" in r.stdout, "feedback --horchen: was schon wartet, kommt sofort")
     r = sh(sys.executable, SKRIPT, "agent", "feedback", cwd=REPO, env=genv, check=False)
     pruefe(r.returncode == 0 and "gruppe/demo!1" in r.stdout, "MR-Gespräch: agent feedback im Klon findet den MR")
+    sh("git", "-C", REPO, "checkout", "-q", "main")
+    try:
+        r = sh(sys.executable, SKRIPT, "agent", "feedback", cwd=REPO, env=genv, check=False)
+        pruefe("gruppe/demo!1" not in r.stdout + r.stderr, "agent feedback ohne Angabe: nur der ausgecheckte Branch, kein MR daneben")
+        r = sh(sys.executable, SKRIPT, "agent", "feedback", "--klon", cwd=REPO, env=genv, check=False)
+        pruefe(r.returncode == 0 and "gruppe/demo!1" in r.stdout, "agent feedback --klon: auch der MR eines anderen Branches")
+    finally:
+        sh("git", "-C", REPO, "checkout", "-q", "feature")
     r = sh(sys.executable, SKRIPT, "status", cwd=REPO, env=genv, check=False)
     pruefe(r.returncode == 0 and "Review MR gruppe/demo!1" in r.stdout and "WARTET AUF DICH" in r.stdout
            and f"agent feedback {BR1}" in r.stdout and "Erwartet:" not in r.stdout,
