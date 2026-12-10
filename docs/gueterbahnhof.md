@@ -185,8 +185,19 @@ Das erste Bildchen in Zeile 2 zeigt, wo der Branch liegt, und verlinkt dorthin.
   https. Kein Netz beim Erkennen.
 - Der Owner steht nicht mehr in Zeile 1, nur im Tooltip.
 
-Noch offen (eigenes ZVAP): Ticket-Bild samt Zustand im Rahmen (offen, in Bearbeitung, in Review, geschlossen; kommt
-aus einem Ticket-Plugin).
+### Ticket-Bildchen
+
+Das Ticket-Bildchen ist ein Zettel (wie im Prototyp). Das System dahinter ist die unwichtigste Information und wird nur
+der **Rahmen**, der Zustand die **Hintergrundfarbe** des Bildchens. So kommt kein Systemzeichen doppelt in Zeile 2 vor.
+
+- Rahmen nach System: Jira blau (#0052cc), GitLab orange (#fc6d26), GitHub dunkelgrau (#24292f, dunkel hellgrau),
+  Gitea grün (#609926), git-bug braun (#8b5a2b), unbekannt grau gestrichelt.
+- Hintergrund nach Zustand: offen hellgrau, in Bearbeitung gelb, in Review lila, geschlossen grün (je als helle
+  Tönung, im Dunkelmodus gedämpft); unbekannt ohne Hintergrund.
+- Das System rät der Server, solange kein Ticket-Plugin es sagt: Jira-Schlüssel (`[A-Z][A-Z0-9]+-\d+`) → jira, eine
+  reine Nummer → das Issue-System der Remote-Art (gitlab, github, gitea), sonst unbekannt. Den Zustand liefert erst ein
+  Ticket-Plugin (Felder `ticket_system`, `ticket_zustand`, `ticket_url`, `ticket_titel` am Wagen); bis dahin unbekannt.
+- Tooltip: Nummer · System · Zustand · Titel (was bekannt ist). Klick öffnet `ticket_url`, wenn es eine gibt.
 
 ## Bewusst nicht
 
