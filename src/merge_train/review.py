@@ -361,6 +361,7 @@ def kommentar_neu(waggon, akte, eingabe, ansicht):
     text = str(eingabe.get("text") or "").strip()
     k = {"id": hashlib.sha1(os.urandom(16)).hexdigest()[:10], "refs": (struktur or {}).get("refs"),
          "erstellt": jetzt()}
+    h = None
     if eingabe.get("hinweis"):
         h = next((h for h in hinweise_aufloesen(waggon, akte, struktur)[0] if h["key"] == eingabe["hinweis"]), None)
         if not h:
@@ -390,7 +391,11 @@ def kommentar_neu(waggon, akte, eingabe, ansicht):
         if fehler:
             return False, fehler
     if k.get("hinweis"):
-        akte["hinweise"][k["hinweis"]] = "uebernommen"
+        if h and h.get("entwurf"):  # Agent-Entwurf der Akte: ist mit dem Übernehmen erledigt, kein Status, der liegen bleibt
+            k["entwurf"] = True
+            akte["agent_entwuerfe"] = [e for e in akte["agent_entwuerfe"] if e["id"] != h["entwurf"]]
+        else:
+            akte["hinweise"][k["hinweis"]] = "uebernommen"
         akte["reihenfolge"] = [k["id"] if x == k["hinweis"] else x for x in akte.get("reihenfolge") or []]  # Platz behalten
     kommentar_anhaengen(akte, k)
     return True, ""
@@ -432,7 +437,7 @@ def kommentar_aendern(akte, k, eingabe):
 
 def kommentar_loeschen(akte, k, eingabe):
     """Schon in GitLab: dort beim Abschließen löschen (staged „loeschen“), sonst gleich weg."""
-    if k.get("hinweis"):
+    if k.get("hinweis") and not k.get("entwurf"):  # aus der Review-JSON: wieder als verworfener Hinweis sichtbar
         akte["hinweise"][k["hinweis"]] = "verworfen"
     if k.get("gitlab_id") and not k.get("gitlab_weg"):
         k["geloescht"] = True

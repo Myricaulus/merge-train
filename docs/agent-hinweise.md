@@ -104,8 +104,10 @@ Mit `--seit` sind weggefallene needles kein Fehler (Exit 1 nur bei kaputten `see
   Stand im Klon, nennt `pruefen` das Submodul und den Befehl, der ihn holt.
   Die Verweise gehören **nicht** zum GitLab-Kommentar.
 - `reply_to`: id einer GitLab-Diskussion (aus `merge-train agent kommentare`). Der Eintrag ist dann ein Antwortentwurf:
-  „übernehmen“ legt ihn als Antwort in dieser Diskussion an, nicht als neuen Kommentar. `merge-train agent kommentar
-  <Diskussions-id> "…"` schreibt so einen Eintrag.
+  „übernehmen“ legt ihn als Antwort in dieser Diskussion an, nicht als neuen Kommentar. Gedacht für Antworten, die zum
+  Review-Befund gehören; eine einzelne Antwort legt besser `merge-train agent kommentar <Diskussions-id> "…"` an. Die
+  steht als Agent-Entwurf in der Akte, nicht in der Datei, ist mit `agent kommentar h:<key> "…"` änderbar und
+  verschwindet beim Übernehmen.
 - `problem`, `decision`, `status` und weitere Felder erscheinen unter „Details“, `status` zusätzlich als Etikett.
 - Oben optional `"mr": "<MR-URL>"`.
 

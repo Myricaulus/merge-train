@@ -347,7 +347,7 @@ def umformulieren_ziel_finden(ziel, ziele=None):
 
 def kommentar_umformulieren(ziel, text, ziele=None, als=None):
     """GitLab-Kommentar für den Nutzer umformulieren (Regel aus AGENTS.md): ein draft (noch nicht übernommener
-    Agent-Hinweis) wird in seiner JSON geändert; zu allem anderen (staged/sent, übernommener/verworfener Hinweis, Faden)
+    Agent-Hinweis) wird geändert (in seiner Review-JSON bzw. als Agent-Entwurf in der Akte); zu allem anderen (staged/sent, übernommener/verworfener Hinweis, Faden)
     kommt ein neuer draft daneben, zu einer GitLab-Diskussion ein draft als Antwort darauf (reply_to). Review-Kommentare
     (staged) legt nur der Nutzer an („übernehmen“). Ein Faden, der an
     einem Kommentar hängt (zu), meint diesen (an einer Diskussion: Antwortentwurf darauf); danach ist der Faden erledigt
@@ -365,11 +365,11 @@ def kommentar_umformulieren(ziel, text, ziele=None, als=None):
             raise Fehler(f'Der Kommentar, an dem [{faden["id"]}] hing, ist weg – im Faden nachfragen (agent antworten)')
         art, x = z
     if art == "h" and x["status"] == "offen":
-        meldung, datei, nr = hinweis_text_aendern(x, text)
-        meldung += faeden_umhaengen(waggon, x["key"], datei, nr, ohne=faden and faden["id"])
+        meldung, key = hinweis_text_aendern(waggon, x, text)
+        meldung += faeden_umhaengen(waggon, x["key"], key, ohne=faden and faden["id"])
     else:
-        meldung, datei, nr = draft_daneben(waggon, art, x, text, agent)
-    return meldung + (faden_nach_kommentar(waggon, faden["id"], datei, nr, agent) if faden else "")
+        meldung, key = draft_daneben(waggon, art, x, text, agent)
+    return meldung + (faden_nach_kommentar(waggon, faden["id"], key, agent) if faden else "")
 
 
 def kommentar_loeschen_cli(ziel, ziele=None):
@@ -392,10 +392,10 @@ def hinweis_key(waggon, datei, nr):
     return next((h["key"] for h in review_daten(waggon)["hinweise"] if h["json"] == datei and h["nr"] == nr), None)
 
 
-def faeden_umhaengen(waggon, alt, datei, nr, ohne=None):
-    """Der Text eines drafts hat sich geändert, damit sein key: Fäden, die am alten key hängen, hängen am neuen
-    (sonst verlören sie den Hinweis). ohne: diesen Faden lässt faden_nach_kommentar umhängen. Rückgabe: Meldung."""
-    neu = hinweis_key(waggon, datei, nr)
+def faeden_umhaengen(waggon, alt, neu, ohne=None):
+    """Der Text eines drafts aus einer Review-JSON hat sich geändert, damit sein key: Fäden, die am alten key hängen,
+    hängen am neuen (sonst verlören sie den Hinweis). ohne: diesen Faden lässt faden_nach_kommentar umhängen.
+    Rückgabe: Meldung."""
     if not neu or neu == alt:
         return ""
     with akte_bearbeiten(waggon) as akte:
@@ -405,10 +405,9 @@ def faeden_umhaengen(waggon, alt, datei, nr, ohne=None):
     return f' · Faden {", ".join(k["id"] for k in faeden)} hängt weiter daran' if faeden else ""
 
 
-def faden_nach_kommentar(waggon, fid, datei, nr, agent):
-    """Nach „agent kommentar <Faden-id>“: der Faden hängt jetzt am draft (Marker nr in datei; ein geänderter Text gibt
-    dem Hinweis einen neuen key) und ist erledigt – es sei denn, der Nutzer hat inzwischen nachgelegt."""
-    key = hinweis_key(waggon, datei, nr)
+def faden_nach_kommentar(waggon, fid, key, agent):
+    """Nach „agent kommentar <Faden-id>“: der Faden hängt jetzt am draft (key) und ist erledigt – es sei denn, der
+    Nutzer hat inzwischen nachgelegt."""
     with akte_bearbeiten(waggon) as akte:
         k = faden_finden(akte, fid)
         if not k:
@@ -424,8 +423,9 @@ def faden_nach_kommentar(waggon, fid, datei, nr, agent):
 
 
 def draft_daneben(waggon, art, x, text, agent=None):
-    """Neuer draft (Agent-Hinweis) an der Stelle von x, in der Review-JSON des MR: die des ersetzten Hinweises, sonst
-    die erste angemeldete. Rückgabe (Meldung, datei, nr des neuen Markers)."""
+    """Neuer draft (Agent-Entwurf) an der Stelle von x, in der Akte (agent_entwuerfe), nicht in der Review-JSON: die
+    gehört dem Review-Agenten, und „übernehmen“ räumt den Entwurf ohne Schreiben in fremde Dateien wieder ab.
+    Rückgabe (Meldung, key des neuen drafts)."""
     akte = akte_lesen(waggon)
     struktur = struktur_laden(akte) or {}
     head = (struktur.get("refs") or {}).get("head_sha")
@@ -433,7 +433,7 @@ def draft_daneben(waggon, art, x, text, agent=None):
     if path and b and art != "h" and head:  # Kommentar/Faden: Zeile auf den aktuellen MR-Stand umrechnen
         von = (x.get("refs") or {}).get("head_sha") or head
         b = zeile_vorwaerts(struktur.get("ordner"), von, head, path, b)
-    m = {"text": text}
+    m = {"id": hashlib.sha1(os.urandom(16)).hexdigest()[:12], "erstellt": jetzt(), "text": text}
     if agent:
         m["agent"] = agent
     fid = x.get("finding")
@@ -451,22 +451,14 @@ def draft_daneben(waggon, art, x, text, agent=None):
         m["ersetzt"] = f'Kommentar {x["id"]}'
     elif art == "h":
         m["ersetzt"] = f'Hinweis {x.get("finding") or x["key"]} ({x["status"]})'
-    datei = x.get("json") if art == "h" else None
-    if not datei and art == "k" and x.get("hinweis"):
-        datei = next((h.get("json") for h in review_daten(waggon)["hinweise"] if h["key"] == x["hinweis"]), None)
-    datei = datei or next(iter(hinweis_dateien(waggon, akte)), None)
-    if not datei:
-        raise Fehler("Zu diesem MR gibt es keine Review-JSON (Agent-Hinweise) – den neuen Text im Faden vorschlagen")
-    daten = json.load(open(datei, encoding="utf-8-sig"))
-    markers = daten if isinstance(daten, list) else daten.setdefault("markers", [])
-    markers.append(m)
-    ersetzen(datei, json.dumps(daten, indent=2, ensure_ascii=False) + "\n")
+    with akte_bearbeiten(waggon) as akte:
+        akte["agent_entwuerfe"].append(m)
     ort = f"{path}:{b}" if path and b else "allgemein"
     if art == "d":
-        return (f"Antwortentwurf (draft) auf Diskussion {x['diskussion']} bei {ort} in {kurzpfad(datei)} – der Nutzer "
-                "übernimmt ihn als Antwort oder verwirft ihn", datei, len(markers) - 1)
-    return (f"neuer Agent-Hinweis (draft) bei {ort} in {kurzpfad(datei)} – der Nutzer übernimmt oder verwirft ihn; "
-            "der bisherige Kommentar bleibt unverändert", datei, len(markers) - 1)
+        return (f"Antwortentwurf (draft) h:{m['id']} auf Diskussion {x['diskussion']} bei {ort} – der Nutzer übernimmt "
+                f"ihn als Antwort oder verwirft ihn; ändern: merge-train agent kommentar h:{m['id']} \"…\"", m["id"])
+    return (f"neuer Agent-Hinweis (draft) h:{m['id']} bei {ort} – der Nutzer übernimmt oder verwirft ihn; der bisherige "
+            "Kommentar bleibt unverändert", m["id"])
 
 
 def faden_anlegen(ziele, text, ort=None, siehe=(), als=None):
@@ -522,8 +514,16 @@ def faden_anlegen(ziele, text, ort=None, siehe=(), als=None):
     return k["id"], f'[{k["id"]}] Thread bei {wo} in {waggon.name} angelegt' + hinweis
 
 
-def hinweis_text_aendern(h, text):
-    """text eines Markers in der Review-JSON ersetzen, Formatierung der Datei möglichst erhalten."""
+def hinweis_text_aendern(waggon, h, text):
+    """text eines drafts ersetzen: Agent-Entwurf in der Akte (key bleibt), sonst Marker in der Review-JSON (Formatierung
+    der Datei möglichst erhalten; der key ändert sich mit dem Text). Rückgabe (Meldung, key danach)."""
+    if h.get("entwurf"):
+        with akte_bearbeiten(waggon) as akte:
+            e = next((e for e in akte["agent_entwuerfe"] if e["id"] == h["entwurf"]), None)
+            if not e:
+                raise Fehler(f'Entwurf h:{h["key"]} ist nicht mehr da (übernommen?) – merge-train agent kommentare')
+            e["text"] = text
+        return f'Agent-Entwurf (draft) h:{h["key"]} geändert', h["key"]
     pfad, nr = h["json"], h["nr"]
     roh = open(pfad, encoding="utf-8-sig").read()
     daten = json.loads(roh)
@@ -542,7 +542,7 @@ def hinweis_text_aendern(h, text):
     except ValueError as e:
         raise Fehler(f"{pfad}: geänderte JSON wäre ungültig ({e}) – nichts geschrieben")
     ersetzen(pfad, neu_roh)
-    return f'Agent-Hinweis (draft) {h["finding"] or h["key"]} geändert (text in {kurzpfad(pfad)})', pfad, nr
+    return f'Agent-Hinweis (draft) {h["finding"] or h["key"]} geändert (text in {kurzpfad(pfad)})', hinweis_key(waggon, pfad, nr)
 
 
 def faden_ungelesen(k):

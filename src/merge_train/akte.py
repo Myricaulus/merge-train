@@ -22,6 +22,8 @@ Aufbau einer Akte:
   reihenfolge      ids/keys der Box „GitLab-Kommentare“, wie vom Nutzer sortiert
   hinweise         {key: uebernommen | verworfen} für Agent-Hinweise (drafts); fehlt der key, ist er offen
   hinweis_dateien  angemeldete Review-JSONs (agent zeigen)
+  agent_entwuerfe  drafts aus „agent kommentar“ (neu formuliert, Antwortentwurf mit reply_to): Marker wie in der
+                   Review-JSON plus id (zugleich key) und erstellt; „übernehmen“ nimmt sie heraus
   hinweis_agenten  {pfad: Name} der Agent, der die Review-JSON geprüft/angemeldet hat (agent pruefen|zeigen), falls
                    die JSON selbst kein „agent“ nennt
   struktur         Pfad der Cache-JSON der zuletzt gebauten Seite (struktur_laden), für die CLI und als Maß, ob eine
@@ -275,6 +277,7 @@ def akte_laden(waggon, kaputte_beiseite=False, pfad=None):
         akte = {}
     akte.setdefault("mr", waggon.als_dict())
     akte.setdefault("kommentare", []); akte.setdefault("hinweise", {}); akte.setdefault("hinweis_dateien", [])
+    akte.setdefault("agent_entwuerfe", [])
     mr_schicht_vereinheitlichen(akte)
     return akte
 

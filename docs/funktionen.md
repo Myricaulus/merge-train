@@ -119,7 +119,8 @@ Kommentare schreiben, „Review abschließen“, Urteil.
 ### 11. Agent-Hinweise (drafts)
 Review-JSON eines Agenten, an ihrer Zeile übernehmen oder verwerfen.
 - Achsen: Marker-Feld (`reply_to` = Antwortentwurf auf eine GitLab-Diskussion), Prüf-Ergebnis, Zuordnung zum MR
-  (`mr_fuer_hinweise`).
+  (`mr_fuer_hinweise`), Herkunft (Review-JSON oder Agent-Entwurf der Akte aus `agent kommentar`: `agent_entwuerfe`,
+  fester key, beim Übernehmen entfernt). Ein Marker → Hinweise: `marker_aufloesen`.
 - Ort: `hinweise.py` (Prüfung auf Belege ohne Link: `unbelegte_namen`), `agent_cli.py` (`pruefen`, `zeigen`, `kommentar` samt `--loeschen` über `kommentar_aktion`, `kommentare`), `hinweis_aktion` (`review.py`),
   Route `api/hinweis`. Format: `docs/agent-hinweise.md`.
 

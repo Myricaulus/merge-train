@@ -104,6 +104,7 @@
 | **Review-JSON** | Datei eines Review-Agenten (`tasks/<KEY>-review-markers.json`) mit Findings als Markern. | | H |
 | **Marker** | Ein Eintrag der Review-JSON: Ort (needle, `line`), Text, Siehe-auch. | | H |
 | **Agent-Hinweis** | Ein Marker an seiner Zeile, lila, noch nicht übernommen. = Stufe **draft**. | lila Hinweis | R, A |
+| **Agent-Entwurf** | Agent-Hinweis aus `agent kommentar` (neu formuliert, Antwortentwurf): steht in der Akte (`agent_entwuerfe`), nicht in der Review-JSON; fester key, verschwindet beim Übernehmen. | lila Hinweis | A |
 | **Review-Kommentar** | Eigener oder übernommener Kommentar, der nach GitLab geht. | GitLab-Kommentar | R |
 | **draft / staged / sent** | Stufen eines GitLab-Kommentars: Agent-Hinweis · übernommen, wird gesendet · in GitLab. staged entsteht nur durch den Nutzer. | siehe A | A |
 | **übernehmen, verwerfen** | Agent-Hinweis wird Review-Kommentar bzw. ausgeblendet. Nur der Nutzer. | übernehmen, anpassen & übernehmen | R |
