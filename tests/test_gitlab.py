@@ -970,7 +970,8 @@ def mr_gespraech_test(mr, k, basis, struktur):
            "Kommentar umformulieren: eigenen draft nochmal ändern")
     h = next(h for h in rv["hinweise"] if h["text"] == "Shortest.")
     zu = next(x for x in json.load(open(ap))["kommentare"] if x["id"] == fh["id"]).get("zu")
-    pruefe(zu == "h:" + h["key"] and fh["id"] in r.stdout, f"Kommentar umformulieren: h:<key> hängt den Faden an den neuen Text um – {zu}")
+    pruefe(zu == "h:" + h["key"] == "h:" + neu[0]["key"],
+           f"Kommentar umformulieren: Agent-Entwurf behält beim Ändern seinen key, der Faden bleibt daran – {zu}")
     post("/api/kommentar", dict(basis, gespraech=1, aktion="loeschen", id=fh["id"]))
     r = post("/api/kommentar", dict(basis, aktion="neu", hinweis=h["key"]))
     rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
@@ -985,7 +986,7 @@ def mr_gespraech_test(mr, k, basis, struktur):
         if x["text"] == "Shortest.":
             post("/api/kommentar", dict(basis, aktion="loeschen", id=x["id"]))
     pruefe(not os.path.exists(f'{T}/data/merge-train/zweige/gruppe%2Fdemo/feature.agent.json'),
-           "Kommentar umformulieren: drafts in der Review-JSON, keine eigene Datei")
+           "Kommentar umformulieren: drafts in der Akte, keine eigene Datei")
     open(hw, "w", encoding="utf-8").write(sicher)
     pruefe(sh(sys.executable, SKRIPT, "agent", "kommentar", "gibtsnicht", "x", env=genv, check=False).returncode == 2,
            "Kommentar umformulieren: unbekanntes Ziel")
@@ -1274,18 +1275,28 @@ def gitlab_test():
                and faden["stand"] == "gitlab_entwurf" and r["review"]["in_gitlab"] >= 1,
                "Abschließen: Antwort als Draft-Note in der Diskussion (Stand: Entwurf in GitLab)")
         # Antwortentwurf vom Agenten: agent kommentar <Diskussions-id> → draft mit reply_to, „übernehmen“ → Antwort (staged)
-        r = sh(sys.executable, SKRIPT, "agent", "kommentar", "d950", "Weil es schneller ist.", "--als", "Claude", env=ENV, check=False)
+        jsons = {p: open(p, encoding="utf-8").read() for p in glob.glob(f"{REPO}/tasks/*.json")}
+        r = sh(sys.executable, SKRIPT, "agent", "kommentar", "d950", "Weil es schnell ist.", "--als", "Claude", env=ENV, check=False)
         rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
         aw = [h for h in rv["hinweise"] if (h.get("extra") or {}).get("reply_to") == "d950"]
         pruefe(r.returncode == 0 and "Antwortentwurf" in r.stdout and len(aw) == 1 and aw[0]["status"] == "offen"
-               and aw[0]["text"] == "Weil es schneller ist." and aw[0]["b"] == 11,
+               and aw[0]["text"] == "Weil es schnell ist." and aw[0]["b"] == 11 and f'h:{aw[0]["key"]}' in r.stdout,
                f"agent kommentar <Diskussions-id>: Antwortentwurf als draft an der Zeile der Diskussion – {r.stdout} {r.stderr}")
+        r = sh(sys.executable, SKRIPT, "agent", "kommentar", "h:" + (aw[0]["key"] if aw else "x"), "Weil es schneller ist.",
+               "--als", "Claude", env=ENV, check=False)
+        rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
+        aw = [h for h in rv["hinweise"] if (h.get("extra") or {}).get("reply_to") == "d950"]
+        pruefe(r.returncode == 0 and len(aw) == 1 and aw[0]["text"] == "Weil es schneller ist." and f'h:{aw[0]["key"]}' in r.stdout
+               and all(open(p, encoding="utf-8").read() == t for p, t in jsons.items()),
+               f"Antwortentwurf: per h:<key> änderbar, key bleibt, steht in der Akte statt in der Review-JSON – {r.stdout} {r.stderr}")
         r = post("/api/kommentar", dict(basis, aktion="neu", hinweis=aw and aw[0]["key"]))
         ent = [x for x in r["review"]["kommentare"] if x.get("antwort_auf") == "d950" and x["text"] == "Weil es schneller ist."]
         faden = next(d for d in r["review"]["diskussionen"] if d["diskussion"] == "d950")
         pruefe(r["ok"] and len(ent) == 1 and faden["nachrichten"][-1]["text"] == "Weil es schneller ist."
                and faden["nachrichten"][-1].get("stufe") == "neu",
                "Antwortentwurf übernehmen: wird Antwort in der Diskussion (staged), kein neuer Kommentar")
+        pruefe(not any(h["text"] == "Weil es schneller ist." for h in r["review"]["hinweise"]),
+               "Antwortentwurf übernehmen: der Entwurf verschwindet (keine Leiche als „übernommen“)")
         # Frage zu einer fremden Diskussion („💬 an Agent“, zu d:<id>): an deren Zeile, feedback zeigt den Verlauf als
         # Ziel, agent kommentar <Faden-id> legt einen Antwortentwurf an und erledigt den Faden
         r = post("/api/kommentar", dict(basis, gespraech=1, aktion="neu", zu="d:d950", text="Hat sie recht?"))

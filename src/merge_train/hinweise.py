@@ -225,17 +225,15 @@ def needle_zeilen(text, needle, tag):
 
 
 def hinweise_aufloesen(mr, akte, struktur, nur=None):
-    """Hinweise aller Dateien auf Zeilen des MR-Stands abbilden. Rückgabe (hinweise, quellen)."""
+    """Hinweise aller Dateien und die Agent-Entwürfe der Akte (agent_entwuerfe, ohne nur) auf Zeilen des MR-Stands
+    abbilden. Rückgabe (hinweise, quellen)."""
     hinweise, quellen = [], []
     head = (struktur or {}).get("refs", {}).get("head_sha")
-    ordner = (struktur or {}).get("ordner")
-    ziel = (struktur or {}).get("refs", {}).get("ziel")
     for pfad in (nur if nur is not None else hinweis_dateien(mr, akte)):
         try:
             h = hinweise_lesen(pfad)
         except (OSError, ValueError) as e:
             quellen.append({"datei": pfad, "fehler": f"nicht lesbar: {e}", "anzahl": 0}); continue
-        tag = str(h.get("tag") or "")
         name = h.get("key") or os.path.basename(pfad)
         agent = str(h.get("agent") or (akte.get("hinweis_agenten") or {}).get(pfad) or "").strip()  # wer die JSON schrieb
         quellen.append({"datei": pfad, "key": h.get("key"), "notes": h.get("notes"), "anzahl": len(h["markers"]),
@@ -243,42 +241,61 @@ def hinweise_aufloesen(mr, akte, struktur, nur=None):
                         "failing_tests": h.get("failing_tests"),
                         "alt": bool(head and h.get("reviewed_commit") and not head.startswith(str(h["reviewed_commit"])))})
         for nr, m in enumerate(h["markers"]):
-            text = str(m.get("text") or "").strip()
-            fid = str(m.get("finding") or (re.match(r"(#\d+|K\d+)\b", text) or [""])[0])  # ID nur noch lokal, nicht mehr im Text nötig
-            path = pfad_norm(m.get("path"))
-            needle = str(m.get("needle") or "")
-            basis = {"finding": fid, "text": text, "rationale": m.get("rationale"), "resolved_when": m.get("resolved_when"),
-                     "extra": {k: v for k, v in m.items() if k not in HINWEIS_FELDER}, "path": path, "quelle": name,
-                     "agent": str(m.get("agent") or agent).strip() or None,
-                     "json": pfad, "nr": nr,  # Herkunft: für „merge-train agent kommentar h:<key>“
-                     "see_also": see_also_aufloesen(ordner, head, m.get("see_also"), tag, path,
-                                                     str(h.get("reviewed_commit") or "") or None, ziel),
-                     "title": str(m.get("title") or "").strip() or None}
-            zeilen, problem = [], None
-            if not path:
-                pass  # allgemeiner Hinweis zum MR
-            elif isinstance(m.get("line"), int) and m["line"] > 0:
-                zeilen = [m["line"]]
-            elif not head:
-                problem = "MR-Stand unbekannt"
-            else:
-                t = inhalt(ordner, head, path)
-                if t is None:
-                    problem = "Datei nicht im MR-Stand"
-                elif not needle:
-                    problem = "kein needle"
-                else:
-                    zeilen = needle_zeilen(t, needle, tag)
-                    if not zeilen:
-                        problem = "needle nicht gefunden"
-            i = datei_index(struktur, path)
-            f = struktur["dateien"][i] if i is not None else None
-            for j, zeile in enumerate(zeilen or [None]):
-                key = hashlib.sha1(f"{name}|{fid}|{path}|{needle}|{text}|{j}".encode()).hexdigest()[:12]
-                a = alt_zeile(f, zeile) if f and zeile else None
-                zeile_im_diff = bool(f and zeile and im_diff(f, a, zeile))
-                zeilen_problem = problem or (None if zeile_im_diff else ("Zeile außerhalb des Diffs" if f else "Datei nicht im Diff") if zeile else None)
-                hinweise.append(dict(basis, key=key, zeile=zeile, datei=i, a=a, b=zeile, im_diff=zeile_im_diff, problem=zeilen_problem,
-                                     mehrfach=len(zeilen) if len(zeilen) > 1 else None,
-                                     status=akte["hinweise"].get(key, "offen")))
+            hinweise += marker_aufloesen(m, akte, struktur, name, agent, str(h.get("tag") or ""),
+                                         str(h.get("reviewed_commit") or "") or None, {"json": pfad, "nr": nr})
+    if nur is None:
+        for e in akte.get("agent_entwuerfe") or []:
+            hinweise += marker_aufloesen(e, akte, struktur, "merge-train", "", "", None,
+                                         {"json": None, "nr": None, "entwurf": e["id"]}, key=e["id"])
     return hinweise, quellen
+
+
+ENTWURF_FELDER = {"id", "erstellt"}  # Verwaltung eines Agent-Entwurfs in der Akte, nicht unter „Details“
+
+
+def marker_aufloesen(m, akte, struktur, name, agent, tag, reviewed, herkunft, key=None):
+    """Ein Marker (aus einer Review-JSON oder ein Agent-Entwurf der Akte) → Hinweise, einer je Zeile seiner needle.
+    herkunft: json/nr (Marker in der Datei, für „agent kommentar h:<key>“) bzw. entwurf (id in agent_entwuerfe);
+    key: fester key (Entwurf), sonst aus Quelle und Inhalt."""
+    head = (struktur or {}).get("refs", {}).get("head_sha")
+    ordner = (struktur or {}).get("ordner")
+    text = str(m.get("text") or "").strip()
+    fid = str(m.get("finding") or (re.match(r"(#\d+|K\d+)\b", text) or [""])[0])  # ID nur noch lokal, nicht mehr im Text nötig
+    path = pfad_norm(m.get("path"))
+    needle = str(m.get("needle") or "")
+    ohne = HINWEIS_FELDER | (ENTWURF_FELDER if key else set())
+    basis = {"finding": fid, "text": text, "rationale": m.get("rationale"), "resolved_when": m.get("resolved_when"),
+             "extra": {k: v for k, v in m.items() if k not in ohne}, "path": path, "quelle": name,
+             "agent": str(m.get("agent") or agent).strip() or None, **herkunft,
+             "see_also": see_also_aufloesen(ordner, head, m.get("see_also"), tag, path, reviewed,
+                                             (struktur or {}).get("refs", {}).get("ziel")),
+             "title": str(m.get("title") or "").strip() or None}
+    zeilen, problem = [], None
+    if not path:
+        pass  # allgemeiner Hinweis zum MR
+    elif isinstance(m.get("line"), int) and m["line"] > 0:
+        zeilen = [m["line"]]
+    elif not head:
+        problem = "MR-Stand unbekannt"
+    else:
+        t = inhalt(ordner, head, path)
+        if t is None:
+            problem = "Datei nicht im MR-Stand"
+        elif not needle:
+            problem = "kein needle"
+        else:
+            zeilen = needle_zeilen(t, needle, tag)
+            if not zeilen:
+                problem = "needle nicht gefunden"
+    i = datei_index(struktur, path)
+    f = struktur["dateien"][i] if i is not None else None
+    out = []
+    for j, zeile in enumerate(zeilen or [None]):
+        k = (key if not j else f"{key}-{j}") if key else \
+            hashlib.sha1(f"{name}|{fid}|{path}|{needle}|{text}|{j}".encode()).hexdigest()[:12]
+        a = alt_zeile(f, zeile) if f and zeile else None
+        zeile_im_diff = bool(f and zeile and im_diff(f, a, zeile))
+        zeilen_problem = problem or (None if zeile_im_diff else ("Zeile außerhalb des Diffs" if f else "Datei nicht im Diff") if zeile else None)
+        out.append(dict(basis, key=k, zeile=zeile, datei=i, a=a, b=zeile, im_diff=zeile_im_diff, problem=zeilen_problem,
+                        mehrfach=len(zeilen) if len(zeilen) > 1 else None, status=akte["hinweise"].get(k, "offen")))
+    return out
