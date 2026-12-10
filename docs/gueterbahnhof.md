@@ -185,6 +185,20 @@ Das erste Bildchen in Zeile 2 zeigt, wo der Branch liegt, und verlinkt dorthin.
   https. Kein Netz beim Erkennen.
 - Der Owner steht nicht mehr in Zeile 1, nur im Tooltip.
 
+### Ausgecheckt und Arbeitsstand
+
+Das Remote-Bildchen zeigt zugleich, wie der Branch zum Arbeitsstand seines Repos steht (gleiche Sprache wie beim Ticket:
+Hintergrund = Zustand):
+
+- **ausgecheckt** (im Haupt-Klon oder in einem Worktree): kräftiger grüner Hintergrund.
+- **ausgecheckt, Arbeitsstand nicht sauber** (geänderte oder neue Dateien): zusätzlich ein oranger Punkt an der Ecke.
+- **lokal, nicht ausgecheckt:** kein Hintergrund (Normalfall).
+- **nicht lokal** (kein Branch im Klon, etwa ein nie geholter MR): Bildchen blass (40 % Deckkraft).
+- Tooltip: Lage, Pfad des Klons bzw. Worktrees, Zahl der geänderten und neuen Dateien.
+- Der Server liest je Klon einmal je Bau des Zugs `git status --porcelain`; Felder am Wagen `ort`
+  (`ausgecheckt`|`lokal`|`fern`), `ort_pfad`, `geaendert`, `neu`. Sie ersetzen das ⎇ im Titel. Der Arbeitsstand zählt
+  nicht in den Fingerabdruck (ein abgestellter Wagen kuppelt nicht an, nur weil im Repo getippt wird).
+
 ### Ticket-Bildchen
 
 Das Ticket-Bildchen ist ein Zettel (wie im Prototyp). Das System dahinter ist die unwichtigste Information und wird nur
