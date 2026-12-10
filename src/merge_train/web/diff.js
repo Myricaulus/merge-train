@@ -242,7 +242,7 @@
       'GitLab-Kommentare',
       [
         ...App.review.kommentare
-          .filter(x => x.status !== 'loeschen')
+          .filter(x => x.status !== 'loeschen' && !x.antwort_auf) // Antworten stehen in ihrer Diskussion
           .map(x => ({art: 'km', id: x.id, x, f: x.finding, st: x.stand})),
         ...App.review.hinweise
           .filter(h => h.status === 'offen')
