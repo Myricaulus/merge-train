@@ -92,10 +92,10 @@ the user wants a reply for GitLab, `merge-train agent kommentar <thread-id> "Rep
 
 ## Say who you are
 
-The second line of `merge-train status` says who merge-train thinks you are ("Agent: …"). "nicht erkannt": pass
-`--als "<Model>"` to every writing call (thread, antworten, kommentar, zeigen/pruefen, vorfall), always the same
-string. Recognized by the harness only (Claude Code, Cursor, Gemini CLI, Codex, `AI_AGENT`): fine, unless several
-sessions of that harness run in parallel – then each passes its own `--als "<Model>"` so the user can tell them apart.
+The second line of `merge-train status` says who merge-train thinks you are. "Agent: Claude (Opus 5.5)" (harness and
+model, read from the harness's session log – Claude Code and Copilot): nothing to do, no `--als`. Only when the line
+says "nicht erkannt" or "ohne Modell" and asks for it: pass `--als "<Model>"` to every writing call (thread,
+antworten, kommentar, zeigen/pruefen, vorfall), always the same string.
 
 ## Commands
 
