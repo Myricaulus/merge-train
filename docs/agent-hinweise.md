@@ -16,9 +16,12 @@ und legen sie für die Seite ab – die Seite selbst fragt GitLab nicht.
 Nach dem Schreiben bzw. Aktualisieren der Datei (Repo-Root als Arbeitsordner):
 
 ```sh
-merge-train agent pruefen tasks/<KEY>-review-markers.json
-merge-train agent zeigen  tasks/<KEY>-review-markers.json    # Datei beim MR anmelden und MR öffnen (--nicht-oeffnen: nur URL)
+merge-train agent zeigen  tasks/<KEY>-review-markers.json    # erstes Mal: prüft wie pruefen, meldet die Datei beim MR an, öffnet ihn (--nicht-oeffnen: nur URL)
+merge-train agent pruefen tasks/<KEY>-review-markers.json    # jede weitere Änderung: nur prüfen
 ```
+
+`zeigen` gibt dasselbe aus wie `pruefen` (gleiche Exit-Codes), also nie beide für denselben Stand. Eine angemeldete
+Datei liest die Seite bei jedem Neuaufbau neu ein, danach genügt `pruefen`.
 
 Erste Zeilen der Ausgabe: MR und Stand, dann `Quelle: lokal (…)`, ggf. `Achtung: GitLab steht auf …, der lokale Branch auf …`.
 Danach eine Zeile pro Eintrag:
