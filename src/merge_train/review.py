@@ -49,8 +49,8 @@ def kommentare_fuer_seite(akte, struktur):
     allgemeiner Kommentar mit Link (position_moeglich)."""
     out = []
     for k in review_kommentare(akte):
-        if k.get("gitlab_weg") and k.get("gitlab_diskussion"):
-            continue  # veröffentlicht: steht als Thread in diskussionen_fuer_seite
+        if k.get("gitlab_weg") and (k.get("gitlab_diskussion") or k.get("antwort_auf")):
+            continue  # veröffentlicht: steht als Thread bzw. als Antwort in diskussionen_fuer_seite
         i = datei_index(struktur, k.get("path"))
         f = struktur["dateien"][i] if i is not None else None
         a, b = k.get("a"), k.get("b")
@@ -115,6 +115,12 @@ def diskussionen_fuer_seite(akte, struktur):
         entwuerfe = [{"id": e["id"], "von": "ich", "text": e["text"], "zeit": e.get("erstellt"), "gesendet": None,
                       "stufe": kommentar_status(e)} for e in review_kommentare(akte)
                      if e.get("antwort_auf") == d["id"] and kommentar_status(e) not in ("weg", "loeschen")]
+        # veröffentlichte Antworten, die „MR-Daten“ noch nicht geholt hat: als gesendete Nachricht, bis GitLabs da ist.
+        # Erkannt am gleichen Text einer eigenen Antwort (die gitlab_id ist die der Draft-Note, nicht die der Notiz).
+        eigene_texte = {(x.get("text") or "").strip() for x in d.get("antworten") or [] if x.get("wer_id") == ich_id}
+        nachrichten += [{"id": e["id"], "von": "ich", "text": e["text"], "zeit": e.get("erstellt"), "gesendet": e.get("erstellt")}
+                        for e in review_kommentare(akte) if e.get("antwort_auf") == d["id"] and e.get("gitlab_weg")
+                        and (e.get("gitlab_text") or e["text"]).strip() not in eigene_texte]
         erledigt, abgehakt = d.get("erledigt"), diskussion_abgehakt(akte, d)
         stand_, wer = diskussion_stand(akte, d)
         out.append({"id": "gl:" + str(d["id"]), "ziel": "gitlab", "diskussion": d["id"], "kommentar": k["id"] if k else None,
