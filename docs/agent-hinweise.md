@@ -71,10 +71,8 @@ Mit `--seit` sind weggefallene needles kein Fehler (Exit 1 nur bei kaputten `see
    {"finding": "#7", "text": "General remark (no path → general MR comment)"}]}
 ```
 
-- `agent` (oben, optional auch je Eintrag): wer die Hinweise geschrieben hat, nur das Modell, z. B.
-  `"Sonnet 4.5"`. Steht auf der Seite am Hinweis („🤖 Sonnet 4.5 #3“) und am übernommenen Kommentar.
-  Fehlt das Feld, gilt der Agent, der `pruefen`/`zeigen` aufruft (erkannt aus der Umgebung oder `--als`). Ist keiner
-  erkennbar, meldet `pruefen` „Achtung: die JSON nennt kein „agent““.
+- `agent` (optional, oben oder je Eintrag): wer die Hinweise geschrieben hat. Ohne das Feld trägt merge-train den
+  Agenten ein, der `pruefen`/`zeigen` aufruft.
 - `title`: ein paar deutsche Stichpunkte zum Thema für die Kommentarliste links. Ohne `title` zeigt die Liste den Textanfang.
 - `text` ist der fertige englische GitLab-Kommentar, ohne Finding-ID (die steht in `finding` und ist nur lokal).
   Querverweise per Datei- oder Klassenname ohne Zeile, die genaue Stelle gehört in `see_also`. Ändert sich `text`, erscheint der
