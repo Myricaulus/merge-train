@@ -3,7 +3,7 @@
 // neuer Server). Braucht von App: waggon, kann,
 // el, uhrzeit, melden, meldung, serverWeg, dateien, dateiLinks, kopfhoeheSetzen, aus diff.js waggonAbfrage, nurLesen,
 // seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe; später geladen:
-// hudZeichnen, serverLed, serverStandSetzen (hud.js), zugHolen, zugNrPruefen (bahnhof.js), neuHolen (tausch.js). Stellt bereit: review (Daten der Seite),
+// hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar (hud.js), zugHolen, zugNrPruefen (bahnhof.js), neuHolen (tausch.js). Stellt bereit: review (Daten der Seite),
 // zeichnen, STAENDE, werZeichen, direkt, fadenErledigen, kommentarAktion, reviewLaden.
 (() => {
   const {
@@ -1323,9 +1323,10 @@
     );
   }
   function pruefen() {
-    fetch('/api/stand?' + waggonAbfrage())
+    fetch('/api/stand?' + waggonAbfrage() + App.sichtbar())
       .then(r => r.json())
       .then(d => {
+        if (d.geh) return App.gehZu(d.geh);
         if (d.server) App.serverStandSetzen(d.server);
         if (d.meldung) App.melden(d.meldung);
         auscheckHinweis(d.auschecken);

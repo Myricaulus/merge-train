@@ -60,6 +60,9 @@ Ein kleiner Server auf `127.0.0.1:8771` liefert die Seiten aus und beendet sich 
 
 ## Aufruf
 
+Ist schon eine merge-train-Seite offen, wechselt sie zum Ziel, statt einen neuen Tab zu öffnen (zuerst die sichtbare;
+ist der Tab verdeckt, blinkt sein Titel, bis man hinsieht). Ohne offene Seite öffnet merge-train den Browser.
+
 ```sh
 merge-train                     # erster offener Waggon: erst die der Plugins, dann der größte Branch (bei lokal = false: Liste der MRs zum Review)
 merge-train myproj              # nur dieses Projekt

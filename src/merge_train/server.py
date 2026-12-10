@@ -361,26 +361,70 @@ def im_hintergrund(waggon, arbeit):
     threading.Thread(target=los, daemon=True).start()
 
 
+# merge-train <ziel>/agent zeigen bei offener Seite: statt eines neuen Tabs wechselt eine offene Seite zum Ziel.
+# api/zeigen legt es ab und wartet, bis eine Seite es in ihrer 4-s-Abfrage holt (zeigen_abholen): die sichtbare sofort,
+# eine verdeckte erst nach ZEIGEN_VERDECKT_S (wenn keine sichtbare es nimmt). Holt es keine in ZEIGEN_S, öffnet die CLI
+# den Browser wie ohne offene Seite.
+ZEIGEN_S, ZEIGEN_VERDECKT_S = 10, 5
+_ZEIGEN = {"pfad": None, "seit": 0.0, "geholt": None}
+_ZEIGEN_SPERRE = threading.Lock()
+_SEITE_FRAGTE = [0.0]  # letzte 4-s-Abfrage irgendeiner Seite
+
+
+def zeigen_abholen(anfrage):
+    """Für api/stand und api/hud: Pfad, zu dem die Seite wechseln soll (einmal, für genau eine Seite), sonst None."""
+    if "sichtbar" not in anfrage.daten:  # nur die Abfrage einer Seite zählt (nicht etwa ein Skript)
+        return None
+    jetzt = _SEITE_FRAGTE[0] = time.time()
+    with _ZEIGEN_SPERRE:
+        pfad = _ZEIGEN["pfad"]
+        if not pfad or not (anfrage.daten.get("sichtbar") or jetzt - _ZEIGEN["seit"] >= ZEIGEN_VERDECKT_S):
+            return None
+        _ZEIGEN["pfad"] = None
+        _ZEIGEN["geholt"].set()
+        return pfad
+
+
+@route("POST", "api/zeigen")
+def api_zeigen(anfrage):
+    """Von der CLI (zeigen_oder_oeffnen): hat eine Seite eben gefragt, wechselt sie zu pfad (nur Pfade dieses Servers).
+    offen: eine Seite hat es geholt, die CLI öffnet keinen neuen Tab."""
+    pfad = str(anfrage.daten.get("pfad", ""))
+    if not pfad.startswith("/") or pfad.startswith("//") or "\\" in pfad:
+        return abgelehnt(400, "pfad: nur ein Pfad dieses Servers")
+    if time.time() - _SEITE_FRAGTE[0] > ZEIGEN_S:
+        return {"ok": True, "offen": False}
+    geholt = threading.Event()
+    with _ZEIGEN_SPERRE:
+        _ZEIGEN.update(pfad=pfad, seit=time.time(), geholt=geholt)
+    offen = geholt.wait(ZEIGEN_S)
+    with _ZEIGEN_SPERRE:
+        if _ZEIGEN["geholt"] is geholt:
+            _ZEIGEN["pfad"] = None
+    return {"ok": True, "offen": offen}
+
+
 @route("GET", "api/stand", waggon=True)
 def api_stand(anfrage, waggon):
     """Alle 4 s von jeder offenen Seite. veraltet: die Seite zeigt nicht mehr den neuesten Stand (seite_veraltet: neu
     gebaut, etwa von der CLI oder nach MR-Daten, bzw. mit --beobachten das Repo bewegt) → neu laden; Commit-Ansichten
     nie. meldung: Text aus im_hintergrund (z. B. „… ausgecheckt“) für die Glocke, einmal. auschecken: Hinweis, dass der
     Quell-Branch eines MR nicht ausgecheckt ist (auscheck_hinweis), mit Knopf. zug: Nummer des Zugs (zug_nr; ändert
-    sie sich, holt die Seite den Zug neu)."""
+    sie sich, holt die Seite den Zug neu). geh: Pfad, zu dem die Seite wechseln soll (zeigen_abholen)."""
     seite_lebt(waggon)
     akte = akte_lesen(waggon)
     return {"stand": stand(waggon, akte), "meldung": MELDUNGEN.pop(waggon.id, None), "version": VERSION,
             "server": server_stand(), "auschecken": auscheck_hinweis(waggon, akte) if waggon.branch else None,
-            "zug": zug_nr(),
+            "zug": zug_nr(), "geh": zeigen_abholen(anfrage),
             "veraltet": bool(anfrage.seite) and not anfrage.ansicht and seite_veraltet(waggon, anfrage.seite, akte)}
 
 
 @route("GET", "api/hud", mit_schluessel=False)
 def api_hud(anfrage):
     """HUD der Startseite (ohne Review): Stand des Servers und, wenn sie zu einem Waggon gehört (z. B. „kein lokaler
-    Klon“), wer dort zuhört und Meldungen für die Glocke, Nummer des Zugs (wie api/stand)."""
-    d = {"server": server_stand(), "version": VERSION, "horcht": None, "kontext": None, "zug": zug_nr()}
+    Klon“), wer dort zuhört und Meldungen für die Glocke, Nummer des Zugs und geh (wie api/stand)."""
+    d = {"server": server_stand(), "version": VERSION, "horcht": None, "kontext": None, "zug": zug_nr(),
+         "geh": zeigen_abholen(anfrage)}
     try:
         waggon = schluessel_von(anfrage.daten.get("mr", ""))
     except Fehler:  # Startseite ohne Waggon

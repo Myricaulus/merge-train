@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, threading, time
 import urllib.parse
 from .einstellungen import KONF, KONFIG_DATEI, ORDNER, SKRIPT, oeffnen, schluessel
-from .server import ABSCHIED_S, Handler, PORT, _ABSCHIED, _LAUFEND, _LETZTE_ANFRAGE, _STOPP
+from .server import ABSCHIED_S, ZEIGEN_S, Handler, PORT, _ABSCHIED, _LAUFEND, _LETZTE_ANFRAGE, _STOPP
 from http.server import ThreadingHTTPServer
 from . import syntax
 
@@ -103,7 +103,23 @@ def server_stoppen():
 def im_browser(pfad, nur_url=False):
     if not server_sicherstellen():
         sys.exit(f"merge-train: Server startet nicht – siehe {os.path.join(ORDNER, 'server.log')}")
-    url = f"http://127.0.0.1:{PORT}{pfad}"
-    print(url)
+    print(f"http://127.0.0.1:{PORT}{pfad}")
     if not nur_url:
-        oeffnen(url)
+        zeigen_oder_oeffnen(PORT, pfad, schluessel())
+
+
+def zeigen_oder_oeffnen(port, pfad, k):
+    """Ist schon eine Seite des Servers offen, wechselt sie zu pfad (api/zeigen) – kein neuer Tab. Sonst, oder wenn
+    keine Seite es holt, den Browser öffnen."""
+    import urllib.request
+    anfrage = urllib.request.Request(f"http://127.0.0.1:{port}/api/zeigen", method="POST",
+                                     data=json.dumps({"k": k, "pfad": pfad}).encode(),
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=ZEIGEN_S + 5) as r:
+            if json.loads(r.read()).get("offen"):
+                print("merge-train: die offene Seite zeigt es (kein neuer Tab)", file=sys.stderr)
+                return
+    except (OSError, ValueError):
+        pass
+    oeffnen(f"http://127.0.0.1:{port}{pfad}")

@@ -6,7 +6,7 @@ Aufruf:  python3 tests/test_gitlab.py [teil …] [--behalten]     (Teile: gitlab
 Legt alles in einem Temp-Ordner an (eigene XDG-Ordner, freie Ports, Ersatz für todo und notify-send), baut merge-train
 dorthin (oder nimmt MERGE_TRAIN_SKRIPT) und startet eigene Server. Welche Teile bei welcher Änderung laufen: ./testen.
 """
-import glob, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import glob, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 # Teil → Teile, die er voraussetzt (gemischt braucht das Projekt aus lokal und den MR aus gitlab)
@@ -1388,6 +1388,21 @@ def gitlab_test():
             os.remove(mr1)
             post("/api/gitlab", dict(k=k, aktion="mrdaten", mr=mr))
         pruefe(not post("/api/gitlab", dict(k="falsch", aktion="mrliste"))["ok"], "Güterbahnhof braucht Schlüssel")
+        # merge-train zeigen bei offener Seite: die Seite wechselt (geh), kein neuer Tab
+        ziel = "/b/" + BR1
+        pruefe(post("/api/zeigen", dict(k=k, pfad=ziel)) == {"ok": True, "offen": False}, "zeigen ohne offene Seite: Browser öffnen")
+        pruefe(json.loads(get("/api/hud"))["geh"] is None, "zeigen: Abfrage ohne sichtbar zählt nicht als Seite")
+        get("/api/hud?sichtbar=0")
+        antwort = {}
+        t = threading.Thread(target=lambda: antwort.update(post("/api/zeigen", dict(k=k, pfad=ziel))))
+        t.start()
+        time.sleep(0.3)
+        sichtbar = json.loads(get("/api/hud?sichtbar=1"))["geh"]
+        t.join(15)
+        pruefe(sichtbar == ziel and antwort.get("offen") is True and json.loads(get("/api/hud?sichtbar=1"))["geh"] is None,
+               f"zeigen bei offener Seite: die sichtbare holt das Ziel einmal, kein neuer Tab – {sichtbar} {antwort}")
+        fremd = post("/api/zeigen", dict(k=k, pfad="//example.com/x"))
+        pruefe(fremd.get("ok") is False and "nur ein Pfad" in fremd.get("text", ""), f"zeigen: nur Pfade dieses Servers – {fremd}")
         r = sh(sys.executable, SKRIPT, "irgendwas", check=False)
         pruefe(r.returncode and "abgeschaltet" in r.stderr, "lokaler Modus abgeschaltet")
         r = sh(sys.executable, SKRIPT, "--projekte", check=False)

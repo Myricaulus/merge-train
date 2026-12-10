@@ -5,9 +5,9 @@ Arbeitsverzeichnis gegen HEAD (oder --von), freier Port, Einstellung/Cache/Daten
 Server beendet sich, wenn ihr Tab zu ist. agent-Befehle aus dem Repo landen von selbst bei dieser Instanz.
 """
 import hashlib, json, os, re, subprocess, sys, time
-from .einstellungen import ARBEITSSTAND, DATEN_HAUPT, INSTANZ, KONF, SKRIPT, dateiname, ersetzen, oeffnen
+from .einstellungen import ARBEITSSTAND, DATEN_HAUPT, INSTANZ, KONF, SKRIPT, dateiname, ersetzen
 from .git import finde_repos, git, projekt_ordner
-from .prozess import server_laeuft
+from .prozess import server_laeuft, zeigen_oder_oeffnen
 
 def repo_wurzel(ordner):
     """Ordner oder Projektname → Wurzel des Repos (realpath), sonst None."""
@@ -78,10 +78,14 @@ def beobachten_starten(ordner, von, nur_url):
                 break
         else:
             sys.exit(f"merge-train: Server startet nicht – siehe {os.path.join(inst, 'server.log')}")
-    url = f"http://127.0.0.1:{port}/{dateiname(os.path.basename(wurzel))}"
-    print(url)
+    pfad = "/" + dateiname(os.path.basename(wurzel))
+    print(f"http://127.0.0.1:{port}{pfad}")
     if not nur_url:
-        oeffnen(url)
+        try:
+            k = open(os.path.join(inst, "cache", "schluessel")).read().strip()
+        except OSError:
+            k = ""
+        zeigen_oder_oeffnen(port, pfad, k)
 
 
 def zur_instanz(argv, ordner=None, immer=False):

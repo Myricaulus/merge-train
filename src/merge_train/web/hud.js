@@ -2,7 +2,7 @@
 // Kontext-Füllstand der Agenten-Session. Auch auf der Startseite (Güterbahnhof, auch mit Fehler wie „kein lokaler
 // Klon“): ohne review.js fragt es selbst alle 4 s api/hud (Server, wer zuhört, Nummer des Zugs) und zeigt keine Zähler.
 // Braucht von App: el, aufdecken, kann, waggon, melden, serverWeg, review (nur Diff-Seiten), zugNrPruefen (nur
-// Startseite). Stellt bereit: hudZeichnen, serverLed, serverStandSetzen.
+// Startseite). Stellt bereit: hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar.
 (() => {
   const {el} = App;
   const ohneReview = {kommentare: [], hinweise: [], faeden: [], horcht: null, kontext: null};
@@ -224,15 +224,44 @@
     serverStand = s;
     hudZeichnen();
   }
-  Object.assign(App, {hudZeichnen, serverLed, serverStandSetzen});
+  // merge-train <ziel>/agent zeigen bei offener Seite (api/zeigen): diese Seite wechselt zum Ziel statt eines neuen Tabs.
+  // Verdeckt ist der Tab nicht nach vorn zu holen: dann blinkt der Titel der neuen Seite, bis man ihn ansieht.
+  const sichtbar = () => '&sichtbar=' + (document.hidden ? 0 : 1);
+  function gehZu(pfad) {
+    if (!pfad) return;
+    window.focus();
+    if (pfad === location.pathname + location.search) return App.melden('merge-train zeigt diese Seite');
+    try {
+      if (document.hidden) sessionStorage.gezeigt = '1';
+    } catch (_) {}
+    location.href = pfad;
+  }
+  try {
+    if (sessionStorage.gezeigt) {
+      sessionStorage.removeItem('gezeigt');
+      if (document.hidden) {
+        const titel = document.title;
+        const blinken = setInterval(() => {
+          document.title = document.title === titel ? '● ' + titel : titel;
+        }, 800);
+        document.addEventListener('visibilitychange', function weg() {
+          clearInterval(blinken);
+          document.title = titel;
+          document.removeEventListener('visibilitychange', weg);
+        });
+      }
+    }
+  } catch (_) {}
+  Object.assign(App, {hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar});
   hudZeichnen();
   if (App.review) return; // Diff-Seiten: review.js fragt api/stand und meldet Server und Zuhörer
   let version;
   function pruefen() {
-    fetch('/api/hud?mr=' + encodeURIComponent(App.waggon.id || ''))
+    fetch('/api/hud?mr=' + encodeURIComponent(App.waggon.id || '') + sichtbar())
       .then(r => r.json())
       .then(d => {
         if (version && d.version !== version) return location.reload(); // neuer Server
+        if (d.geh) return gehZu(d.geh);
         version = d.version;
         if (d.meldung) App.melden(d.meldung);
         App.zugNrPruefen(d.zug);

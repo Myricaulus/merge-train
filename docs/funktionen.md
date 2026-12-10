@@ -171,7 +171,9 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
 ### 18. Server und Prozess
 - Ort: `server.py` (`@route`, `bearbeiten`), `prozess.py`.
 - Bausteine: `server_sicherstellen` startet den Server ohne Browser (Aufrufe, nach denen der Nutzer gleich auf die
-  Seite sieht: `server_wecken` in `agent thread`/`feedback`/`horchen`).
+  Seite sieht: `server_wecken` in `agent thread`/`feedback`/`horchen`). Seite öffnen: `zeigen_oder_oeffnen` (auch für
+  `--beobachten`-Instanzen); hat eben eine Seite gefragt, wechselt sie zum Ziel (Route `api/zeigen`, `zeigen_abholen`
+  in `api/stand`/`api/hud`, `gehZu` in `web/hud.js`), sonst öffnet `oeffnen` einen Tab.
 - Erweitern: neue Aktion der Seite = Route mit `waggon=`/`struktur=` (Struktur der Seite aus `anfrage.seite`); Akte nur
   über `akte_bearbeiten`/`aktion_ausfuehren`.
 
