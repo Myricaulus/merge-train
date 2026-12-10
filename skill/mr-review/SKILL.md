@@ -10,12 +10,9 @@ You prepare a code review; the user decides. Never fix the reviewed code, never 
 GitLab or a ticket system. Everything you find goes into the chat (overview) and into the review JSON (details and
 copy-ready comments), which merge-train shows in the MR diff. Publishing to GitLab is the user's step in merge-train.
 
-merge-train is on the PATH (`merge-train agent <befehl> --help`). Format of the review JSON and every output of
-`pruefen`/`zeigen`: `docs/agent-hinweise.md` in the merge-train repo (this skill lives in `skill/mr-review` there,
-so `../../docs/agent-hinweise.md` from this file). Read it once per session before writing the JSON. This skill has
-every command a review needs: don't load the `merge-train` skill as well. Name yourself in the field `agent`. The
-line "Agent: …" of `merge-train status` (step 4) says whether merge-train recognizes you with your model; only if it
-asks for `--als`, pass `--als "<Model>"` (the same string as `agent`) to every writing call.
+merge-train is on the PATH. Format of the review JSON and the meaning of every `pruefen`/`zeigen` output:
+`../../docs/agent-hinweise.md` relative to this file. Read it once per session before writing the JSON. This skill
+has every command a review needs; don't load the `merge-train` skill as well.
 
 **Extending.** A project skill on top of this one supplies what is specific: where the requirements come from
 (step 1), build and test commands (step 3), repo specifics (submodules, branch naming), languages and the file key
@@ -24,13 +21,11 @@ asks for `--als`, pass `--als "<Model>"` (the same string as `agent`) to every w
 ## 1. Requirements and context
 
 1. The MR: from the arguments (URL, `gruppe/projekt!42`), else the open MR of the branch – `"branch"` in the JSON is
-   enough, `pruefen` finds it. Read its description (read only, e.g. `glab mr view <iid>`). As JSON (source branch,
-   `sha`, description): `glab api projects/<gruppe%2Fprojekt>/merge_requests/<iid>`. Older glab (e.g. 1.36 from
-   Ubuntu) has no `--output json` for `mr view`.
+   enough, `pruefen` finds it. Read its description (read only): as JSON (source branch, `sha`,
+   description) with `glab api projects/<gruppe%2Fprojekt>/merge_requests/<iid>`.
 2. Requirements: what the change is supposed to do. Without a project skill: the MR description and a linked issue.
    Note acceptance criteria and **decisions made in comments** (who decided what, when) – they often change the scope.
-   **The MR description is a source of claims, not only orientation** (authors, often their agents, write long
-   descriptions now). Go through it sentence by sentence: every concrete statement (numbers, defaults, behaviour,
+   **The MR description is a source of claims, not only orientation.** Go through it sentence by sentence: every concrete statement (numbers, defaults, behaviour,
    "shared"/"removed"/"unchanged", API tables, migrations, docs updated) becomes a verification row in the review
    (`requirements`, source "MR description") and is checked against the code, the generated clients and the diff.
    Also check the reverse: what the diff contains but the description omits (migrations, behaviour changes, deletes
@@ -52,8 +47,7 @@ merge-train reads diff, files and commits only from the local clone: the MR's so
 1. `git fetch origin --prune`, find the source branch. Several candidates → ask which one.
 2. The working tree must be clean (`git status --porcelain --untracked-files=no`), otherwise ask. Switch **in place**
    (no worktree), then `git merge --ff-only origin/<branch>`. Keep it clean for the whole review: never edit reviewed
-   files, not even for markers. `merge-train status <MR>` no longer prints "Achtung: der Klon steht nicht auf dem
-   MR-Stand" once this is right.
+   files, not even for markers.
 3. Submodules: if the branch needs a submodule branch of its own, **suggest** the checkout; don't change submodules
    yourself. A submodule commit that is not committed as pointer in the parent is a finding, not a blocker.
 
@@ -110,8 +104,7 @@ What makes the entries good:
 - `text` is the final GitLab comment, in the team's review language (English unless the repo or a project skill says
   otherwise). Write it like a colleague's review comment: plain and short (usually 2–4 sentences) – what is the
   problem, why it matters (a concrete failure example where it helps), what to do instead.
-  - **No finding IDs** in `text`: the author walks through GitLab file by file, local numbering looks random there.
-    IDs stay in `finding`.
+  - **No finding IDs** in `text`; they stay in `finding`.
   - Refer to other places **by file or class name, without line numbers**; the exact location goes into `see_also`.
   - Name the proposal, don't spell it out (no full signatures). Verify the named API/pattern exists, or mark it as new.
     If the framework has a ready-made API for the fix, name that exact API instead of describing the behavior, and
@@ -133,8 +126,7 @@ What makes the entries good:
   code repeats the old, add a `see_also` with `"diff"` to the old counterpart (preferably as a range comparison).
 - `needle`: text on the line in the MR state (substring; with `=` the whole line). `line` only if no needle can be
   made unique.
-- `see_also`: **every place the `text` mentions** (another file, class, i18n key, "already exists in …") gets one – a
-  comparison without the link is useless. A chain of calls ("writes in X", "loads in Y without a filter") gets one
+- `see_also`: **every place the `text` mentions** (another file, class, i18n key, "already exists in …") gets one. A chain of calls ("writes in X", "loads in Y without a filter") gets one
   `see_also` per step, in call order. `pruefen` warns "nennt X, kein see_also dorthin" for names in `text` that are
   neither in the marked block nor in a linked range: add the link. Always with a line or range, the most telling one; file-only only with
   `"diff"` or when the whole file is meant. Never link the marker's own block. Copies: `"diff": true` (or
@@ -144,7 +136,7 @@ What makes the entries good:
   Mark the whole block that matters (`line`/`end` or a needle plus `end`), link every place it depends on, compare
   copies side by side – the same as "Rich threads" in the merge-train skill, here via the JSON fields.
 - `title`: a few keywords in the user's language for merge-train's comment list; follow-up entries say so ("… (zu #4)").
-- `problem`/`decision`/`status`: from the chat overview (user's language). `agent` on top level, always.
+- `problem`/`decision`/`status`: from the chat overview (user's language).
 - `problem` is read by the user, who may not know the area (not built it themselves): for changed behaviour say
   before → after in 1–2 sentences and explain every technical term once. Call chains go into `see_also` in order,
   not only into the text.
@@ -156,15 +148,10 @@ merge-train agent zeigen  tasks/<KEY>-review-markers.json   # first time: checks
 merge-train agent pruefen tasks/<KEY>-review-markers.json   # every later write: check only
 ```
 
-- `zeigen` prints exactly what `pruefen` prints and has the same exit codes – never run both for the same write.
-  Once registered, the page reads the file on every refresh: later changes need only `pruefen`, not `zeigen` again.
-  `--nicht-oeffnen` when the user is not looking yet.
-- The merge-train server need not be running: `pruefen` works without it, `zeigen` starts it if needed.
+- `zeigen` prints the same as `pruefen`: never run both for the same write. `--nicht-oeffnen` when the user is not
+  looking yet.
 - Fix until the output is clean (`FEHLT` = fix `needle`/`path`/`see_also`; `needle passt N×` = make it unique).
-  Meaning of every output line and exit code: docs.
-- `Achtung: GitLab steht auf …` or exit 3: the local branch is not at the MR head → step 2, then again.
-- Resolved or dropped findings: remove them from the JSON. A changed `text` shows up as a new hint; comments the user
-  already took over stay in merge-train.
+- Resolved or dropped findings: remove them from the JSON.
 
 ## Threads with the user
 
@@ -188,7 +175,7 @@ When the user says the branch was updated ("review update", "schau nochmal drüb
      finding, and for new problems introduced by the fixes.
 3. Report as a table `Finding | Status (behoben / teilweise / offen / neu) | Begründung` – only what changed.
 4. Update the JSON: drop resolved entries, adjust partially resolved ones, add new findings, set
-   `reviewed_commit`/`reviewed_at`, keep `agent`. Then `pruefen` again (not `zeigen`) – the open page refreshes itself.
+   `reviewed_commit`/`reviewed_at`. Then `pruefen` again.
 
 ## When merge-train gets in the way
 

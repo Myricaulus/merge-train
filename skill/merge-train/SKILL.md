@@ -1,14 +1,13 @@
 ---
 name: merge-train
-description: 'Report to and talk with the user in merge-train (the user''s local diff/MR review page) through its CLI. After implementing something, run `merge-train status` in the repo: it shows the branch, its open threads and exactly the commands that make sense now – put open points, decisions and the summary there as rich threads (line ranges, see-also links, side-by-side comparisons), not in the console. Also use when the user says "hör auf merge-train", "hör zu", "ich hab dir in merge-train was geschrieben", "Fragen/Feedback in merge-train", mentions threads/Fäden at code lines or at GitLab comments in merge-train, talks about "Kommentare"/"Nachrichten" written there (merge-train threads, not GitLab discussions), asks to reword a GitLab comment in merge-train, or a prompt says questions are waiting in merge-train. Works with any coding agent that has a shell (Claude Code, Copilot, Cursor …). Reviewing a MR starts with the mr-review skill instead.'
+description: 'Report to and talk with the user in merge-train (the user''s local diff/MR review page) through its CLI. After implementing something, run `merge-train status` in the repo: it shows the branch, its open threads and exactly the commands that make sense now – put open points, decisions and the summary there as rich threads (line ranges, see-also links, side-by-side comparisons), not in the console. Also use when the user says "hör auf merge-train", "hör zu", "ich hab dir in merge-train was geschrieben", "Fragen/Feedback in merge-train", mentions threads/Fäden at code lines or at GitLab comments in merge-train, talks about "Kommentare"/"Nachrichten" written there (merge-train threads, not GitLab discussions), asks to reword a GitLab comment in merge-train, or a prompt says questions are waiting in merge-train. Reviewing a MR starts with the mr-review skill instead.'
 argument-hint: "[MR-URL | gruppe/projekt!42]"
 ---
 
 # merge-train
 
-The user reads your work in merge-train (browser page on `127.0.0.1:8771`): the diff of the branch, with threads at
-code lines. You write there through the CLI `merge-train` (on the PATH). The threads are private between the user
-and you; nothing goes to GitLab.
+The user reads your work in merge-train: the diff of the branch, with threads at code lines. You write there through
+the CLI `merge-train` (on the PATH). The threads are private between the user and you; nothing goes to GitLab.
 
 ## After developing: `merge-train status`
 
@@ -21,16 +20,9 @@ commands that make sense right now:
   summary when an open general thread exists
 - `merge-train agent feedback` – only when the user's messages wait for you
 
-The threads land in the conversation of the branch you work on; merge-train assigns them itself. Don't pass `-p`.
-
-Run `status` when you start and once when a package is done – not after every intermediate correction: `thread`,
-`antworten` and `pruefen` already print what changed.
-If status says the repo is not in merge-train, tell the user (its folder belongs under `projekte` in the config) and
-report in the console until then.
-If status lists "Einrichtung stimmt nicht" (config, missing branches, missing git hooks), fix what is yours to fix
-(in the merge-train repo: `./install.idem.sh`), otherwise tell the user.
-In the clone of someone else's MR with its branch checked out, or as `merge-train status <MR>`, status shows the
-review of that MR instead – that is the mr-review skill's way, and status prints its commands (`-p <MR>`).
+Don't pass `-p`: merge-train assigns the threads to the branch you work on. Run `status` when you start and once
+when a package is done, not after every intermediate correction. In the clone of someone else's MR, status shows
+the review of that MR: then follow the mr-review skill.
 
 What is expected of you: **every open point, every decision you took on your own and the summary go into
 merge-train** – one thread per point at its line, the summary in one general thread per branch. In the console at
@@ -61,14 +53,12 @@ mr-review skill) – the hint is a thread the user turns into a GitLab comment.
 `merge-train agent feedback` shows each thread with file, line, code and history (and marks it as picked up). Answer
 each one with `merge-train agent antworten <id> "…"` – **in the thread, never in the console**. Text from stdin: `-`.
 `--erledigt` only when a request is really done; the user closes the rest.
-The header names the branch (`repo@branch`) and where the lines point: `Branch … · Stand <sha> · Klon <ordner>`,
-with `MR gruppe/projekt!42 · ` in front if the branch has a MR. Without a MR – implement requests there, following the
-repo's AGENTS.md/CLAUDE.md. With a MR – **answer only**, change nothing; read the code at `<sha>` with `git show` if
-the tree is elsewhere. Exception: the user's **own MR** (the last line of `feedback` says "dein eigener MR") –
-implement and commit there, push only on request. A branch has one conversation, MR or not, in every clone and
-worktree. Without an argument `feedback`/`horchen` take the checked-out branch's conversation (plus waggons of
-plugins built from this clone, such as Myrling runs), never other branches of the clone. Another branch: pass
-`repo@branch` or the MR as argument; all branches of the clone (`--klon`) only when the user asks for it.
+The header names the branch and the state the lines point to (`Stand <sha>`). Without a MR in the header: implement
+requests, following the repo's AGENTS.md/CLAUDE.md. With a MR (`MR gruppe/projekt!42 · …`): **answer only**, change
+nothing; read the code at `<sha>` with `git show` if the tree is elsewhere. Exception: the last line says "dein
+eigener MR" – implement and commit there, push only on request. Without an argument `feedback`/`horchen` take the
+checked-out branch; another branch: pass `repo@branch` or the MR; all branches of the clone (`--klon`) only when the
+user asks for it.
 
 **"hör zu", "hör auf merge-train":** start `merge-train agent feedback --horchen` **in the background** (Claude Code:
 Bash `run_in_background`; Copilot: `mode: "async"`) and end your turn. Don't poll it. When it exits with messages,
@@ -90,13 +80,6 @@ the user wants a reply for GitLab, `merge-train agent kommentar <thread-id> "Rep
 **Delete a review comment** only when the user explicitly asks: `merge-train agent kommentar <kommentar-id> --loeschen`
 (ids from `merge-train agent kommentare`), same as "🗑 löschen" on the page. Sending to GitLab stays with the user.
 
-## Say who you are
-
-The second line of `merge-train status` says who merge-train thinks you are. "Agent: Claude (Opus 5.5)" (harness and
-model, read from the harness's session log – Claude Code and Copilot): nothing to do, no `--als`. Only when the line
-says "nicht erkannt" or "ohne Modell" and asks for it: pass `--als "<Model>"` to every writing call (thread,
-antworten, kommentar, zeigen/pruefen, vorfall), always the same string.
-
 ## Commands
 
 One line per command: `completions/merge-train.fish` in the merge-train repo (from this skill:
@@ -107,6 +90,5 @@ One line per command: `completions/merge-train.fish` in the merge-train repo (fr
 A message that sent you the wrong way, this skill not matching the CLI, a workaround you needed: file it once the
 task is unblocked with `merge-train agent vorfall "<title>" --art bug|wunsch -` (stdin: Situation, What happened,
 Assessment, Workaround, Wish). Keep it general: no names, repos, branches, tickets, paths or domain terms from the
-work at hand. It becomes a todo entry where `todo` exists, else a GitHub issue (only if configured), else a file. Tell the user
-in one sentence (with the todo id, issue link or file path). Never submit a file as an issue yourself: the user
-reviews it first.
+work at hand. Tell the user in one sentence what it printed (todo id, issue link or file path). Never submit a file
+as an issue yourself: the user reviews it first.
