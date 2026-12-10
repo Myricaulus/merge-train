@@ -148,10 +148,10 @@ Alles Nötige soll am Wagen selbst erkennbar sein, mehr über Bildchen mit Toolt
 170 × 56 px; Zug und Kompakt-Leiste zeichnen ihn mit demselben Baustein (`wagenZeichnen`).
 
 - **Zeile 1:** links das Bildchen der Branch-Art (feature ✦, bugfix 🐞, chore 🧹 …; ohne Art keins, der Text rückt
-  nach links), dicht daneben „repo · kern“, fett. Zu lang wird hart abgeschnitten, ohne „…“. Rechts ein freies Feld
-  (14 px) für ein späteres Bildchen, bis dahin leer. Das ▾ wandert in Zeile 2.
+  nach links), dicht daneben „repo · kern“, fett, bis zum rechten Rand. Zu lang wird hart abgeschnitten, ohne „…“. Zeile 1 gehört
+  nur dem Branch, weitere Bildchen kommen nicht hinein. Das ▾ wandert in Zeile 2.
 - **Zeile 2:** Bildchen zu je 14 px mit Tooltip: Ort des Remotes, Ticket, MR/PR, 💬 mit Zahl, todo mit Zahl, Stand
-  (✓ fertig, ✓ abgegeben gestrichelt). Ganz rechts ▸ für die Waggon-Karte. Platz für etwa 6 Bildchen.
+  (✓ fertig, ✓ abgegeben gestrichelt). Ganz rechts ▸ für die Waggon-Karte. Platz für etwa 6 Bildchen; weitere Bildchen kommen hierher.
 - **Zeile 3:** der Rot-Grün-Balken, etwa 11 px hoch, darin klein „+n“ und „−n“; die Zahl der Dateien im Tooltip.
 - Der Tooltip des Wagens nennt den vollen Branch-Namen, Repo samt Remote, Dateien und Commits.
 
@@ -170,8 +170,23 @@ Ein Branch-Name trägt Art, Ticket und Kern: `feature/JIRA-1234-fix-login-timeou
   gemeldet. Nichts stürzt ab, auch nicht bei leerem Kern (dann bleibt der volle Name).
 - Gilt für alle Repos gleich.
 
-Noch offen (eigene ZVAPs): Bild und Link des Remotes, Ticket-Bild samt Zustand im Rahmen (offen, in Bearbeitung,
-in Review, geschlossen; kommt aus einem Ticket-Plugin).
+### Remote erkennen
+
+Das erste Bildchen in Zeile 2 zeigt, wo der Branch liegt, und verlinkt dorthin.
+
+- Die Art des Remotes erkennt eine einfache Heuristik am Host von `origin`, gebaut wie die Branch-Arten: Arten und
+  Bildchen im Code (gitlab Fuchs, github Katze, gitea Tasse), in der Einstellung je Art eine Liste von Stücken, die im
+  Host vorkommen, mit Standard `[remote_arten]` `gitlab = ["gitlab"]`, `github = ["github"]`, `gitea = ["gitea"]`;
+  selbst erweiterbar (z. B. `gitea = ["gitea", "git.myrspace.de"]`). Ohne Groß-/Kleinschreibung, längstes Stück gewinnt;
+  dieselbe Zuordnungsfunktion wie bei den Branch-Arten (dort Präfix, hier Teil des Hosts).
+- Unbekannter Host: neutrales Wolken-Bildchen. Kein Remote: Haus.
+- Tooltip: Host/owner/repo. Link auf den Branch: GitHub `/tree/<branch>`, GitLab `/-/tree/<branch>`, Gitea
+  `/src/branch/<branch>`, unbekannt die Startseite des Repos; SSH-URLs (`git@host:owner/repo.git`, `ssh://…`) werden zu
+  https. Kein Netz beim Erkennen.
+- Der Owner steht nicht mehr in Zeile 1, nur im Tooltip.
+
+Noch offen (eigenes ZVAP): Ticket-Bild samt Zustand im Rahmen (offen, in Bearbeitung, in Review, geschlossen; kommt
+aus einem Ticket-Plugin).
 
 ## Bewusst nicht
 
