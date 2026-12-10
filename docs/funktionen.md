@@ -29,7 +29,7 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
   (`branch_ort`), Projekt seines von/bis (`projekt_von`, alle `zweig.py`). Abkürzungen beim Auflösen einer Kennung:
   `ABKUERZUNGEN` (`waggon.py`), dazu `projekt:<name>` (`zweig.py`) und MR-Kennung/-URL (`mr_waggon`, `gitlab.py`).
   Eine Seite für alle: `branch_seite`, Name des Stands `stand_name` (`seite.py`).
-  `branch_wagen` und `branch_wagen_fuer` (`quellen.py`), Vergleich
+  `branch_wagen` und `branch_wagen_fuer` (`quellen.py`; auch Wagen mit offenen Fäden ohne Diff), Vergleich
   für Wagen und Seite aus `branch_refs` (`zweig.py`), Zählung mit `diff_statistik` (`git.py`). Auschecken:
   `mr_auschecken` (erster Besuch),
   `auschecken_versuchen`, `auscheck_hinweis` (`review_gitlab.py`, über `api/stand`), Aktion `auschecken`, `auscheckHinweis`

@@ -385,6 +385,8 @@ def branch_wagen_fuer(w, akte, wurzel, runde, liste):
         wagen = mr_wagen_fuer(w, akte, titel or (akte.get("meta") or {}).get("title", ""), rollen)
     else:
         gs, gs_neu = faeden_zaehlen(w, w.branch)
+        if not (zahlen["dateien"] or runde or gs):
+            return None
         wagen = wagen_eintrag(w.id, None, None, w.url, None, quelle="lokal", gs=gs, gs_neu=gs_neu)
         if not zahlen["dateien"] and runde:
             zahlen = {k: runde[k] for k in ("plus", "minus", "dateien", "commits", "todos", "sha")}
