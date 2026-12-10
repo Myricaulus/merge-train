@@ -294,6 +294,9 @@ def mr_uebernehmen(mr, ordner):
 # Die Liste kommt aus dem Cache. GitLab wird nur im Güterbahnhof („↻ MRs“) gefragt.
 
 MR_LISTE = os.path.join(ORDNER, "mrliste.json")
+# „↻ MRs“ holt die Details (MR-Daten, Entwürfe, Diskussionen) je MR im Hintergrund: nr wächst nach jedem fertigen MR
+# (Branch.zug_nr), laeuft solange noch welche fehlen
+MR_DETAILS = {"nr": 0, "laeuft": False}
 
 
 _ICH = {}  # GitLab-Benutzer-id je Host

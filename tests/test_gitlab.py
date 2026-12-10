@@ -1146,7 +1146,7 @@ def gitlab_test():
         notes.append({"id": 950, "body": "Warum so?", "author": {"id": 2, "name": "Reviewerin"}, "system": False,
                       "resolvable": True, "resolved": False, "position": {"new_path": "App.cs", "new_line": 11}})
         json.dump(notes, open(f"{T}/glab/notes.json", "w"))
-        r = post("/api/gitlab", dict(basis, aktion="mrliste"))
+        r = post("/api/gitlab", dict(basis, aktion="mrliste", warten=1))
         rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
         fremd = [d for d in rv.get("diskussionen", []) if d["text"] == "Warum so?"]
         zw = next(w for w in json.loads(get("/api/zug"))["wagen"] if w["p"] == BR1)
@@ -1349,10 +1349,18 @@ def gitlab_test():
         pruefe(not post("/api/abschliessen", dict(basis2, urteil="weg"))["ok"], "unbekanntes Urteil abgelehnt")
         # Übersicht, Zug, lokal=false
         pruefe("Güterbahnhof" in get("/") and "Demo-Änderung" not in get("/"), "Startseite ohne MR-Liste (lokal = false)")
+        nr = json.loads(get("/api/hud"))["zug"]
         r = post("/api/gitlab", dict(k=k, aktion="mrliste"))
         z = json.loads(get("/api/zug?akt=" + mr))
-        pruefe(r["ok"] and any(w["name"].startswith("!1 demo") and "Demo-Änderung" in w["titel"] for w in z["wagen"]) and z["zeit"],
-               "Güterbahnhof holt die MR-Liste, der Zug kommt danach aus dem Cache")
+        pruefe(r["ok"] and "kommen nach" in r["text"] and any(w["name"].startswith("!1 demo") and "Demo-Änderung" in w["titel"]
+                                                              for w in z["wagen"]) and z["zeit"],
+               "Güterbahnhof holt die MR-Liste und antwortet gleich, der Zug kommt danach aus dem Cache – " + r.get("text", ""))
+        for _ in range(100):  # Details im Hintergrund
+            if not json.loads(get("/api/zug"))["details"]:
+                break
+            time.sleep(0.1)
+        pruefe(not json.loads(get("/api/zug"))["details"] and json.loads(get("/api/hud"))["zug"] != nr,
+               "↻ MRs: Details im Hintergrund fertig, zug_nr gewachsen (offene Seiten ziehen den Zug nach)")
         pruefe(post("/api/gitlab", dict(k=k, aktion="mrdaten", mr=mr))["ok"], "Güterbahnhof holt MR-Daten")
         # Draft-MR als bereit markieren: Knopf nur beim eigenen MR, nimmt das Präfix aus dem Titel
         liste_pfad, mr1 = f"{T}/cache/merge-train/mrliste.json", f"{T}/glab/mr1.json"

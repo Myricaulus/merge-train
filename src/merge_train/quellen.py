@@ -10,7 +10,7 @@ from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlend
 from .akte import (akte_bearbeiten, akte_lesen, akten_sperre, ausstehend, diskussionen_stand, faeden_archivieren,
                    faeden_zaehlen, in_gitlab, notizen_von_anderen, projekt_akte_bearbeiten, review_kommentare, struktur_laden, zeitpunkt,
                    zweig_ordner)
-from .gitlab import (ausgecheckt, eigener_mr, gitlab_klon, liste_waggon, mr_anlegen, mr_index, mr_liste, mr_ref,
+from .gitlab import (MR_DETAILS, MR_LISTE, ausgecheckt, eigener_mr, gitlab_klon, liste_waggon, mr_anlegen, mr_index, mr_liste, mr_ref,
                      mr_uebernehmen, mr_von, mr_waggon, mrs_zum_branch)
 from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
 from .abhaken import abhaken, haken_weg, teil_abgeben
@@ -496,6 +496,15 @@ class Branch(Quelle):
 
     def wagen(self, akt=None):
         return branch_wagen(akt)
+
+    def zug_nr(self):
+        """Wächst mit der MR-Liste (Änderungszeit von mrliste.json, auch wenn eine andere Seite oder Instanz sie geholt
+        hat) und mit jedem MR, dessen Details „↻ MRs“ im Hintergrund nachgezogen hat (MR_DETAILS)."""
+        try:
+            liste = int(os.path.getmtime(MR_LISTE))
+        except OSError:
+            liste = 0
+        return liste + MR_DETAILS["nr"]
 
     def arbeitsstand(self, w):
         """Zeigt die zuletzt gebaute Seite den Arbeitsstand (im Haupt-Klon ausgecheckt)?"""

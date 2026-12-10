@@ -327,7 +327,9 @@ GitLab-Stand) und die MR-Liste für den Zug liegen im Cache. Geholt wird nur:
 - von `merge-train agent pruefen|zeigen` (macht der mr-review-Skill, wenn er den Branch aktualisiert hat) und `merge-train <MR>`,
 - im **Güterbahnhof** links vom Zug: „↻ MRs“ (offene MRs, bei denen ich Reviewer oder Autor bin, dazu je MR MR-Daten,
   Entwürfe und Diskussionen, parallel, ohne die Seiten zu bauen; ebenso die MRs der Projekt-Waggons, solange ihr Stand
-  nicht gemergt oder geschlossen ist) und „↻ MR-Daten“ (dieser MR,
+  nicht gemergt oder geschlossen ist). Neue und weggefallene MRs stehen im Zug, sobald die Liste da ist, auch in den
+  anderen offenen Tabs; die Details kommen im Hintergrund nach („Details kommen …“), das Ergebnis als Meldung. Dazu
+  „↻ MR-Daten“ (dieser MR,
   mit Antworten und Erledigt-Status der veröffentlichten Kommentare),
 - beim eigenen Draft-MR **„✓ als bereit markieren“** neben dem Badge „Draft“: nimmt das Präfix („Draft:“, „[Draft]“,
   „(Draft)“, „WIP:“) aus dem Titel, wie „Mark as ready“ in GitLab, und holt danach die MR-Daten,

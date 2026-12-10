@@ -1,26 +1,28 @@
 // Güterbahnhof: Leitstand-Knöpfe der eingeschalteten Quellen. Der Zug kommt aus /zug.js (gemischt, ohne
 // GitLab-Anfrage); GitLab wird nur auf Knopfdruck gefragt (data-g, auch „⇣ lokal aktualisieren“/„⇡ pushen“ in der Meldung zum
-// abweichenden Stand), danach holt zugHolen den Zug neu bzw. bei neu_laden den neuen Stand (neuHolen). Lokal (data-l):
+// abweichenden Stand), danach holt zugHolen den Zug neu bzw. bei neu_laden den neuen Stand (neuHolen). „↻ MRs“ antwortet
+// nach der Liste; die Details der MRs kommen im Hintergrund nach (zug_nr), das Ergebnis als Meldung (api/stand). Lokal (data-l):
 // zug.js liefert den zuletzt gebauten Zug; baut der Server ihn im Hintergrund neu (nachladen), fragt die Seite ihn
 // noch einmal, sobald er fertig ist. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
 // Braucht von App: waggon, kann, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten), knoepfeEinrichten. Stellt bereit: zugHolen, zugNrPruefen.
 (() => {
   const {waggon} = App;
   const mitGitlab = !!document.querySelector('#bahnhof button[data-g]');
-  function mrZeitZeigen(z) {
+  function mrZeitZeigen(z, details) {
+    // details: „↻ MRs“ holt die Daten der einzelnen MRs noch im Hintergrund (jeder fertige zieht den Zug über zug_nr nach)
     const t = document.getElementById('bhzeit');
-    if (t && mitGitlab) t.textContent = z ? 'MRs vom ' + z : 'MRs noch nicht geholt';
+    if (t && mitGitlab) t.textContent = (z ? 'MRs vom ' + z : 'MRs noch nicht geholt') + (details ? ' · Details kommen …' : '');
   }
   function zugHolen(warten, vorholen) {
     return fetch('/api/zug?akt=' + encodeURIComponent(waggon.id) + (warten ? '&warten=1' : ''))
       .then(r => r.json())
       .then(z => {
         App.zugSetzen(z.wagen || [], vorholen);
-        mrZeitZeigen(z.zeit);
+        mrZeitZeigen(z.zeit, z.details);
       })
       .catch(() => {});
   }
-  mrZeitZeigen((window.MR_ZUG || {}).zeit);
+  mrZeitZeigen((window.MR_ZUG || {}).zeit, (window.MR_ZUG || {}).details);
   if ((window.MR_ZUG || {}).nachladen) zugHolen(true);
   try {
     if (sessionStorage.meldung) {

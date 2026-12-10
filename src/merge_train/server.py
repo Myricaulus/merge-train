@@ -10,7 +10,7 @@ from .web import CSS, FAVICON, ICON, bild
 from .akte import akte_lesen
 from .abhaken import abhaken
 from .beobachter import neue_zeilen, seite_veraltet
-from .gitlab import GitLabFehler, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
+from .gitlab import MR_DETAILS, GitLabFehler, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
@@ -311,7 +311,8 @@ def zug(anfrage):
         wagen = _ZUG["wagen"] if fertig else zug_bauen(akt)
     else:
         wagen = zug_bauen(akt)
-    d = {"wagen": wagen, "zeit": mr_liste()[1] if GITLAB.an() else None, "nachladen": nachladen}
+    d = {"wagen": wagen, "zeit": mr_liste()[1] if GITLAB.an() else None, "nachladen": nachladen,
+         "details": MR_DETAILS["laeuft"]}
     if anfrage.pfad == "api/zug":
         return d
     return Antwort(200, "window.MR_ZUG=" + json.dumps(d, ensure_ascii=False) + ";", "text/javascript; charset=utf-8")
@@ -348,13 +349,14 @@ MELDUNGEN = {}  # Waggon-id → Text für die Glocke, den die nächste Abfrage v
 
 
 def im_hintergrund(waggon, arbeit):
-    """arbeit(waggon) in einem Thread; ihr Text (falls einer) geht über api/stand an die offene Seite."""
+    """arbeit(waggon) in einem Thread; ihr Text (falls einer) geht über api/stand an die offene Seite (ohne waggon: an
+    keine)."""
     def los():
         try:
             text = arbeit(waggon)
         except Exception as e:  # z. B. git nicht erreichbar – die Seite soll trotzdem davon erfahren
             text = f"{arbeit.__name__}: {e}"
-        if text:
+        if text and waggon:
             MELDUNGEN[waggon.id] = text
     threading.Thread(target=los, daemon=True).start()
 
@@ -573,9 +575,10 @@ def api_projekt_einstellen(anfrage):
 
 
 def mr_liste_aktion(anfrage):
-    """„↻ MRs“: die Liste, dann je MR MR-Daten, Entwürfe und Diskussionen (parallel, ohne die Seiten zu bauen). Dazu die
-    MRs der Projekt-Waggons und mit Review-Bericht, die nicht in der Liste stehen (mrs_nachholen): ihr Stand sagt, ob sie gemergt sind."""
-    from concurrent.futures import ThreadPoolExecutor
+    """„↻ MRs“: die Liste (offene Seiten zeigen neue und weggefallene MRs gleich, Branch.zug_nr), dann je MR MR-Daten,
+    Entwürfe und Diskussionen im Hintergrund (parallel, ohne die Seiten zu bauen; jeder fertige MR zieht den Zug nach,
+    das Ergebnis kommt als Meldung an die Seite). Dazu die MRs der Projekt-Waggons und mit Review-Bericht, die nicht in
+    der Liste stehen (mrs_nachholen): ihr Stand sagt, ob sie gemergt sind. warten (Tests): erst antworten, wenn alles da ist."""
     items, _ = mr_liste_holen()
     mrs = []
     for it in items:
@@ -584,7 +587,25 @@ def mr_liste_aktion(anfrage):
         except Fehler:
             pass
     mrs += [mr for mr in mrs_nachholen() if mr not in mrs]
-    name, index = anlass(), mr_index()
+    text, name = f"{len(items)} MR(s) aus GitLab geholt", anlass()
+    if anfrage.daten.get("warten"):
+        return {"ok": True, "text": text + mr_details_holen(mrs, name)}
+    if MR_DETAILS["laeuft"]:
+        return {"ok": True, "text": text + ", Details werden noch geholt"}
+    try:
+        seite = Waggon.aus_id(str(anfrage.daten.get("mr", "")))
+    except Fehler:
+        seite = None
+    MR_DETAILS["laeuft"] = True
+    im_hintergrund(seite, lambda _: text + mr_details_holen(mrs, name))
+    return {"ok": True, "text": text + f", Details von {len(mrs)} MR(s) kommen nach"}
+
+
+def mr_details_holen(mrs, name):
+    """MR-Daten, Entwürfe und Diskussionen je MR (4 parallel, Anlass name fürs Log); nach jedem MR wächst
+    MR_DETAILS["nr"] (zug_nr). Rückgabe: Zeilen für die Meldung (Fehler und Neues je MR)."""
+    from concurrent.futures import ThreadPoolExecutor
+    index = mr_index()
     def holen(mr):
         ANLASS.name = name
         try:
@@ -592,13 +613,20 @@ def mr_liste_aktion(anfrage):
             return mr, mr_gitlab_holen(w), None
         except Fehler as e:
             return mr, [], e
-    with ThreadPoolExecutor(4) as ex:
-        ergebnisse = list(ex.map(holen, mrs))
-    text = f"{len(items)} MR(s) aus GitLab geholt"
+        finally:
+            MR_DETAILS["nr"] += 1
+    MR_DETAILS["laeuft"] = True
+    try:
+        with ThreadPoolExecutor(4) as ex:
+            ergebnisse = list(ex.map(holen, mrs))
+    finally:
+        MR_DETAILS["laeuft"] = False
+        MR_DETAILS["nr"] += 1  # offene Seiten holen den Zug noch einmal: „Details kommen …“ ist vorbei
+    text = ""
     for mr, teile, fehler in ergebnisse:
         if fehler or teile:
             text += f"\n!{mr.iid}: " + (f"Fehler: {fehler}" if fehler else " · ".join(teile))
-    return {"ok": True, "text": text}
+    return text
 
 
 def mr_daten_aktion(anfrage):
