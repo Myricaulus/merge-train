@@ -96,7 +96,7 @@ Abgestellt wird zum Parken, rangiert zum Umsortieren (Schritt 4); deshalb heißt
 
 **Stand (Vorläufer, verstecken):** Die Kupplung ⛓ hinter einem Wagen stellt ihn ab: er fährt nach links weg (noch
 ohne Köf) und fehlt im Zug. Ein Auge als Fenster über dem Tor des Verladegebäudes zählt die abgestellten Wagen;
-offen zeigt es sie als Geisterwagen (grau, gestrichelt) mit „⛓ ankuppeln“. Ändert sich ein abgestellter Wagen von
+offen klappt es die Leiste der abgestellten Wagen auf (6a) mit „⛓ ankuppeln“. Ändert sich ein abgestellter Wagen von
 außen (sein Fingerabdruck, `docs/glossar.md`), kuppelt er von selbst an und kommt von links wieder herein. Die Akte
 merkt sich das Abstellen mit dem Fingerabdruck (`abgestellt`), die Ansicht unten nutzt später dieselben Daten; aus dem
 Auge wird dann das Schild „Abstellgleis“.

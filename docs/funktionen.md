@@ -152,8 +152,10 @@ Abgleich des Klons mit dem GitLab-Stand.
   Abstellgleis: `abstellen`/`ankuppeln` (Route `api/abstellen`), Prüfung je Wagen `abstell_stand` über `wagen_akte` (in
   `alle_wagen` und `offene_wagen`; die Akte nennt `akten_waggon`, bei einem MR ohne MR-Daten die seines Quell-Branches aus
   der MR-Liste, `liste_waggon` in `gitlab.py`), Stand von außen als `fingerabdruck` (Quelle setzt ihn am Wagen, Branches
-  mit `branch_fingerabdruck`, MRs ohne MR-Daten mit `liste_fingerabdruck`, sonst die `fassung`); auf der Seite Kupplung, Geisterwagen und `#auge` in `web/zug.js`
-  (`augeSetzen`, `abstellen`, `ankunft`). Neue Quelle: was sich bei ihr von außen ändert, gehört in ihren Fingerabdruck.
+  mit `branch_fingerabdruck`, MRs ohne MR-Daten mit `liste_fingerabdruck`, sonst die `fassung`); auf der Seite Kupplung, `#auge` und die Leiste `#abstell` in `web/zug.js`
+  (`augeSetzen`, `leisteSetzen`/`leisteFuellen`: neueste Abstellzeit oben, Suche, Repo-Chips ab zwei Repos; `abstellen`, `ankunft`);
+  den Wagen zeichnet `wagenZeichnen` für Zug und Leiste (Klick: `wagenKlick`); `abgestellt` am Wagen ist die Zeit des Abstellens
+  (`abgestellt_setzen` setzt dazu `repo`/`branch`); das Schild „Abstellgleis“ links oben zeichnet `anlageZeichnen` (`web/zeichnungen.js`). Neue Quelle: was sich bei ihr von außen ändert, gehört in ihren Fingerabdruck.
   Was ein Waggon mitführt (Ticket, Anlass): `Frachtbrief` in `FRACHTBRIEFE` (`frachtbrief.py`), auf der Seite über dem
   Diff (Teil `frachtbrief`), am Wagen `frachtbrief_wagen` (aus `alle_wagen`).
 

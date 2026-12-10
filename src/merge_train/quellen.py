@@ -205,8 +205,15 @@ def agent_nachrichten(akte):
 ANKUNFT_S = 600  # so lange zeigt der Zug, dass ein Wagen von selbst angekuppelt hat (die Seite meldet es je Ankunft einmal)
 
 
+def abgestellt_setzen(w, zeit, waggon):
+    """Wagen als abgestellt kennzeichnen: Zeit des Abstellens, dazu repo (Ordnername) und branch für Suche und Filter."""
+    w["abgestellt"] = zeit
+    w["repo"], w["branch"] = (waggon.repo or "").rsplit("/", 1)[-1], waggon.branch
+
+
 def abstell_stand(w, akte, waggon):
-    """Wagen gegen das Abstellgleis prüfen: abgestellt und von außen unverändert → w["abgestellt"]; hat sich etwas
+    """Wagen gegen das Abstellgleis prüfen: abgestellt und von außen unverändert → w["abgestellt"] (Zeit des Abstellens,
+    dazu w["repo"] und w["branch"] für Suche und Filter der Leiste am Auge); hat sich etwas
     geändert, kuppelt er an (in der Akte „angekuppelt“ mit Zeit statt „abgestellt“). Eine Ankunft der letzten
     ANKUNFT_S Sekunden steht als w["angekuppelt"] (Zeit) am Wagen. Setzt w["fingerabdruck"] (der Quelle, sonst die
     fassung) samt Nachrichten des Agenten. Abgestellt, als nur die MR-Liste den MR kannte (liste_fingerabdruck), und mit
@@ -221,7 +228,7 @@ def abstell_stand(w, akte, waggon):
             if a.get("abgestellt") == ab:
                 a["abgestellt"] = ab = dict(ab, fingerabdruck=w["fingerabdruck"])
     if ab and ab.get("fingerabdruck") == w["fingerabdruck"]:
-        w["abgestellt"] = True
+        abgestellt_setzen(w, ab.get("zeit") or True, waggon)
         return
     if ab:
         ankunft = jetzt()
@@ -235,12 +242,15 @@ def abstell_stand(w, akte, waggon):
 
 
 def abstellen(waggon, fingerabdruck_jetzt):
-    """Wagen aufs Abstellgleis: mit dem Fingerabdruck, den die Seite zuletzt bekam (was der Nutzer gesehen hat)."""
+    """Wagen aufs Abstellgleis: mit dem Fingerabdruck, den die Seite zuletzt bekam (was der Nutzer gesehen hat). Gibt die
+    Zeit des Abstellens zurück."""
     if not isinstance(fingerabdruck_jetzt, str) or not re.fullmatch(r"[0-9a-f]{12}", fingerabdruck_jetzt):
         raise Ungueltig("Fingerabdruck fehlt – Seite neu laden")
     with akte_bearbeiten(waggon) as akte:
-        akte["abgestellt"] = {"fingerabdruck": fingerabdruck_jetzt, "zeit": jetzt()}
+        zeit = jetzt()
+        akte["abgestellt"] = {"fingerabdruck": fingerabdruck_jetzt, "zeit": zeit}
         akte.pop("angekuppelt", None)
+    return zeit
 
 
 def ankuppeln(waggon):

@@ -719,20 +719,29 @@ def teil_abkuppeln(b, f):
 
 
 def teil_auge(b, f):
-    """Auge auf: der abgestellte Wagen steht als Geist im Zug, Auge zu: weg; „ankuppeln“ am Geist holt ihn zurück, das
-    Auge verschwindet."""
+    """Auge auf: die Leiste zeigt den abgestellten Wagen (nicht im Zug), die Suche filtert sofort (Treffer, kein Treffer
+    mit Hinweis), Auge zu: Leiste weg; „ankuppeln“ in der Leiste holt den Wagen zurück, Leiste und Auge verschwinden."""
     abstellen(b, f)
     try:
         seite(b, f)
         b.warten_bis("!document.getElementById('auge').hidden && !document.querySelector('#zug .wg.akt')")
+        assert b.js("!document.getElementById('abstell')"), "Leiste ist ohne Klick offen"
         b.klicken("#auge")
-        b.warten_bis("document.querySelector('#zug .wg.akt.geist .ankuppeln')")
+        b.warten_bis("document.querySelector('#abstell .wg.akt .ankuppeln')")
+        assert b.js("!document.querySelector('#zug .wg.akt')"), "abgestellter Wagen steht im Zug"
+        b.js("(() => { const i = document.querySelector('#abstell input'); i.value = 'gibt-es-nicht-xyz'; "
+             "i.dispatchEvent(new Event('input')); })()")
+        b.warten_bis("!document.querySelector('#abstell .wg') && document.querySelector('#abstell .leer')")
+        b.js("(() => { const i = document.querySelector('#abstell input'); i.value = ''; "
+             "i.dispatchEvent(new Event('input')); })()")
+        b.warten_bis("document.querySelector('#abstell .wg.akt')")
         b.klicken("#auge")
-        b.warten_bis("!document.querySelector('#zug .wg.geist')")
+        b.warten_bis("!document.getElementById('abstell')")
         b.klicken("#auge")
-        b.warten_bis("document.querySelector('#zug .wg.akt.geist .ankuppeln')")
-        b.klicken("#zug .wg.akt.geist .ankuppeln")
-        b.warten_bis("document.querySelector('#zug .wg.akt:not(.geist)') && document.getElementById('auge').hidden")
+        b.warten_bis("document.querySelector('#abstell .wg.akt .ankuppeln')")
+        b.klicken("#abstell .wg.akt .ankuppeln")
+        b.warten_bis("document.querySelector('#zug .wg.akt') && document.getElementById('auge').hidden"
+                     " && !document.getElementById('abstell')")
         assert not eigener_wagen(b, f).get("abgestellt"), "Server hat den Wagen nicht angekuppelt"
     finally:
         abstellen(b, f, False)
@@ -750,7 +759,7 @@ def teil_ankuppeln(b, f):
         open(os.path.join(f.repo, datei), "a").write("# von außen\n" if datei.endswith(".py") else "// von außen\n")
         git(f.repo, "commit", "-qam", "von außen")
         b.js("App.zugHolen()")
-        b.warten_bis("document.querySelector('#zug .wg.akt:not(.geist)') && document.getElementById('auge').hidden"
+        b.warten_bis("document.querySelector('#zug .wg.akt') && document.getElementById('auge').hidden"
                      " && (localStorage.ankunft || '').includes(App.waggon.id)", timeout=15)  # gemeldet (Meldung wechselt)
         assert b.js("window.ohneNeuladen === 1"), "Seite wurde neu geladen"
     finally:

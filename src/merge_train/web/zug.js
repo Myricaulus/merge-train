@@ -8,13 +8,17 @@
 // Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
 // Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
 // Abstellgleis: die Kupplung ⛓ hinter einem Wagen stellt ihn ab (api/abstellen), er fährt nach links weg; das Auge im
-// Gebäude (#auge, mit Zahl) zeigt abgestellte als Geisterwagen mit „ankuppeln“. Ändert sich ein abgestellter von außen,
+// Gebäude (#auge, mit Zahl) klappt die Leiste der abgestellten Wagen auf (neueste oben, Suche, Repo-Chips, je Wagen
+// „ankuppeln“; gezeichnet mit wagenZeichnen wie im Zug). Ändert sich ein abgestellter von außen,
 // kuppelt der Server ihn an (Feld angekuppelt) und er kommt von links wieder herein.
 (() => {
   const {waggon, el} = App;
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
   let vornWagen = null; // p des neu angemeldeten Wagens, der blinkt (nachVorn)
-  let augeAuf = false; // Auge offen: abgestellte Wagen stehen als Geister im Zug
+  let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
+  let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
+  let leisteSuche = '',
+    leisteRepo = ''; // Suchtext und gewählter Repo-Filter der Leiste
   const esc = t =>
     String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   // Kopfhörer: alle .hoerer[data-tut] (Waggons, HUD) wechselt ein Takt. hoert → meist 🎧, ab und zu Freizeit oder
@@ -49,7 +53,7 @@
   let hoererStand = {}; // Kennung → {wer, tut}
   const kennung = w => w.p; // Kennung des Waggons (repo@branch, <art>:… aus einem Plugin, MR ohne MR-Daten: host/gruppe/projekt/42)
   function hoererSetzen() {
-    document.querySelectorAll('#zug .hoerer-g').forEach(g => {
+    document.querySelectorAll('#zug .hoerer-g, #abstell .hoerer-g').forEach(g => {
       const w = zugWagen[+g.dataset.i],
         z = w && hoererStand[kennung(w)],
         t = g.querySelector('.hoerer');
@@ -80,20 +84,110 @@
     const offen = zugWagen.filter(w => w.status === 'offen' && !w.abgegeben && !w.abgestellt && w.p !== waggon.projekt);
     return offen.find(w => zugWagen.indexOf(w) > i) || offen[0] || null;
   }
+  const W = 170,
+    H = 56,
+    G = 14;
+  /** Ein Wagen als SVG-Text mit linker Kante x und Oberkante y (i: Platz in zugWagen); gemeinsam für den Zug und die
+   * Leiste am Auge (liste: statt der Kupplung „ankuppeln“). */
+  function wagenZeichnen(w, i, x, y, liste) {
+    const akt = w.p === waggon.projekt,
+      vorn = w.p === vornWagen,
+      f = w.status === 'fertig',
+      mr = w.quelle && w.quelle !== 'lokal',
+      fehlt = w.status === 'fehlt',
+      nmax = mr ? 23 : 20; // lokal: Platz für „▾“
+    const nm = w.name || w.p,
+      name = esc(nm.length > nmax ? nm.slice(0, nmax - 1) + '…' : nm),
+      ges = Math.max(1, w.plus + w.minus),
+      bp = Math.round(((W - 20) * w.plus) / ges);
+    const todos = w.todos || [],
+      marke = esc(
+        w.marke ||
+          (f
+            ? '✓ fertig'
+            : w.abgegeben
+              ? '✓ abgegeben'
+              : w.gs_neu
+              ? '💬 ' + w.gs_neu + ' neu'
+              : w.gs
+                ? '💬 ' + w.gs
+                : todos.length
+                  ? '● todo ' + todos.length
+                  : '● offen')
+      );
+    const titel = esc(
+      w.titel ||
+        `${w.p}: +${w.plus} −${w.minus}, ${w.dateien} Datei(en), ${w.commits} Commit(s)` +
+          (todos.length ? '\ntodos: ' + todos.join(', ') : '')
+    );
+    const zmax = Math.max(6, 24 - marke.length);
+    const z2 =
+      w.zeile2 != null
+        ? `<tspan class="klein">${esc(w.zeile2.length > zmax ? w.zeile2.slice(0, zmax - 1) + '…' : w.zeile2)}</tspan>`
+        : `<tspan class="tp">+${w.plus}</tspan> <tspan class="tm">−${w.minus}</tspan> ` +
+          `<tspan class="klein">${w.dateien} Dat.</tspan>`;
+    const balken =
+      w.plus + w.minus > 0
+        ? `<rect x="${x + 10}" y="${y + 43}" width="${bp}" height="4" class="tp"/>` +
+          `<rect x="${x + 10 + bp}" y="${y + 43}" width="${W - 20 - bp}" height="4" class="tm"/>`
+        : '';
+    const klassen =
+      `wg ${akt ? 'akt' : ''} ${vorn ? 'vorn' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
+      `${fehlt ? 'fehlt' : ''}`;
+    // Kupplung hinter dem Wagen (zur Lok hin): abstellen; in der Leiste am Auge steht stattdessen „ankuppeln“
+    const kupplung = liste
+      ? `<g class="ankuppeln"><title>wieder in den Zug</title><rect x="${x + W / 2 - 42}" y="${y + 23}" width="84"
+   height="20" rx="4"/><text x="${x + W / 2}" y="${y + 37}" text-anchor="middle">⛓ ankuppeln</text></g>`
+      : !w.fingerabdruck // ohne: keine Akte (etwa ein MR ohne MR-Daten, dessen Branch die Liste nicht nennt)
+        ? ''
+        : `<g class="kupplung"><title>abkuppeln: aufs Abstellgleis – der Wagen verschwindet, bis sich von außen etwas an ihm
+ändert (Commits, MR, Diskussionen, Antwort des Agenten)</title><circle cx="${x + W + G / 2}" cy="${y + H - 8}" r="7"/>
+   <text x="${x + W + G / 2}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`;
+    const auf = mr
+      ? ''
+      : `<g class="auf"><rect x="${x + W - 26}" y="${y + 2}" width="24" height="22" rx="4"/>` +
+        `<text x="${x + W - 14}" y="${y + 18}" text-anchor="middle">▾</text></g>`;
+    const fa = w.fuellung && !f ? Math.min(1, w.fuellung.anteil) : 0, // Füllung aus den abgehakten Dateien
+      fh = fa ? Math.max(2, Math.round((H - 3) * fa)) : 0,
+      fuell = fh
+        ? `<rect class="fuell" x="${x + 1.5}" y="${y + H - 1.5 - fh}" width="${W - 3}" height="${fh}" rx="3.5"/>`
+        : '';
+    return `<g class="${klassen}" data-i="${i}"><title>${titel}${
+      fa ? esc(`\nabgehakt: ${w.fuellung.fertig} von ${w.fuellung.dateien} Dateien (${Math.round(fa * 100)} %)`) : ''
+    }</title>
+ <rect class="kasten" x="${x}" y="${y}" width="${W}" height="${H}" rx="5"/>${fuell}
+ <text x="${x + 10}" y="${y + 17}" font-weight="600">${name}</text>
+ <text x="${x + 10}" y="${y + 35}">${z2}</text>
+ <text x="${x + W - 10}" y="${y + 35}" text-anchor="end" class="marke ${f || w.abgegeben ? 'mf' : 'mo'}">${marke}</text>
+ ${balken}${auf}
+ <g class="hoerer-g" data-i="${i}"><title></title><text class="hoerer" data-versatz="${(i * 3.7) % 9}"
+   x="${x + W - 16}" y="${y - 5}" text-anchor="middle"></text></g>
+ <circle cx="${x + 24}" cy="${y + H + 4}" r="6" class="rad"/>
+ <circle cx="${x + W - 24}" cy="${y + H + 4}" r="6" class="rad"/>
+ <line x1="${x + W}" y1="${y + H - 8}" x2="${x + W + G}" y2="${y + H - 8}" class="rad"
+   stroke="currentColor" stroke-width="2"/>${kupplung}</g>`;
+  }
+  /** Klick auf einen gezeichneten Wagen (Zug und Leiste). */
+  function wagenKlick(g, e) {
+    const w = zugWagen[+g.dataset.i];
+    if (!w) return;
+    if (e.target.closest('.kupplung')) return abstellen(w, g);
+    if (e.target.closest('.ankuppeln')) return ankuppeln(w);
+    if (e.target.closest('.auf') || w.status === 'fehlt') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
+    if (w.p !== waggon.projekt && (w.status === 'offen' || (w.quelle && w.quelle !== 'lokal')))
+      location.href = w.datei;
+  }
   function zugZeichnen() {
     const box = document.getElementById('zug');
     if (!box) return;
     box.innerHTML = '';
     augeSetzen();
-    const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => augeAuf || !w.abgestellt);
+    const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => !w.abgestellt);
     if (!zugWagen.length) {
       App.anlageZeichnen();
       return;
     } // leer: altes Bild weg (sonst zeigen dessen Waggons ins Leere)
-    const W = 170,
-      H = 56,
-      G = 14,
-      y = 22,
+    const y = 22,
       LW = 200,
       yr = y + H + 10,
       ns = 'http://www.w3.org/2000/svg';
@@ -103,99 +197,13 @@
     svg.setAttribute('height', yr + 4);
     let s = `<line x1="0" y1="${yr}" x2="${breite}" y2="${yr}" class="schiene"/>`;
     zeigen.forEach(([w, i], platz) => {
-      const x = 4 + platz * (W + G),
-        akt = w.p === waggon.projekt,
-        vorn = w.p === vornWagen,
-        f = w.status === 'fertig',
-        mr = w.quelle && w.quelle !== 'lokal',
-        fehlt = w.status === 'fehlt',
-        nmax = mr ? 23 : 20; // lokal: Platz für „▾“
-      const nm = w.name || w.p,
-        name = esc(nm.length > nmax ? nm.slice(0, nmax - 1) + '…' : nm),
-        ges = Math.max(1, w.plus + w.minus),
-        bp = Math.round(((W - 20) * w.plus) / ges);
-      const todos = w.todos || [],
-        marke = esc(
-          w.marke ||
-            (f
-              ? '✓ fertig'
-              : w.abgegeben
-                ? '✓ abgegeben'
-                : w.gs_neu
-                ? '💬 ' + w.gs_neu + ' neu'
-                : w.gs
-                  ? '💬 ' + w.gs
-                  : todos.length
-                    ? '● todo ' + todos.length
-                    : '● offen')
-        );
-      const titel = esc(
-        w.titel ||
-          `${w.p}: +${w.plus} −${w.minus}, ${w.dateien} Datei(en), ${w.commits} Commit(s)` +
-            (todos.length ? '\ntodos: ' + todos.join(', ') : '')
-      );
-      const zmax = Math.max(6, 24 - marke.length);
-      const z2 =
-        w.zeile2 != null
-          ? `<tspan class="klein">${esc(w.zeile2.length > zmax ? w.zeile2.slice(0, zmax - 1) + '…' : w.zeile2)}</tspan>`
-          : `<tspan class="tp">+${w.plus}</tspan> <tspan class="tm">−${w.minus}</tspan> ` +
-            `<tspan class="klein">${w.dateien} Dat.</tspan>`;
-      const balken =
-        w.plus + w.minus > 0
-          ? `<rect x="${x + 10}" y="${y + 43}" width="${bp}" height="4" class="tp"/>` +
-            `<rect x="${x + 10 + bp}" y="${y + 43}" width="${W - 20 - bp}" height="4" class="tm"/>`
-          : '';
-      const klassen =
-        `wg ${akt ? 'akt' : ''} ${vorn ? 'vorn' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
-        `${fehlt ? 'fehlt' : ''} ${w.abgestellt ? 'geist' : ''}`;
-      // Kupplung hinter dem Wagen (zur Lok hin): abstellen; ein Geist hat stattdessen „ankuppeln“
-      const kupplung = w.abgestellt
-        ? `<g class="ankuppeln"><title>wieder in den Zug</title><rect x="${x + W / 2 - 42}" y="${y + 23}" width="84"
-     height="20" rx="4"/><text x="${x + W / 2}" y="${y + 37}" text-anchor="middle">⛓ ankuppeln</text></g>`
-        : !w.fingerabdruck // ohne: keine Akte (etwa ein MR ohne MR-Daten, dessen Branch die Liste nicht nennt)
-          ? ''
-          : `<g class="kupplung"><title>abkuppeln: aufs Abstellgleis – der Wagen verschwindet, bis sich von außen etwas an ihm
-ändert (Commits, MR, Diskussionen, Antwort des Agenten)</title><circle cx="${x + W + G / 2}" cy="${y + H - 8}" r="7"/>
-     <text x="${x + W + G / 2}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`;
-      const auf = mr
-        ? ''
-        : `<g class="auf"><rect x="${x + W - 26}" y="${y + 2}" width="24" height="22" rx="4"/>` +
-          `<text x="${x + W - 14}" y="${y + 18}" text-anchor="middle">▾</text></g>`;
-      const fa = w.fuellung && !f ? Math.min(1, w.fuellung.anteil) : 0, // Füllung aus den abgehakten Dateien
-        fh = fa ? Math.max(2, Math.round((H - 3) * fa)) : 0,
-        fuell = fh
-          ? `<rect class="fuell" x="${x + 1.5}" y="${y + H - 1.5 - fh}" width="${W - 3}" height="${fh}" rx="3.5"/>`
-          : '';
-      s += `<g class="${klassen}" data-i="${i}"><title>${titel}${
-        fa ? esc(`\nabgehakt: ${w.fuellung.fertig} von ${w.fuellung.dateien} Dateien (${Math.round(fa * 100)} %)`) : ''
-      }</title>
-   <rect class="kasten" x="${x}" y="${y}" width="${W}" height="${H}" rx="5"/>${fuell}
-   <text x="${x + 10}" y="${y + 17}" font-weight="600">${name}</text>
-   <text x="${x + 10}" y="${y + 35}">${z2}</text>
-   <text x="${x + W - 10}" y="${y + 35}" text-anchor="end" class="marke ${f || w.abgegeben ? 'mf' : 'mo'}">${marke}</text>
-   ${balken}${auf}
-   <g class="hoerer-g" data-i="${i}"><title></title><text class="hoerer" data-versatz="${(i * 3.7) % 9}"
-     x="${x + W - 16}" y="${y - 5}" text-anchor="middle"></text></g>
-   <circle cx="${x + 24}" cy="${y + H + 4}" r="6" class="rad"/>
-   <circle cx="${x + W - 24}" cy="${y + H + 4}" r="6" class="rad"/>
-   <line x1="${x + W}" y1="${y + H - 8}" x2="${x + W + G}" y2="${y + H - 8}" class="rad"
-     stroke="currentColor" stroke-width="2"/>${kupplung}</g>`;
+      s += wagenZeichnen(w, i, 4 + platz * (W + G), y, false);
     });
     s += `<g transform="translate(${4 + zeigen.length * (W + G)},${yr - 70})">${App.lokSvg()}</g>`;
     svg.innerHTML = s;
     box.appendChild(svg);
     hoererSetzen();
-    svg.querySelectorAll('.wg').forEach(g =>
-      g.addEventListener('click', e => {
-        const w = zugWagen[+g.dataset.i];
-        if (!w) return;
-        if (e.target.closest('.kupplung')) return abstellen(w, g);
-        if (e.target.closest('.ankuppeln')) return ankuppeln(w);
-        if (e.target.closest('.auf') || w.status === 'fehlt') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
-        if (w.p !== waggon.projekt && (w.status === 'offen' || (w.quelle && w.quelle !== 'lokal')))
-          location.href = w.datei;
-      })
-    ); // MRs auch nach dem Abschließen anklickbar
+    svg.querySelectorAll('.wg').forEach(g => g.addEventListener('click', e => wagenKlick(g, e))); // MRs auch nach dem Abschließen anklickbar
     const cx = App.anlageZeichnen(),
       a = svg.querySelector('.akt') || [...svg.querySelectorAll('.wg')].pop();
     if (cx != null) {
@@ -219,14 +227,71 @@
       auge = el('button', {id: 'auge', type: 'button'});
       auge.addEventListener('click', () => {
         augeAuf = !augeAuf;
-        zugZeichnen();
+        augeSetzen();
       });
       ort.append(auge);
     }
     auge.hidden = !n;
     auge.classList.toggle('auf', augeAuf);
     auge.textContent = (augeAuf ? '👁' : '◉') + ' ' + n;
-    auge.title = `${n} Wagen auf dem Abstellgleis – ${augeAuf ? 'wieder verbergen' : 'als Geister im Zug zeigen'}`;
+    auge.title = `${n} Wagen auf dem Abstellgleis – ${augeAuf ? 'Liste zuklappen' : 'Liste aufklappen'}`;
+    leisteSetzen();
+  }
+  /** Leiste am Auge: auf- und zuklappen; der Rumpf (Suchfeld) bleibt beim Neufüllen stehen, damit das Tippen nicht abreißt. */
+  function leisteSetzen() {
+    if (!augeAuf) {
+      if (leiste) leiste.remove();
+      leiste = null;
+      return;
+    }
+    if (!leiste) {
+      const suche = el('input', {type: 'search', placeholder: 'Suchen: Name, Repo, Branch', 'aria-label': 'Abgestellte Wagen suchen'});
+      suche.value = leisteSuche;
+      suche.addEventListener('input', () => {
+        leisteSuche = suche.value;
+        leisteFuellen();
+      });
+      leiste = el('div', {id: 'abstell'}, suche, el('div', {class: 'chips'}), el('div', {class: 'wagen'}));
+      (document.getElementById('kopf') || document.body).append(leiste);
+    }
+    leisteFuellen();
+  }
+  function repoWaehlen(r) {
+    leisteRepo = r;
+    leisteFuellen();
+  }
+  function leisteFuellen() {
+    const alle = zugWagen.map((w, i) => [w, i]).filter(([w]) => w.abgestellt),
+      repos = [...new Set(alle.map(([w]) => w.repo).filter(Boolean))].sort();
+    if (!repos.includes(leisteRepo)) leisteRepo = '';
+    const chips = leiste.querySelector('.chips');
+    chips.hidden = repos.length < 2;
+    chips.replaceChildren(
+      ...['', ...repos].map(r =>
+        el(
+          'button',
+          {type: 'button', class: r === leisteRepo ? 'an' : '', onclick: () => repoWaehlen(r)},
+          r || 'alle'
+        )
+      )
+    );
+    const q = leisteSuche.trim().toLowerCase(),
+      treffer = alle
+        .filter(([w]) => !leisteRepo || w.repo === leisteRepo)
+        .filter(([w]) => [w.name, w.repo, w.branch, w.p].some(t => String(t || '').toLowerCase().includes(q)))
+        .sort((a, b) => String(b[0].abgestellt).localeCompare(String(a[0].abgestellt))); // neueste Zeit oben
+    const y = 14,
+      box = leiste.querySelector('.wagen'),
+      svgs = treffer.map(([w, i]) => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', W + 8);
+        svg.setAttribute('height', y + H + 14);
+        svg.innerHTML = wagenZeichnen(w, i, 4, y, true);
+        svg.querySelector('.wg').addEventListener('click', e => wagenKlick(svg.querySelector('.wg'), e));
+        return svg;
+      });
+    box.replaceChildren(...(svgs.length ? svgs : [el('p', {class: 'leer'}, 'Kein abgestellter Wagen passt.')]));
+    hoererSetzen();
   }
   function abstellenSenden(w, ab) {
     return fetch('/api/abstellen', {
@@ -237,7 +302,7 @@
       .then(r => r.json())
       .then(d => {
         App.melden(d.ok ? (w.name || w.projekt || w.p) + ': ' + d.text : d.text);
-        return d.ok;
+        return d.ok && d;
       })
       .catch(() => {
         App.melden(App.serverWeg);
@@ -253,7 +318,7 @@
       fill: 'forwards'
     });
     Promise.all([abstellenSenden(w, true), weg.finished]).then(([ok]) => {
-      if (ok) w.abgestellt = true;
+      if (ok) Object.assign(w, {abgestellt: ok.zeit, repo: ok.repo, branch: ok.branch});
       zugZeichnen();
     });
   }

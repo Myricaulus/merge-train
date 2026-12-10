@@ -13,7 +13,7 @@ from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
-from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
+from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, mrs_nachholen, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
@@ -327,16 +327,16 @@ def api_abstellen(anfrage):
     p = str(d.get("p", ""))
     zug = [w for w in _ZUG["wagen"] or [] if w.get("p") == p]
     waggon = next(filter(None, map(akten_waggon, zug)), None) or Waggon.aus_id(p)
-    if d.get("ab"):
-        abstellen(waggon, d.get("fingerabdruck"))
-    else:
+    zeit = abstellen(waggon, d.get("fingerabdruck")) if d.get("ab") else None
+    if not zeit:
         ankuppeln(waggon)
     for w in zug:
-            if d.get("ab"):
-                w["abgestellt"] = True
-            else:
-                w.pop("abgestellt", None)
-    return {"ok": True, "text": "abgestellt – das Auge im Bahnhof zeigt ihn" if d.get("ab") else "angekuppelt"}
+        if zeit:
+            abgestellt_setzen(w, zeit, waggon)
+        else:
+            w.pop("abgestellt", None)
+    return {"ok": True, "zeit": zeit, "repo": (waggon.repo or "").rsplit("/", 1)[-1], "branch": waggon.branch,
+            "text": "abgestellt – das Auge im Bahnhof zeigt ihn" if zeit else "angekuppelt"}
 
 
 @route("GET", "api/review", waggon=True)

@@ -799,8 +799,10 @@ class DiskussionenTest(unittest.TestCase):
             w = {"p": mr.id, "fingerabdruck": branch_fingerabdruck(akte, {"sha": "abc"}, True)}
             abstell_stand(w, akte, mr)
             return w
-        abstellen(mr, wagen()["fingerabdruck"])
+        zeit = abstellen(mr, wagen()["fingerabdruck"])
         self.assertTrue(wagen().get("abgestellt"))
+        self.assertEqual(wagen()["abgestellt"], zeit)  # die Zeit des Abstellens (Sortierung der Leiste am Auge)
+        self.assertEqual((wagen()["repo"], wagen()["branch"]), (mr.repo.rsplit("/", 1)[-1], mr.branch))
         with akte_bearbeiten(mr) as akte:  # eigenes: abhaken, eigene Antwort in GitLab
             akte["fuellung"] = {"anteil": 0.5}
             akte["diskussionen"][0]["antworten"].append({"id": 7, "wer_id": 1})

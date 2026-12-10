@@ -74,6 +74,13 @@
   <path d="M28,${gl} V166 Q92,154 156,166 V${gl} Z" class="bh-tor"/>
   <path d="M28,166 Q92,154 156,166" class="bh-torrand"/>
   <rect x="172" y="143" width="10" height="16" class="bh-tor"/>`;
+    // Schild links oben über der Halle: zeigt nach links zum Abstellgleis (die große Ansicht kommt später), mit Baustellenschild
+    s += `<g class="bh-wegweiser"><title>große Ansicht – kommt noch</title>
+  <rect x="52" y="48" width="4" height="30" class="bh-pfosten"/>
+  <path d="M74,48 V54 M88,48 V54" class="bh-kette"/>
+  <polygon points="81,54 90,70 72,70" class="bh-warn"/><path d="M81,59 V65" class="bh-ausruf"/><circle cx="81" cy="67.6" r="0.9" class="bh-ausrufpunkt"/>
+  <polygon points="8,39 18,30 98,30 98,48 18,48" class="bh-schild"/>
+  <text x="58" y="43" text-anchor="middle" class="bh-schrift">Abstellgleis</text></g>`;
     // Band: aus der Halle schräg hinauf bis zur Mitte, Fachwerkbrücke, Stützen bis zum Boden, Bandkopf mit Schurre über
     // dem Wagen
     const x0 = 180,

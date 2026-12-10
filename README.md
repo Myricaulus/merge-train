@@ -45,8 +45,9 @@ zusätzlich kann (Review, „fertig“), bestimmt seine Quelle. GitLab wird nur 
 Branches (`Branch` in `src/merge_train/quellen.py`), eine andere Art Waggon als weitere `Quelle`.
 
 Ein Waggon, an dem gerade nichts weitergeht, kommt aufs **Abstellgleis**: Die Kupplung ⛓ hinter seinem Wagen stellt ihn
-ab, er fährt aus dem Zug. Das Auge über dem Tor des Verladegebäudes zählt die abgestellten Wagen. Ein Klick zeigt sie
-grau und gestrichelt im Zug, jeweils mit „⛓ ankuppeln“. Ändert sich von außen etwas am Waggon (neue Commits oder
+ab, er fährt aus dem Zug. Das Auge über dem Tor des Verladegebäudes zählt die abgestellten Wagen. Ein Klick klappt links an der Seite eine
+schmale Leiste auf: die abgestellten Wagen, der zuletzt abgestellte oben, mit Suchfeld (Name, Repo, Branch) und ab zwei Repos
+Repo-Chips, an jedem Wagen „⛓ ankuppeln“. Ein Schild „Abstellgleis“ links oben über dem Gebäude kündigt die große Ansicht an. Ändert sich von außen etwas am Waggon (neue Commits oder
 Änderungen im Arbeitsstand, Push oder neuer Stand des MR, Beiträge anderer in GitLab, eine Antwort des Agenten, ein neuer
 Lauf), kuppelt er von selbst wieder an. Das geht auch mit einem MR, dessen MR-Daten noch nicht geholt sind: Abgestellt
 wird sein Branch, und kommen die Daten mit demselben Push, bleibt er abgestellt. Was du selbst auf der Seite tust (abhaken, eigene Kommentare), zählt nicht.
