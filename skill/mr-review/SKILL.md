@@ -13,8 +13,9 @@ copy-ready comments), which merge-train shows in the MR diff. Publishing to GitL
 merge-train is on the PATH (`merge-train agent <befehl> --help`). Format of the review JSON and every output of
 `pruefen`/`zeigen`: `docs/agent-hinweise.md` in the merge-train repo (this skill lives in `skill/mr-review` there,
 so `../../docs/agent-hinweise.md` from this file). Read it once per session before writing the JSON. This skill has
-every command a review needs: don't load the `merge-train` skill as well. Name yourself in the field `agent`; if a
-command fails with "stell dich mit --als vor", pass `--als "<Model>"` (the same string) to every call.
+every command a review needs: don't load the `merge-train` skill as well. Name yourself in the field `agent`. The
+line "Agent: …" of `merge-train status` (step 4) says whether merge-train recognizes you: "nicht erkannt", or several
+sessions of the same harness in parallel → pass `--als "<Model>"` (the same string as `agent`) to every writing call.
 
 **Extending.** A project skill on top of this one supplies what is specific: where the requirements come from
 (step 1), build and test commands (step 3), repo specifics (submodules, branch naming), languages and the file key

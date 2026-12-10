@@ -306,16 +306,16 @@ def gespraech_test(proj, env, k, hol, g):
     pruefe(r["ok"] and "zuhört" in r["text"] and r["todo"] is None, "Gespräch: Session hört zu → kein neuer todo-Eintrag")
     aus, _ = lauscher.communicate(timeout=30)
     pruefe(lauscher.returncode == 0 and "Und warum nicht drei?" in aus and "Weil der Test" in aus, "Gespräch: horchen gibt neue Nachricht samt Verlauf aus")
-    # Nutzer schiebt etwas nach, während der Agent antwortet: antworten lehnt ab, feedback zeigt es
+    # Nutzer schiebt etwas nach, während der Agent antwortet: antworten lehnt ab und zeigt es, dann gilt es als gelesen
     post_l("/api/kommentar", dict(basis, aktion="antworten", id=fid, text="Nachtrag"))
     post_l("/api/gespraech", dict(basis, aktion="senden"))
     r = agent("antworten", fid, "Blind")
-    pruefe(r.returncode == 2 and "Nachtrag" in r.stderr, "Gespräch: antworten lehnt ab, wenn Ungelesenes im Faden liegt")
-    r = agent("feedback")
-    pruefe("Nachtrag" in r.stdout and "Blind" not in r.stdout, "Gespräch: feedback zeigt den Nachtrag")
+    pruefe(r.returncode == 2 and "Nachtrag" in r.stderr and "nichts gesendet" in r.stderr,
+           "Gespräch: antworten lehnt ab, wenn Ungelesenes im Faden liegt, und zeigt es")
     allg = next(x for x in rv["faeden"] if x["id"] != fid)["id"]
     agent("antworten", allg, "Ja.", "--erledigt")
     r = agent("antworten", fid, "Drei wäre zu viel.", "--erledigt")
+    pruefe(r.returncode == 0 and "Blind" not in json.dumps(rv), "Gespräch: nach dem Ablehnen geht die Antwort ohne feedback durch")
     pruefe("nichts mehr offen" in r.stdout and "erledigt t1" in open(env["TODO_LOG"]).read(), "Gespräch: alles beantwortet → todo abgehakt")
     # neuer Commit: Zeile wandert mit
     alte_seite = seiten_schluessel(hol("/proj.html"))
@@ -792,6 +792,14 @@ def mr_gespraech_test(mr, k, basis, struktur):
     pruefe(r.returncode == 0 and "Review MR gruppe/demo!1" in r.stdout and "WARTET AUF DICH" in r.stdout
            and f"agent feedback {BR1}" in r.stdout and "Erwartet:" not in r.stdout,
            "merge-train status im MR-Klon: Review, wartender Faden, feedback mit MR")
+    r2 = sh(sys.executable, SKRIPT, "status", cwd=REPO, env=ohne_agent(genv), check=False)
+    r3 = sh(sys.executable, SKRIPT, "agent", "status", "--als", "Opus Test", cwd=REPO, env=ohne_agent(genv), check=False)
+    pruefe("\nAgent: " in r.stdout and "Agent: nicht erkannt" in r2.stdout and "--als" in r2.stdout.split("Agent:")[1]
+           and "Agent: Opus Test\n" in r3.stdout, f"merge-train status: Zeile „Agent: …“ (erkannt, nicht erkannt, --als) – {r3.stdout[:300]}")
+    r = sh(sys.executable, SKRIPT, "agent", "antworten", "abcd", "--ort", "App.cs:1", "x", env=genv, check=False)
+    r2 = sh(sys.executable, SKRIPT, "agent", "thread", "zwei", "Worte", env=genv, check=False)
+    pruefe(r.returncode == 2 and "Tipp: --ort gibt es nur bei thread" in r.stderr and "Tipp: Text mit Leerzeichen" in r2.stderr,
+           "Aufruffehler: Tipp statt nur usage (--ort bei antworten, Text ohne Anführungszeichen)")
     r = sh(sys.executable, SKRIPT, "agent", "thread", "-p", mr, "Hallo", env=ohne_agent(genv), check=False)
     pruefe(r.returncode == 2 and "--als" in r.stderr, "Agent ohne Namen: thread verlangt --als")
     r = sh(sys.executable, SKRIPT, "agent", "antworten", f["id"][:6], "Sie loggt.", env=ohne_agent(genv), check=False)

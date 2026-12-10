@@ -32,6 +32,20 @@ VORSTELLEN = ('merge-train erkennt nicht, welcher Agent du bist – stell dich m
               'z. B. --als "Sonnet 4.5") oder setze MERGE_TRAIN_AGENT')
 
 
+def agent_zeile(als=None):
+    """Kopfzeile für status: Wer schreibt hier? Nicht erkannt → wie man sich vorstellt; am Harness erkannt → nur der
+    Harness, parallele Sessions desselben Harness unterscheidet erst --als."""
+    try:
+        name = agent_name(als)
+    except Fehler:
+        return ('Agent: nicht erkannt – an thread, antworten, kommentar, zeigen/pruefen und vorfall immer --als "<Modell>" '
+                'anhängen, immer derselbe Text (z. B. --als "Sonnet 4.5")')
+    if als or os.environ.get("MERGE_TRAIN_AGENT"):
+        return f"Agent: {name}"
+    return (f'Agent: {name} (am Harness erkannt, ohne Modell – laufen mehrere {name}-Sessions parallel, jede mit '
+            '--als "<Modell>" unterscheiden)')
+
+
 KLON_HILFE = "alle Gespräche dieses Klons: auch die anderer Branches mit MR (nur auf ausdrückliche Bitte des Nutzers)"
 
 
@@ -564,6 +578,15 @@ def faden_antworten(fid, text, erledigt=False, als=None, ziele=None, siehe=()):
     if len(treffer) > 1:
         raise Fehler(f"{fid} ist nicht eindeutig: " + ", ".join(treffer))
     kid, (waggon, pfad) = next(iter(treffer.items()))
+    with akte_bearbeiten(waggon, pfad=pfad) as akte:  # erst die Nachrichten zeigen, die der Agent noch nicht kennt
+        k = faden_finden(akte, kid)
+        neu = faden_ungelesen(k) if k else []
+        for m in neu:
+            m["abgeholt"] = jetzt()
+    if neu:  # der Nutzer hat inzwischen nachgelegt: nicht blind antworten – jetzt gelesen, der nächste Versuch geht durch
+        raise Fehler(f'In [{kid}] hat der Nutzer {len(neu)} neue Nachricht(en) geschrieben – nichts gesendet. Hier sind sie '
+                     '(gelten jetzt als gelesen); die Antwort darauf abstimmen und nochmal senden:\n' +
+                     "\n".join(f'    Nutzer ({zeit_kurz(m["gesendet"])}): {m["text"]}' for m in neu))
     with akte_bearbeiten(waggon, pfad=pfad) as akte:
         k = faden_finden(akte, kid)
         if not k:
@@ -828,8 +851,28 @@ def befehl_vorfall(o):
     return 0
 
 
+class AgentParser(argparse.ArgumentParser):
+    """Wie argparse, aber ein Aufruffehler nennt den passenden Aufruf: Agenten lesen sonst erst --help (teuer)."""
+
+    def error(self, message):
+        tipp = []
+        if "unrecognized arguments" in message:
+            fremd = message.split(":", 1)[1].split()
+            if "--ort" in fremd and self.prog.endswith(("antworten", "kommentar")):
+                tipp.append("--ort gibt es nur bei thread (neuer Faden); ein bestehender Faden behält seinen Ort, weitere "
+                            "Stellen mit --siehe <pfad>:<von>-<bis>")
+            elif "--als" in fremd:
+                tipp.append("--als kennt dieser Befehl nicht – weglassen, er schreibt nichts")
+            elif any(not w.startswith("-") for w in fremd):
+                tipp.append('Text mit Leerzeichen in Anführungszeichen setzen ("…") oder von stdin lesen: '
+                            f"{self.prog} … - <<'EOF' … EOF")
+        if tipp:
+            message += "\nTipp: " + " · ".join(tipp)
+        super().error(message)
+
+
 def agent_parser():
-    ap = argparse.ArgumentParser(prog="merge-train agent",
+    ap = AgentParser(prog="merge-train agent",
                                  description="Agent-Hinweise (tasks/<KEY>-review-markers.json) einem GitLab-MR zuordnen und anzeigen; "
                                              "Gespräch mit dem Nutzer (feedback, antworten, horchen) – lokal und zu MRs")
     sub = ap.add_subparsers(dest="befehl")
@@ -852,6 +895,7 @@ def agent_parser():
                                    "Entwicklung offene Punkte als Threads anlegen bzw. an bestehende anhängen. Liest nur, "
                                    "markiert nichts als abgeholt.")
     p.add_argument("projekt", nargs="?", help="Projektordner, Name oder MR (Standard: aktuelles Repo)")
+    p.add_argument("--als", help="wer du bist (Modell), falls nicht erkannt – die Kopfzeile sagt es")
     p.set_defaults(aufruf=befehl_status)
     p = sub.add_parser("feedback", help="Gespräch: Fragen/Feedback des Nutzers abholen",
                        description=gespraech + "Fäden ausgeben, die auf eine Antwort warten (markiert sie als abgeholt)")
@@ -1037,12 +1081,13 @@ def einrichtung_teile(wurzel, zweige=True):
     return ["Einrichtung stimmt nicht (beheben, wenn es deine ist, sonst dem Nutzer sagen):"] + [f"  - {m}" for m in maengel]
 
 
-def status_review(w):
+def status_review(w, als=None):
     """status im Review eines MR: Stand des Klons, was am MR schon kommentiert ist, Review-JSON, Fäden, nächste Schritte."""
     wurzel, head = quelle(w).ort(w)
     branch = quelle(w).branch(w)
     mr = mr_von(akte_lesen(w))
-    teile = [f"merge-train status · Review MR {mr.name} · Branch {branch} · Stand {head[:8]} · Klon {kurzpfad(wurzel)}"]
+    teile = [f"merge-train status · Review MR {mr.name} · Branch {branch} · Stand {head[:8]} · Klon {kurzpfad(wurzel)}",
+             agent_zeile(als)]
     jetzt_head = (git(wurzel, "rev-parse", "HEAD", check=False) or "").strip()
     if jetzt_head != head:
         teile.append(f"Achtung: der Klon steht nicht auf dem MR-Stand – {branch} auschecken und vorspulen (mr-review, Schritt 2)")
@@ -1072,7 +1117,7 @@ def status_review(w):
     return "\n".join(teile + liste)
 
 
-def status_ausgeben(name=None):
+def status_ausgeben(name=None, als=None):
     """merge-train status, der Einstieg des Agenten: Entwicklung (Branch, Änderungen gegen von, offene Fäden und nur
     die Befehle, die jetzt Sinn ergeben) oder Review eines MR (status_review). Liest nur."""
     try:
@@ -1082,7 +1127,7 @@ def status_ausgeben(name=None):
                 f"{kurzpfad(KONFIG_DATEI)} eintragen (gilt ohne Neustart), bis dahin in der Konsole berichten.")
     mr = review_ziel(ziele)
     if mr:
-        return status_review(mr)
+        return status_review(mr, als)
     lokal = entwicklung_ziel(ziele)  # Branch ohne MR oder eigener MR
     if not lokal:
         return "merge-train status: lokaler Modus aus (lokal = false in der Einstellung) – im Review: merge-train status <MR>"
@@ -1095,7 +1140,7 @@ def status_ausgeben(name=None):
     offen = len([z for z in git(wurzel, "status", "--porcelain", "--ignore-submodules=dirty").splitlines() if z.strip()])
     aend = (f'+{st["plus"]} −{st["minus"]} in {st["dateien"]} Datei(en) gegen {von}' if st["dateien"] else f"keine Änderungen gegen {von}")
     aend += f", {offen} Datei(en) nicht committet" if offen else ""
-    teile = [f"merge-train status · {lokal.name} · Branch {branch} · {aend}", ""] + (einrichtung + [""] if einrichtung else [])
+    teile = [f"merge-train status · {lokal.name} · Branch {branch} · {aend}", agent_zeile(als), ""] + (einrichtung + [""] if einrichtung else [])
     faeden = offene_faeden(lokal, branch)
     hinweise, liste = faeden_teile(faeden, "merge-train agent feedback")
     teile += hinweise
@@ -1114,7 +1159,7 @@ def status_ausgeben(name=None):
 
 
 def befehl_status(o):
-    print(status_ausgeben(o.projekt)); return 0
+    print(status_ausgeben(o.projekt, o.als)); return 0
 
 
 def befehl_feedback(o):
@@ -1294,7 +1339,8 @@ def befehl_hinweise(o):
         ort = f'{h["path"]}:{h["zeile"]}' if h["zeile"] else (h["path"] or "-")
         befund, fehlt = hinweis_befund(h, geaendert)
         schlecht += fehlt
-        print(f'{h["finding"]:<5} {ort:<60} {befund}')
+        titel = (h.get("title") or "")[:50]
+        print(f'{h["finding"]:<5} {ort:<60} {befund}' + (f" · {titel}" if titel else ""))
         for s in h["see_also"]:
             if s["problem"]:
                 print(f'{"":<5}   siehe auch {s["path"] or "-"}: FEHLT: {s["problem"]}'); schlecht += 1
