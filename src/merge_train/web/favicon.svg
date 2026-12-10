@@ -1,12 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<rect x="0" y="0" width="64" height="64" rx="12" fill="#0969da"/>
-<circle cx="15" cy="12" r="5" fill="#fff" opacity=".55"/><circle cx="24" cy="8" r="3.5" fill="#fff" opacity=".4"/>
-<rect x="11" y="16" width="9" height="12" rx="1.5" fill="#fff"/>
-<rect x="8" y="27" width="34" height="15" rx="3" fill="#fff"/>
-<rect x="33" y="15" width="17" height="27" rx="3" fill="#fff"/>
-<rect x="37" y="19" width="9" height="8" rx="1.5" fill="#0969da"/>
-<path d="M42 42h12l-4 6H42z" fill="#fff"/>
-<circle cx="17" cy="46" r="6" fill="#ffd33d" stroke="#0969da" stroke-width="2.5"/>
-<circle cx="35" cy="46" r="6" fill="#ffd33d" stroke="#0969da" stroke-width="2.5"/>
-<rect x="4" y="54" width="56" height="3" rx="1.5" fill="#fff" opacity=".8"/>
+<!-- die Lok des Zugs (lokSvg in zeichnungen.js: S 3/6, Fahrtrichtung rechts) als Umriss in Beerenlila auf MyrSpace-Neongrün: bei 16 px kontrastreich und zwischen blauen Icons (Jira, GitLab) sofort zu finden -->
+<rect width="64" height="64" rx="12" fill="#86f08a"/>
+<circle cx="31" cy="8" r="4" fill="#2f2552" opacity=".55"/><circle cx="22" cy="6" r="4.5" fill="#2f2552" opacity=".4"/>
+<rect x="4" y="12" width="19" height="5" rx="1.5" fill="#2f2552"/>
+<rect x="6" y="15" width="15" height="27" fill="#2f2552"/>
+<rect x="10" y="19" width="7" height="8" rx="1" fill="#86f08a"/>
+<rect x="18" y="24" width="36" height="17" rx="8" fill="#2f2552"/>
+<rect x="28" y="18" width="9" height="9" rx="4" fill="#2f2552"/>
+<rect x="42" y="13" width="7" height="13" fill="#2f2552"/>
+<rect x="40" y="10" width="11" height="4" rx="1" fill="#2f2552"/>
+<path d="M50 24h3l9 8.5-9 8.5h-3z" fill="#2f2552"/>
+<rect x="3" y="40" width="58" height="4" fill="#2f2552"/>
+<circle cx="11.5" cy="50" r="6.3" fill="#2f2552"/><circle cx="11.5" cy="50" r="3" fill="#86f08a"/>
+<circle cx="25.5" cy="50" r="6.3" fill="#2f2552"/><circle cx="25.5" cy="50" r="3" fill="#86f08a"/>
+<circle cx="39.5" cy="50" r="6.3" fill="#2f2552"/><circle cx="39.5" cy="50" r="3" fill="#86f08a"/>
+<circle cx="53.5" cy="50" r="6.3" fill="#2f2552"/><circle cx="53.5" cy="50" r="3" fill="#86f08a"/>
+<rect x="2" y="58" width="60" height="3.5" rx="1.5" fill="#2f2552"/>
 </svg>
