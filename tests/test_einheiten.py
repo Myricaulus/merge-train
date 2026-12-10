@@ -1539,6 +1539,52 @@ class TicketSystemTest(unittest.TestCase):
         self.assertEqual(ticket_felder({"remote_art": "gitlab"}), {"remote_art": "gitlab"})
 
 
+class WagenOrtTest(unittest.TestCase):
+    """ort, ort_pfad, geaendert, neu eines Wagens (zweig.wagen_ort) in einem Temp-Repo mit Worktree."""
+
+    def test_orte_und_arbeitsstand(self):
+        from unittest.mock import patch
+        from merge_train import git as g, einstellungen as e
+        from merge_train.zweig import wagen_ort
+        w = os.path.realpath(f"{tempfile.mkdtemp(dir=T)}/ortdemo")
+        wt = f"{w}-wt"
+        def sh(*a, ordner=w):
+            return subprocess.run(["git", "-C", ordner, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                  capture_output=True, text=True, check=True).stdout
+        os.makedirs(w)
+        sh("init", "-q", "-b", "main")
+        sh("commit", "-qm", "Basis", "--allow-empty")
+        sh("branch", "nur-lokal")
+        sh("branch", "im-worktree")
+        sh("worktree", "add", "-q", wt, "im-worktree")
+        akte = {}
+        g._KLONE.clear()
+        with patch.object(g, "PROJEKTE_LISTE", [w]), patch.dict(e.KONF, lokal=True, zweige={}):
+            def ort(branch, zwischen=None):
+                return wagen_ort(Waggon("ortdemo", branch), akte, {} if zwischen is None else zwischen)
+            self.assertEqual(ort("main"), {"ort": "ausgecheckt", "ort_pfad": w, "geaendert": 0, "neu": 0})
+            self.assertEqual(ort("nur-lokal"), {"ort": "lokal", "ort_pfad": None, "geaendert": 0, "neu": 0})
+            self.assertEqual(ort("gibt-es-nicht")["ort"], "fern")
+            self.assertEqual(ort("im-worktree"), {"ort": "ausgecheckt", "ort_pfad": os.path.realpath(wt), "geaendert": 0, "neu": 0})
+            schreiben(f"{w}/neu.txt", "x\n")
+            schreiben(f"{w}/a.txt", "x\n")
+            sh("add", "a.txt")
+            schreiben(f"{wt}/b.txt", "x\n")
+            zwischen = {}
+            self.assertEqual((ort("main", zwischen)["geaendert"], ort("main", zwischen)["neu"]), (1, 1))
+            self.assertEqual((ort("im-worktree")["geaendert"], ort("im-worktree")["neu"]), (0, 1))
+            self.assertEqual(ort("nur-lokal")["neu"], 0)  # Arbeitsstand nur beim ausgecheckten
+            self.assertEqual(list(zwischen["status"]), [w])  # je Klon einmal gelesen
+            # der Arbeitsstand zählt nicht in den Fingerabdruck
+            from merge_train.quellen import branch_fingerabdruck
+            zahlen = {"sha": "abc", "plus": 1, "minus": 2, "dateien": 3}
+            self.assertEqual(branch_fingerabdruck({}, zahlen, False), branch_fingerabdruck({}, dict(zahlen), False))
+        # kein Klon: fern, kein Absturz
+        g._KLONE.clear()
+        with patch.object(g, "PROJEKTE_LISTE", []), patch.dict(e.KONF, lokal=True, zweige={}):
+            self.assertEqual(wagen_ort(Waggon("kein/klon", "x"), {}, {})["ort"], "fern")
+
+
 class RemoteZerlegenTest(unittest.TestCase):
     def r(self, url, branch="feature/x", gitlab=False):
         from merge_train.waggon import remote_zerlegen

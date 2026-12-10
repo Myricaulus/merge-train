@@ -12,7 +12,7 @@ from .akte import (akte_bearbeiten, akte_lesen, akten_sperre, ausstehend, diskus
                    zweig_ordner)
 from .gitlab import (MR_DETAILS, MR_LISTE, ausgecheckt, eigener_mr, gitlab_klon, liste_waggon, mr_anlegen, mr_index, mr_liste, mr_ref,
                      mr_uebernehmen, mr_von, mr_waggon, mrs_zum_branch)
-from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon
+from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon, wagen_ort
 from .abhaken import abhaken, haken_weg, teil_abgeben
 from .seite import branch_seite
 from .beobachter import repo_bewegt
@@ -289,7 +289,7 @@ def mrs_nachholen():
 
 
 def mr_wagen_fuer(w, akte, titel, rollen=()):
-    """Anzeige der MR-Schicht: Marke und Titel aus Diskussionen, Kommentaren und Fäden; ⎇ für ausgecheckt; ein
+    """Anzeige der MR-Schicht: Marke und Titel aus Diskussionen, Kommentaren und Fäden; ein
     gemergter oder geschlossener MR (MR_ENDE) ist fertig und sagt es."""
     mr = mr_von(akte)
     meta = akte.get("meta") or {}
@@ -322,9 +322,9 @@ def mr_wagen_fuer(w, akte, titel, rollen=()):
         f"{ds['erledigt']} erledigt" if ds["erledigt"] else "",
         f"{gesendet} Entwurf/Entwürfe in GitLab" if gesendet else "",
         f"{n} eigene Kommentare" if n else "", faeden_text(gs, gs_neu)) if t)
-    return wagen_eintrag(w.id, f'!{mr.iid} {kurz}' + (" ⎇" if aus else ""),
+    return wagen_eintrag(w.id, f'!{mr.iid} {kurz}',
                         f'{mr.name}: {titel}' + (f"\n{stand}" if stand else ""), w.url, marke, zeile2=titel,
-                        status="fertig" if (fertig or ende) and not gs_neu else "offen", ausgecheckt=aus, quelle="gitlab")
+                        status="fertig" if (fertig or ende) and not gs_neu else "offen", quelle="gitlab")
 
 
 def branch_wagen_fuer(w, akte, wurzel, runde, liste):
@@ -784,7 +784,7 @@ def remote_wagen(waggon, mr, origins):
 def alle_wagen(akt=None):
     """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen) und
     Abstellgleis (abstell_stand: abgestellte stehen mit „abgestellt“ drin, die Seite blendet sie aus)."""
-    wagen, origins = [], {}  # origins: Repo → URL von origin, je Bau des Zuges einmal gelesen
+    wagen, origins, orte = [], {}, {}  # origins: Repo → URL von origin; orte: Worktrees und git status (wagen_ort), je Bau des Zuges einmal gelesen
     for q in QUELLEN:
         if q.an():
             for w in q.wagen(akt):
@@ -794,6 +794,7 @@ def alle_wagen(akt=None):
                     w.update(branch_zerlegen(waggon.branch))
                     w.update(remote_wagen(waggon, w.get("quelle") == "gitlab", origins))
                     ticket_felder(w)
+                    w.update(wagen_ort(waggon, akte, orte))
                 if w.get("status") == "offen" and akte:  # Füllung aus den abgehakten Dateien (abhaken.py)
                     w["fuellung"] = akte.get("fuellung")
                 if FRACHTBRIEFE and waggon:

@@ -183,8 +183,25 @@
       // MR-Wagen ohne Klon und ohne gitlab_host: Fuchs ohne Link statt Haus
       const mrOhne = !w.remote_art && w.quelle === 'gitlab',
         ra = mrOhne ? 'gitlab' : w.remote_art in BILD ? w.remote_art : w.remote_art ? 'fremd' : 'lokal';
+      // Ort des Branches (ort, ort_pfad, geaendert, neu): ausgecheckt = grüner Hintergrund (orange Punkt bei Arbeitsstand),
+      // lokal = nichts, fern = blass. Ohne ort (Plugin-Wagen) nichts davon.
+      const ort = w.ort,
+        offen = (w.geaendert || 0) + (w.neu || 0),
+        ortTip =
+          ort === 'ausgecheckt'
+            ? `ausgecheckt in ${w.ort_pfad}` + (offen ? `, ${w.geaendert} geändert, ${w.neu} neu` : '')
+            : ort === 'lokal'
+              ? 'lokal, nicht ausgecheckt'
+              : ort === 'fern'
+                ? 'nicht lokal, nur in GitLab'
+                : '',
+        remoteTip = mrOhne ? 'GitLab-MR, Host unbekannt' : w.remote_name ? 'Remote: ' + w.remote_name : 'kein Remote (nur lokal)';
       z2 += link(w.remote_url, 'remote_url');
-      ic(ra, mrOhne ? 'GitLab-MR, Host unbekannt' : w.remote_name ? 'Remote: ' + w.remote_name : 'kein Remote (nur lokal)', ra === 'github' || ra === 'fremd' || ra === 'lokal' ? 'var(--muted)' : null);
+      if (ort === 'ausgecheckt') z2 += `<rect x="${cx - 1}" y="${cy - 1}" width="16" height="16" rx="3" class="ort-aus"/>`;
+      if (ort === 'fern') z2 += '<g class="ort-fern">';
+      ic(ra, [ortTip, remoteTip].filter(Boolean).join('\n'), ra === 'github' || ra === 'fremd' || ra === 'lokal' ? 'var(--muted)' : null);
+      if (ort === 'fern') z2 += '</g>';
+      if (ort === 'ausgecheckt' && offen) z2 += `<circle cx="${cx - 4}" cy="${cy + 1}" r="3" class="ort-punkt"><title>${offen} Datei(en) im Arbeitsstand</title></circle>`;
       z2 += '</g>';
     }
     const c0 = cx; // ab hier die Bildchen des Zustands; ohne sie steht in Zeile 2 Text

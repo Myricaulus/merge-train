@@ -772,7 +772,7 @@ def teil_ticketbild(b, f):
     seite(b, f)
     w = json.dumps(dict(eigener_wagen(b, f), ticket="JIRA-7", ticket_system="jira", ticket_zustand="review",
                         ticket_titel="Titel", ticket_url="javascript:alert(1)", remote_art=None, remote_url=None,
-                        remote_name=None, quelle="gitlab"))
+                        remote_name=None, quelle="gitlab", ort=None))
     b.js(f"App.zugSetzen([{w}])")
     b.warten_bis("document.querySelector('#zug .tkrahmen.sys-jira.zu-review')")
     tip = b.js("document.querySelector('#zug .tkrahmen').parentNode.querySelector('title').textContent")
@@ -786,12 +786,36 @@ def teil_ticketbild(b, f):
     b.warten_bis("document.querySelector('#zug .link[data-feld=ticket_url]')")
 
 
+def teil_ortbild(b, f):
+    """Ort des Branches am Remote-Bildchen: ausgecheckt (grüner Hintergrund, Punkt bei Arbeitsstand), lokal (nichts),
+    fern (blass); Tooltip nennt Pfad und Zahlen."""
+    seite(b, f)
+    basis = dict(eigener_wagen(b, f), remote_art="gitlab", remote_url="https://gitlab.example/g/p/-/tree/x",
+                 remote_name="gitlab.example/g/p", quelle="gitlab")
+    def zeigen(**felder):
+        b.js("App.zugSetzen([" + json.dumps(dict(basis, **felder)) + "])")
+        b.warten_bis("document.querySelector('#zug .link[data-feld=remote_url]')")
+        return b.js("""(() => { const g = document.querySelector('#zug .link[data-feld=remote_url]');
+            return [!!g.querySelector('.ort-aus'), !!g.querySelector('.ort-punkt'), !!g.querySelector('.ort-fern'),
+                    g.querySelector('title').textContent]; })()""")
+    assert zeigen(ort="ausgecheckt", ort_pfad="/x/repo", geaendert=2, neu=1) == [
+        True, True, False, "ausgecheckt in /x/repo, 2 geändert, 1 neu\nRemote: gitlab.example/g/p"]
+    aus, punkt, fern, tip = zeigen(ort="ausgecheckt", ort_pfad="/x/repo", geaendert=0, neu=0)
+    assert (aus, punkt, fern) == (True, False, False) and tip.startswith("ausgecheckt in /x/repo\n"), tip
+    assert zeigen(ort="lokal", geaendert=0, neu=0) == [False, False, False, "lokal, nicht ausgecheckt\nRemote: gitlab.example/g/p"]
+    aus, punkt, fern, tip = zeigen(ort="fern", geaendert=0, neu=0)
+    assert (aus, punkt, fern) == (False, False, True) and tip.startswith("nicht lokal, nur in GitLab"), tip
+    assert b.js("getComputedStyle(document.querySelector('#zug .ort-fern')).opacity") == "0.4"
+    zeigen(ort="ausgecheckt", ort_pfad="/x/repo", geaendert=0, neu=0)
+    assert b.js("getComputedStyle(document.querySelector('#zug .ort-aus')).fill") != "none"
+
+
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
-         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild}
+         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "ortbild": teil_ortbild}
 
 
 def plugin_faelle():

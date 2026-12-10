@@ -244,7 +244,7 @@ Zug nach `zweige/<repo>/archiv/`.
 - **Ein Waggon je Branch** ([`docs/branch-waggon.md`](docs/branch-waggon.md)): Ein MR ist kein eigener Waggon, sondern
   eine Schicht auf seinem Quell-Branch (Seite `/b/gruppe/projekt@branch`). Sie kommt, sobald die MR-Daten geholt sind
   („↻ MRs“, „↻ MR-Daten“, `agent zeigen`), und bringt GitLab-Diskussionen, Agent-Hinweise und „Review abschließen“ mit.
-  Ein MR, dessen Branch in keinem Klon ausgecheckt ist, steht trotzdem im Zug; der ausgecheckte trägt ⎇. Alte Links
+  Ein MR, dessen Branch in keinem Klon ausgecheckt ist, steht trotzdem im Zug; der ausgecheckte hat am Remote-Bildchen einen grünen Hintergrund. Alte Links
   (`/<projekt>.html`, `/mr/…`, MR-URL, `!42`) führen zum Branch. Beim fremden MR zeigt der Waggon den Commit-Stand,
   und der Agent antwortet nur. Bist du Autor (eigener MR) und ist der Branch im Haupt-Klon ausgecheckt (der Eintrag in
   `[repos]`, sonst das Repo unter `projekte`), kommt dazu:

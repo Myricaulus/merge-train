@@ -120,3 +120,40 @@ def branch_refs(w, akte=None, *, holen=True):
     if arbeit:
         refs.update(head_sha=refs["head_sha"] if not mr else arbeitsstand(klon), commit_sha=commit, arbeitsstand=True)
     return klon, refs
+
+
+def arbeitsstand_zahlen(ordner, zwischen):
+    """(geändert, neu): Zahl der geänderten oder gestagten und der untracked Dateien (git status --porcelain) in Klon
+    oder Worktree ordner; je Bau des Zugs einmal (zwischen). (0, 0) bei einem Fehler von git."""
+    if ordner not in zwischen:
+        neu = geaendert = 0
+        for z in (git(ordner, "status", "--porcelain", check=False) or "").splitlines():
+            if z.startswith("??"):
+                neu += 1
+            elif z.strip():
+                geaendert += 1
+        zwischen[ordner] = (geaendert, neu)
+    return zwischen[ordner]
+
+
+def wagen_ort(waggon, akte, zwischen):
+    """Felder ort, ort_pfad, geaendert, neu eines Wagens mit Branch: ausgecheckt (in irgendeinem Klon oder Worktree des
+    Repos, dann Pfad und Arbeitsstand), lokal (lokaler Branch, nirgends ausgecheckt) oder fern (kein lokaler Branch, kein
+    Klon). zwischen: Merkzettel je Bau des Zugs (Worktree-Liste je Repo, git status je Klon)."""
+    repo = waggon.repo
+    if repo not in zwischen.setdefault("repos", {}):
+        gemerkt = gemerkte_klone(akte)
+        orte = {}
+        for k in repo_klone(repo, gemerkt):  # Klone samt Worktrees, der Haupt-Klon zuerst
+            b = ausgecheckt(k)
+            if b:
+                orte.setdefault(b, k)
+        haupt = haupt_klon(repo, gemerkt)
+        zwischen["repos"][repo] = (haupt, orte if haupt else {})
+    haupt, orte = zwischen["repos"][repo]
+    pfad = orte.get(waggon.branch)
+    if pfad:
+        g, n = arbeitsstand_zahlen(pfad, zwischen.setdefault("status", {}))
+        return {"ort": "ausgecheckt", "ort_pfad": pfad, "geaendert": g, "neu": n}
+    lokal = bool(haupt and git(haupt, "rev-parse", "--verify", "-q", "refs/heads/" + waggon.branch, check=False))
+    return {"ort": "lokal" if lokal else "fern", "ort_pfad": None, "geaendert": 0, "neu": 0}

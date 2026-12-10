@@ -37,6 +37,7 @@
 | **Branch-Art** | Was der Präfix eines Branch-Namens sagt (feature, bugfix, chore, hotfix, release, docs); welche Präfixe zu welcher Art gehören, steht in `[branch_arten]`. Am Wagen das Feld `art`, daneben `ticket`. `branch_zerlegen` | | F 14 |
 | **Kern** (eines Branch-Namens) | Der Name ohne Art-Präfix und Ticket: `feature/JIRA-1234-fix-login` → Kern `fix-login`. Passt nichts, ist er der volle Name. Am Wagen das Feld `kern`. `branch_zerlegen` | | F 14 |
 | **Remote-Art** | Wo der Branch eines Wagens liegt, erkannt ohne Netz am Host von `origin`: gitlab, github, gitea oder fremd; welche Host-Stücke zu welcher Art gehören, steht in `[remote_arten]`. Kein origin: kein Remote (Haus). Am Wagen `remote_art`, `remote_url` (Link auf den Branch), `remote_name` (host/owner/repo). `remote_zerlegen` | Fuchs, Katze, Tasse, Wolke, Haus | F 14 |
+| **Ort** (eines Wagens) | Wo der Branch eines Wagens liegt: `ausgecheckt` (im Haupt-Klon oder einem Worktree; dann `ort_pfad` und der Arbeitsstand als `geaendert` und `neu`), `lokal` (lokaler Branch, nirgends ausgecheckt) oder `fern` (kein lokaler Branch, nur im Remote). Am Remote-Bildchen: grüner Hintergrund, nichts, blass; oranger Punkt bei Arbeitsstand. `wagen_ort` | grün, orange | F 14 |
 | **Fingerabdruck** (eines Wagens) | Kurzer Hash seines Stands von außen: Branch-Stand und Zahlen, bei einem MR Push, `state` und Beiträge anderer, bei einem Plugin die `fassung`; dazu die Nachrichten des Agenten. Was der Nutzer auf der Seite tut, ändert ihn nicht. `fingerabdruck` | | F 14 |
 | **neu angemeldet** | Ein offener Wagen einer Quelle von außen, der mit seiner `fassung` neu in den Zug kommt oder dessen `fassung` sich geändert hat. Eine offene Seite holt ihn nach vorn (wechselt zu ihm); tippt die Person gerade, blinkt er nur. `nachVorn` | | P, F 14 |
 | **Frachtbrief** | Was ein Waggon mitführt, ohne selbst Diff zu sein: Ticket (Jira), Anlass eines Laufs, todo-Eintrag. Steht über dem Diff, seine Marke als zweite Zeile am Wagen. `Frachtbrief` | | `docs/plugins.md`, F 14 |
@@ -95,7 +96,7 @@
 
 | Begriff | Bedeutung | Seite | Quelle |
 |---|---|---|---|
-| **MR** | GitLab-Merge-Request: die Schicht auf seinem Quell-Branch, kein eigener Waggon. Ein zugewiesener MR, dessen Branch nirgends ausgecheckt ist, steht trotzdem im Zug; der ausgecheckte trägt ⎇. `MrRef` | | R, `docs/branch-waggon.md` |
+| **MR** | GitLab-Merge-Request: die Schicht auf seinem Quell-Branch, kein eigener Waggon. Ein zugewiesener MR, dessen Branch nirgends ausgecheckt ist, steht trotzdem im Zug; der ausgecheckte hat am Remote-Bildchen einen grünen Hintergrund. `MrRef` | | R, `docs/branch-waggon.md` |
 | **eigener MR** | MR, dessen Autor der Nutzer ist (MR-Liste oder Autor der MR-Daten). Ist sein Quell-Branch im Haupt-Klon ausgecheckt, zeigt der Waggon den Arbeitsstand, der Agent darf umsetzen. `eigener_mr` | | `docs/ein-waggon.md` |
 | **MR erstellen** | Knopf auf der Seite eines Branches ohne MR mit GitLab-Origin: pusht den Branch und legt nach einer Rückfrage den MR an (gibt es schon einen, wird er übernommen). Danach trägt der Branch die MR-Schicht eines eigenen MR. `mr_planen`, `mr_erstellen` | MR erstellen | `docs/ein-waggon.md` |
 | **fremder MR** | MR eines anderen, den der Nutzer reviewt. Der Agent antwortet nur. Auch ausgecheckt zeigt der Waggon den Commit-Stand. | | `docs/ein-waggon.md` |

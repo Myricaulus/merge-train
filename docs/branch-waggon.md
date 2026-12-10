@@ -24,7 +24,7 @@ doppelt.
   `projekte`, `[repos]`, `klon_ordner`, die in Akten gemerkten und ihre Worktrees (`git worktree list`).
 - **Im Zug** steht jeder Branch einmal: je Projekt der Branch, den es zeigt, dazu die Quell-Branches der MRs aus der
   MR-Liste. Ein zugewiesener MR, dessen Branch nirgends ausgecheckt ist, ist so ein eigener Waggon; der im Haupt-Klon
-  ausgecheckte trägt ⎇.
+  ausgecheckte hat am Remote-Bildchen einen grünen Hintergrund.
 - **Arbeitsstand nur aus dem Haupt-Klon** des Repos: dem Eintrag in `[repos]`, ohne ihn dem Repo unter `projekte`
   (kein Worktree), sonst dem ersten gefundenen. Ist der Branch dort ausgecheckt, gelten die Arbeitsstand-Regeln aus
   `ein-waggon.md`. Sonst zeigt der Waggon den Commit-Stand: aus dem Haupt-Klon, wenn er den Branch hat (lokal, sonst

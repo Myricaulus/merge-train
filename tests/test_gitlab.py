@@ -630,7 +630,7 @@ def fremd_test(mr, env2, hol):
     try:
         z = json.loads(hol("/zug.js?akt=" + urllib.parse.quote(mr))[len("window.MR_ZUG="):-1])
         w = next((w for w in z["wagen"] if w["p"] == BR1), {})
-        pruefe(sum(x["p"] == BR1 for x in z["wagen"]) == 1 and "im Haupt-Klon ausgecheckt" in w.get("titel", "") and "⎇" in w.get("name", "")
+        pruefe(sum(x["p"] == BR1 for x in z["wagen"]) == 1 and "im Haupt-Klon ausgecheckt" in w.get("titel", "") and w.get("ort") == "ausgecheckt"
                and "eigener MR" not in w.get("titel", ""), "fremder MR: ausgecheckt ein Waggon, kein lokaler „repo“")
         seite = hol("/mr/" + mr)
         pruefe("Arbeitsstand (nicht Committetes dabei)" not in seite and hinweis() is None,
