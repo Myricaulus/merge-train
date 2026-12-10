@@ -446,7 +446,11 @@
     const sa = sieheAuch(k.see_also);
     if (sa) box.append(sa);
     if (offen && k.nachrichten.length > 1) box.append(el('div', {class: 'unten'}, antw())); // auch unten (lange Fäden)
-    if (k.ziel === 'gitlab') angehaengt(box, zuSchluessel.diskussion(k), kn, ZU_DISKUSSION_TITEL);
+    if (k.ziel === 'gitlab') {
+      const antworten = antwortHinweise(k);
+      if (antworten.length) box.append(el('div', {class: 'anhang'}, ...antworten.map(h => hinweisBox(h, false, true))));
+      angehaengt(box, zuSchluessel.diskussion(k), kn, ZU_DISKUSSION_TITEL);
+    }
     return box;
   }
   /** Diskussion, deren Zeile sich seitdem geändert hat (lokal im Arbeitsstand): steht etwa an ihrer Stelle, mit dem
@@ -720,7 +724,15 @@
     angehaengt(box, zuSchluessel.kommentar(k), nurLesen || k.lesen || k.status === 'loeschen' ? null : kn);
     return box;
   }
-  function hinweisBox(h, mitOrt) {
+  /** Hinweis wird gezeigt: offen, verworfen nur mit „verworfene zeigen“. */
+  const hinweisSichtbar = h => h.status === 'offen' || (review.zeigVerworfen && h.status === 'verworfen');
+  /** Diskussion, auf die ein Antwortentwurf (draft mit reply_to) antwortet, als String; sonst null. */
+  const antwortZiel = h => ((h.extra || {}).reply_to != null ? String(h.extra.reply_to) : null);
+  /** Sichtbare Antwortentwürfe auf diese GitLab-Diskussion: sie stehen in deren Box. */
+  function antwortHinweise(k) {
+    return review.hinweise.filter(h => hinweisSichtbar(h) && antwortZiel(h) === String(k.diskussion));
+  }
+  function hinweisBox(h, mitOrt, imKasten) {
     const [box, kn] = kboxRahmen(h, 'hw', 'verworfen', h.key),
       verwerfen = el('button', {onclick: () => post('/api/hinweis', {aktion: 'verwerfen', key: h.key}).then(antwort)}, 'verwerfen');
     knopfbereich(h, 'verworfen', kn,
@@ -756,7 +768,7 @@
         ex.status ? el('span', {class: 'badge'}, 'Status: ' + ex.status) : null,
         kn
       ),
-      ...[App.antwortAuf?.(ex.reply_to)].filter(Boolean), // append schreibt null sonst als Text
+      ...[imKasten ? null : App.antwortAuf?.(ex.reply_to)].filter(Boolean), // append schreibt null sonst als Text
       el('div', {class: 'kt'}, h.text)
     );
     const sa = sieheAuch(h.see_also);
@@ -902,7 +914,7 @@
         ...review.kommentare.filter(k => !k.antwort_auf).flatMap(zuSchluessel.kommentar),
         ...(review.diskussionen || []).flatMap(zuSchluessel.diskussion),
         ...review.hinweise
-          .filter(h => h.status === 'offen' || (review.zeigVerworfen && h.status === 'verworfen'))
+          .filter(hinweisSichtbar)
           .flatMap(zuSchluessel.hinweis)
       ]
     ); // Fäden an diesen Kommentaren stehen in deren Box (angehaengt)
@@ -910,7 +922,8 @@
     if (review.zeigFremde) (review.faeden_fremd || []).forEach(k => allgDazu(k, () => fadenBox(k, true)));
     (review.diskussionen || []).forEach(k => einordnen(k, fadenBox));
     review.hinweise
-      .filter(h => h.status === 'offen' || (review.zeigVerworfen && h.status === 'verworfen'))
+      .filter(hinweisSichtbar)
+      .filter(h => antwortZiel(h) === null || !(review.diskussionen || []).some(d => String(d.diskussion) === antwortZiel(h)))
       .forEach(h => einordnen(h, hinweisBox));
     felder.forEach(b => b.closest('tr.kr') && feldMitnehmen(b.closest('tr.kr')));
     allgemein(allg);
