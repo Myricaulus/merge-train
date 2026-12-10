@@ -18,6 +18,7 @@
 # gitlab_host = ""            # leer: Host aus MR-URL bzw. git-Remote, sonst glab-Standardhost
 # glab = "glab"               # Befehl, darf Argumente enthalten
 # mr_liste = "reviewer"       # MR-Zug: reviewer | assignee | author | keine
+# mr_liste_minuten = 5        # MR-Liste von selbst holen (nur die Liste), solange eine Seite offen ist; 0 = nur per „↻ MRs“
 
 # Plugins aus src/merge_train/plugins/<name>/ (docs/plugin-schnittstelle.md); ihre Einstellungen in [<name>],
 # Werte und Standard im README des Plugins. Ein Plugin, das auf diesem Branch fehlt, lädt nicht (⚠ im HUD).

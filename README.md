@@ -325,10 +325,13 @@ gefragten Agenten. Für Hinweise nennt die Review-JSON den Namen im Feld `agent`
 ## GitLab nur auf Knopfdruck
 
 Beim Öffnen oder Neuladen einer Seite fragt merge-train GitLab nicht. MR-Daten (Titel, Beschreibung, Branches,
-GitLab-Stand) und die MR-Liste für den Zug liegen im Cache. Geholt wird nur:
+GitLab-Stand) und die MR-Liste für den Zug liegen im Cache. Von selbst holt merge-train nur die MR-Liste, alle
+`mr_liste_minuten` (Standard 5), solange eine Seite offen ist: Ein neuer MR steht dann als Wagen „● neu“ im Zug, seine
+MR-Daten kommen erst, wenn man ihn öffnet oder „↻ MRs“ drückt. Sonst geholt wird nur:
 
 - von `merge-train agent pruefen|zeigen` (macht der mr-review-Skill, wenn er den Branch aktualisiert hat) und `merge-train <MR>`,
-- im **Güterbahnhof** links vom Zug: „↻ MRs“ (offene MRs, bei denen ich Reviewer oder Autor bin, dazu je MR MR-Daten,
+- im **Güterbahnhof** links vom Zug: „↻ MRs“ (offene MRs, bei denen ich Reviewer oder Autor bin, dazu je MR, der sich
+  seit dem letzten Mal geändert hat (`updated_at` in GitLab: Push, Kommentar, Antwort, MR-Daten), MR-Daten,
   Entwürfe und Diskussionen, parallel, ohne die Seiten zu bauen; ebenso die MRs der Projekt-Waggons, solange ihr Stand
   nicht gemergt oder geschlossen ist). Neue und weggefallene MRs stehen im Zug, sobald die Liste da ist, auch in den
   anderen offenen Tabs; die Details kommen im Hintergrund nach („Details kommen …“), das Ergebnis als Meldung. Dazu
@@ -376,6 +379,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | `plugins` | `[]` | Plugins, die geladen werden (Ordner unter `src/merge_train/plugins/`); ihre Einstellungen je in `[<name>]` (siehe README des Plugins) |
 | `gitlab` | `true` | Quelle „GitLab“ (MRs) an/aus |
 | `gitlab_host` | leer | Host, wenn ihn weder URL noch Remote liefern |
+| `mr_liste_minuten` | `5` | MR-Liste (nur die Liste) so oft von selbst holen, solange eine Seite offen ist; `0` = nur per „↻ MRs“ |
 | `mr_liste` | `reviewer,author` | welche MRs der Zug zeigt: `reviewer`, `author`, `assignee` (mehrere mit Komma) oder `keine`; ein MR mit angemeldetem Review-Bericht (`agent zeigen`) fährt immer mit |
 | `hinweise` | `[]` | Globs für Agent-Hinweis-Dateien (automatische Zuordnung über `branch`) |
 | `repos` | `{}` | lokale Klone der GitLab-Projekte (Diff und Dateien kommen nur von dort) |

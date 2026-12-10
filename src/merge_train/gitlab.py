@@ -182,7 +182,8 @@ def mr_normalisieren(meta, mr):
 
 # MR-Daten (Titel, Beschreibung, Branches …) kommen aus dem Cache im Review-Stand. GitLab wird nur auf
 # Anforderung gefragt: CLI (merge-train <MR>, agent pruefen/zeigen – also vom jira-review), Güterbahnhof, Abschließen.
-META_FELDER = ("title", "description", "web_url", "target_branch", "draft", "work_in_progress", "diff_refs", "sha", "state")
+META_FELDER = ("title", "description", "web_url", "target_branch", "draft", "work_in_progress", "diff_refs", "sha", "state",
+               "updated_at")
 
 
 class MetaFehlt(GitLabFehler):
@@ -192,7 +193,7 @@ class MetaFehlt(GitLabFehler):
 # Felder der MR-Schicht in der Akte eines Branches: ein neuer MR für denselben Branch fängt sie neu an (die alten gehen
 # mit der ganzen Akte als Kopie nach archiv/), die Fäden bleiben.
 SCHICHT_FELDER = ("gitlab", "meta", "diskussionen", "diskussionen_abgehakt", "ich_id", "abgeschlossen", "reihenfolge",
-                  "hinweise", "hinweis_dateien", "hinweis_agenten", "ausgecheckt", "auscheck_grund")
+                  "hinweise", "hinweis_dateien", "hinweis_agenten", "ausgecheckt", "auscheck_grund", "details_stand")
 
 
 def alte_mr_akte(mr):
@@ -341,6 +342,26 @@ def mr_liste():
         return [], None
 
 
+def liste_unveraendert(it, akte):
+    """Hat sich ein MR der MR-Liste seit dem letzten Holen seiner Details nicht geändert? GitLab setzt updated_at bei
+    Push, Kommentar, Antwort und geänderten MR-Daten; mr_gitlab_holen merkt sich den Stand, mit dem es MR-Daten und
+    Diskussionen geholt hat (details_stand der Akte). Eigene Draft-Notes ändern ihn nicht – die gleicht „↻ MR-Daten“
+    des MR ab."""
+    return bool(it.get("updated_at")) and it["updated_at"] == akte.get("details_stand")
+
+
+def mr_liste_faellig(jetzt=None):
+    """Ist die MR-Liste älter als mr_liste_minuten (0 = nie von selbst)? Für mr_liste_takt im Server."""
+    minuten = float(KONF.get("mr_liste_minuten") or 0)
+    if not minuten:
+        return False
+    try:
+        alter = (jetzt or time.time()) - os.path.getmtime(MR_LISTE)
+    except OSError:
+        return True
+    return alter >= minuten * 60
+
+
 def liste_waggon(it):
     """Der Branch eines MR der MR-Liste (Quell-Branch im Projekt des MR, wie bei mr_meta_holen), auch bevor seine MR-Daten
     geholt sind; None in einer Liste ohne source_branch (vor dem nächsten „↻ MRs“)."""
@@ -370,7 +391,8 @@ def mr_liste_holen():
             if URL_MR.search(url):
                 x = items.setdefault(url, {"web_url": url, "title": it.get("title", ""),
                                            "changes_count": it.get("changes_count"), "rollen": [],
-                                           "source_branch": it.get("source_branch"), "sha": it.get("sha")})
+                                           "source_branch": it.get("source_branch"), "sha": it.get("sha"),
+                                           "updated_at": it.get("updated_at")})
                 x["rollen"].append(art)
     items = list(items.values())
     zeit = datetime.now().strftime("%d.%m. %H:%M")

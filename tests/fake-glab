@@ -13,6 +13,7 @@ die nächsten n approve brechen mit EOF ab.
 FAKE_GLAB_ZU_GROSS=a.cs,b.cs → für diese Dateien kein Diff („collapsed“, wie GitLab bei großen MRs).
 $FAKE_GLAB_STATE/mr1.json überschreibt Felder der MR-Daten von !1 (etwa title, author), PUT auf !1 schreibt dorthin;
 draft folgt dem Titel wie in GitLab.
+updated_at von !1 folgt notes.json, discussions.json, mr1.json und dem letzten Commit des Branches (aktualisiert).
 POST merge_requests legt !2, !3 … an ($FAKE_GLAB_STATE/erstellt.json; der Branch muss als origin/<branch> gepusht sein).
 """
 import json, os, re, subprocess, sys, urllib.parse
@@ -33,6 +34,15 @@ def git(*a):
 
 def raus(obj):
     print(json.dumps(obj))
+
+def aktualisiert():
+    """updated_at von !1 wie in GitLab: wächst mit Kommentaren, Antworten, geänderten MR-Daten und Pushes auf den Branch
+    (nicht mit eigenen Draft-Notes)."""
+    from datetime import datetime, timezone
+    zeiten = [os.path.getmtime(os.path.join(STATE, n)) for n in ("notes.json", "discussions.json", "mr1.json")
+              if os.path.exists(os.path.join(STATE, n))]
+    zeiten.append(int(git("log", "-1", "--format=%ct", BRANCH).strip() or 0))
+    return datetime.fromtimestamp(max(zeiten), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 def drafts():
     try:
@@ -75,7 +85,7 @@ def main():
         return raus({"id": 1, "username": "tester", "name": "Test Er"})
     if weg == "merge_requests":
         return raus([{"iid": 1, "title": "Demo-Änderung <b>fett</b>", "web_url": WEB, "references": {"full": PROJEKT + "!1"},
-                      "author": {"name": "Agentin"}, "changes_count": "3"}] if seite == 1 else [])
+                      "author": {"name": "Agentin"}, "changes_count": "3", "updated_at": aktualisiert()}] if seite == 1 else [])
     m = re.fullmatch(r"projects/([^/]+)/merge_requests", weg)
     if m and methode == "POST":  # MR anlegen („MR erstellen“): !2, !3 … in erstellt.json
         body, da = json.loads(eingabe), zustand("erstellt.json", [])
@@ -109,7 +119,8 @@ def main():
     if rest == "":
         x = dict({"iid": 1, "title": "Demo-Änderung <b>fett</b>", "description": "Beschreibung\nmit zwei Zeilen",
                   "web_url": WEB, "source_branch": BRANCH, "target_branch": ZIEL, "author": {"name": "Agentin"},
-                  "sha": head, "diff_refs": {"base_sha": basis, "start_sha": git("rev-parse", ZIEL).strip(), "head_sha": head}},
+                  "sha": head, "diff_refs": {"base_sha": basis, "start_sha": git("rev-parse", ZIEL).strip(), "head_sha": head},
+                  "updated_at": aktualisiert()},
                  **zustand("mr1.json", {}))
         return raus(dict(x, draft=bool(re.match(r"\s*(\[draft\]|\(draft\)|draft:)", x["title"], re.I))))
     if rest == "/diffs":

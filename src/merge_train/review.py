@@ -720,7 +720,7 @@ def mr_gitlab_holen(mr, verloren=None):
     Diskussionen. Rückgabe: Meldungsteile (Liste), leer, wenn nichts Neues.
     verloren (Liste, nach bulk_publish): bekommt die Orte der Kommentare, die GitLab beim Veröffentlichen verworfen hat;
     der Aufrufer meldet sie als Fehler, sie stehen dann nicht in den Meldungsteilen."""
-    _, vorhanden = meta_und_entwuerfe(mr)
+    meta, vorhanden = meta_und_entwuerfe(mr)
     if isinstance(vorhanden, Fehler):
         raise vorhanden
     veroeffentlicht, verworfen, _ = mit_gitlab_abgleichen(mr, vorhanden, gerade_veroeffentlicht=verloren is not None)
@@ -738,6 +738,8 @@ def mr_gitlab_holen(mr, verloren=None):
         return teile + [f"Diskussionen nicht abrufbar: {e}"]
     with akte_bearbeiten(mr) as akte:
         neu_antworten, neu_erledigt = diskussionen_abgleichen(akte, diskussionen if isinstance(diskussionen, list) else [], ich_id)
+        if isinstance(diskussionen, list):  # Stand vor den Diskussionen: was danach kam, holt das nächste „↻ MRs“
+            akte["details_stand"] = (meta or {}).get("updated_at")
     if neu_antworten:
         teile.append(f"{neu_antworten} neue Antwort(en)")
     if neu_erledigt:

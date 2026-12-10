@@ -1464,6 +1464,27 @@ class ZweigeTest(unittest.TestCase):
             self.assertEqual(q.branch_wagen(), [{"p": mit.id, "rollen": ("bericht",)}])
             self.assertEqual([mr.iid for mr in q.mrs_nachholen()], [7])
 
+    def test_mr_liste_von_selbst_und_unveraendert(self):
+        """MR-Liste von selbst: fällig, wenn älter als mr_liste_minuten (0 = nie, ohne Liste gleich). „↻ MRs“ holt einen
+        MR nur neu, wenn updated_at der Liste nicht dem der gemerkten MR-Daten gleicht."""
+        from unittest.mock import patch
+        from merge_train import einstellungen as e, gitlab as g
+        with patch.dict(e.KONF, mr_liste_minuten=5), patch.object(g, "MR_LISTE", f"{T}/gibts-nicht.json"):
+            self.assertTrue(g.mr_liste_faellig())
+        schreiben(f"{T}/liste.json", "{}")
+        jetzt = os.path.getmtime(f"{T}/liste.json")
+        with patch.object(g, "MR_LISTE", f"{T}/liste.json"):
+            with patch.dict(e.KONF, mr_liste_minuten=5):
+                self.assertFalse(g.mr_liste_faellig(jetzt + 299))
+                self.assertTrue(g.mr_liste_faellig(jetzt + 300))
+            with patch.dict(e.KONF, mr_liste_minuten=0):
+                self.assertFalse(g.mr_liste_faellig(jetzt + 9999))
+        u = "2026-12-10T10:00:00.000Z"
+        self.assertTrue(g.liste_unveraendert({"updated_at": u}, {"details_stand": u}))
+        self.assertFalse(g.liste_unveraendert({"updated_at": u}, {"details_stand": "2026-12-09T10:00:00.000Z"}))
+        self.assertFalse(g.liste_unveraendert({"updated_at": u}, {"meta": {"updated_at": u}}))  # nur MR-Daten, keine Diskussionen
+        self.assertFalse(g.liste_unveraendert({}, {"details_stand": None}))  # alte Liste ohne updated_at
+
     def test_toml_ohne_tomllib(self):
         from merge_train.einstellungen import _toml_einfach
         d = _toml_einfach('lokal = true\n[zweige.merge-train]\nvon = "reviewed"\n[zweige."a/b"]\nbis = "x"\n[repos]\n"g/p" = "~/k"\n')

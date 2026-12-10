@@ -43,7 +43,8 @@ doppelt.
 ## Ablage
 
 - `zweige/<quote(repo)>/<quote(branch)>.json` (`quote(…, safe="")`): **die** Akte des Branches, `mr` = `{repo, branch}`.
-  Die MR-Schicht liegt flach darin (`meta`, `diskussionen`, Review-Kommentare, `hinweise` …), dazu `gitlab` =
+  Die MR-Schicht liegt flach darin (`meta`, `diskussionen`, Review-Kommentare, `hinweise`, `details_stand` = GitLabs
+  `updated_at`, mit dem MR-Daten und Diskussionen zuletzt geholt sind …), dazu `gitlab` =
   `{host, projekt, iid}` des aktuellen MR. Titel, URL und Ziel-Branch stehen nur in `meta`, der Quell-Branch in der
   Waggon-Kennung.
 - Neuer MR für denselben Branch (anderer iid): Die Akte geht als Kopie nach `zweige/<repo>/archiv/`, die Felder der

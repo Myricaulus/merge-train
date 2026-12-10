@@ -129,7 +129,8 @@ Lesen, antworten, abwarten, erledigen.
   (`akte.py`), `fadenKnoepfe` (`web/review.js`).
 
 ### 13. GitLab nur auf Knopfdruck
-Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
+Seiten fragen GitLab nie selbst (von selbst nur die MR-Liste: `mr_liste_takt` in `server.py`, `mr_liste_faellig`);
+Abgleich des Klons mit dem GitLab-Stand.
 - Achsen: Stand zu GitLab (`STAND_TEXT`), Klon.
 - Ort: `zweig.py` (`branch_ort`, `holen_einmal`), `git.py` (`stand_zu_gitlab`, `branch_aktualisieren`, `branch_pushen`,
   `branch_auschecken`), `review.py` (`mr_gitlab_holen`, `mr_daten_holen`), `im_hintergrund` (`server.py`),
@@ -146,7 +147,7 @@ Seiten fragen GitLab nie selbst; Abgleich des Klons mit dem GitLab-Stand.
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);
   neu angemeldeter Wagen nach vorn: Feld `fassung` (`wagen_eintrag`), `neuAngemeldet`/`nachVorn` (`web/zug.js`).
   MR gemergt/geschlossen: `MR_ENDE`, `mr_offen` (nur geholtes `state` „opened“ ist offen), `mrs_nachholen` (holt „↻ MRs“
-  mit, `mr_liste_aktion` in `server.py`; die Details je MR holt `mr_details_holen` im Hintergrund, `Branch.zug_nr` wächst
+  mit, `mr_liste_aktion` in `server.py`; die Details je geändertem MR (`liste_unveraendert`) holt `mr_details_holen` im Hintergrund, `Branch.zug_nr` wächst
   mit `mrliste.json` und jedem fertigen MR, `details` in `api/zug`). MR mit Review-Bericht auch ohne MR-Liste: `mit_bericht`.
   Abstellgleis: `abstellen`/`ankuppeln` (Route `api/abstellen`), Prüfung je Wagen `abstell_stand` über `wagen_akte` (in
   `alle_wagen` und `offene_wagen`; die Akte nennt `akten_waggon`, bei einem MR ohne MR-Daten die seines Quell-Branches aus

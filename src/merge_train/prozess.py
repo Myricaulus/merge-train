@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, threading, time
 import urllib.parse
 from .einstellungen import KONF, KONFIG_DATEI, ORDNER, SKRIPT, oeffnen, schluessel
-from .server import ABSCHIED_S, ZEIGEN_S, Handler, PORT, _ABSCHIED, _LAUFEND, _LETZTE_ANFRAGE, _STOPP
+from .server import ABSCHIED_S, ZEIGEN_S, Handler, PORT, mr_liste_takt, _ABSCHIED, _LAUFEND, _LETZTE_ANFRAGE, _STOPP
 from http.server import ThreadingHTTPServer
 from . import syntax
 
@@ -74,6 +74,7 @@ def server():
     neu = []
     waechter = threading.Thread(target=lambda: neu.append(server_bewachen(srv, beobachtet)), daemon=True)
     waechter.start()
+    threading.Thread(target=mr_liste_takt, daemon=True).start()
     srv.serve_forever()
     waechter.join()  # shutdown() kommt aus dem Wächter: erst sein Ergebnis abwarten, sonst fehlt der Neustart
     srv.server_close()

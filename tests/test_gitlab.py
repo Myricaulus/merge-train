@@ -9,6 +9,8 @@ dorthin (oder nimmt MERGE_TRAIN_SKRIPT) und startet eigene Server. Welche Teile 
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 
 HIER = os.path.dirname(os.path.abspath(__file__))
+for _v in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):  # aus einem datierten Commit: Test-Commits sonst in der Zukunft
+    os.environ.pop(_v, None)
 # Teil → Teile, die er voraussetzt (gemischt braucht das Projekt aus lokal und den MR aus gitlab)
 TEILE = {"gitlab": [], "lokal": [], "horchen": ["lokal"], "arbeitsstand": [], "gemischt": ["gitlab", "lokal"], "plugin": []}
 AUSWAHL = set(TEILE)
@@ -1349,6 +1351,11 @@ def gitlab_test():
         pruefe(not post("/api/abschliessen", dict(basis2, urteil="weg"))["ok"], "unbekanntes Urteil abgelehnt")
         # Übersicht, Zug, lokal=false
         pruefe("Güterbahnhof" in get("/") and "Demo-Änderung" not in get("/"), "Startseite ohne MR-Liste (lokal = false)")
+        post("/api/gitlab", dict(k=k, aktion="mrliste", warten=1))
+        r = post("/api/gitlab", dict(k=k, aktion="mrliste", warten=1))
+        pruefe(r["ok"] and "1 unverändert" in r["text"] and "!1" not in r["text"],
+               "↻ MRs: unveränderter MR (updated_at wie beim letzten Holen) wird nicht neu geholt – " + r.get("text", ""))
+        os.utime(f"{T}/glab/notes.json")  # neuer Kommentar in GitLab: updated_at wächst
         nr = json.loads(get("/api/hud"))["zug"]
         r = post("/api/gitlab", dict(k=k, aktion="mrliste"))
         z = json.loads(get("/api/zug?akt=" + mr))

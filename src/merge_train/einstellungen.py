@@ -23,6 +23,7 @@ STANDARD = {
     "glab": "glab",
     "plugins": [],            # Plugins aus src/merge_train/plugins/<name>/, z. B. ["…"]; Einstellungen je Plugin in [<name>]
     "mr_liste": "reviewer,author",  # Zug im GitLab-Modus: reviewer, assignee, author (mehrere mit Komma) | keine
+    "mr_liste_minuten": 5,    # MR-Liste (nur die Liste) so oft von selbst holen, solange eine Seite offen ist; 0 = nur per „↻ MRs“
     "hinweise": [],           # Globs für Agent-Hinweis-Dateien, z. B. "~/src/*/tasks/*-review-markers.json"
     "repos": {},              # "gruppe/projekt" = "~/pfad/zum/klon" (schneller als Dateien über die API)
     "zweige": {},             # je lokalem Projekt eigene von/bis: [zweige.<projekt>] von = …, bis = … (Seite: Waggon aufklappen)

@@ -1,5 +1,5 @@
 """Der kleine HTTP-Server auf 127.0.0.1: liefert Seiten und nimmt die Aktionen der Seite entgegen."""
-import json, os, re, threading, time
+import json, os, re, sys, threading, time
 import urllib.parse
 from datetime import datetime
 from .einstellungen import KONF, SKRIPT, dateiname, projektname, schluessel
@@ -10,7 +10,7 @@ from .web import CSS, FAVICON, ICON, bild
 from .akte import akte_lesen
 from .abhaken import abhaken
 from .beobachter import neue_zeilen, seite_veraltet
-from .gitlab import MR_DETAILS, GitLabFehler, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
+from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
@@ -619,19 +619,28 @@ def api_projekt_einstellen(anfrage):
 
 
 def mr_liste_aktion(anfrage):
-    """„↻ MRs“: die Liste (offene Seiten zeigen neue und weggefallene MRs gleich, Branch.zug_nr), dann je MR MR-Daten,
-    Entwürfe und Diskussionen im Hintergrund (parallel, ohne die Seiten zu bauen; jeder fertige MR zieht den Zug nach,
-    das Ergebnis kommt als Meldung an die Seite). Dazu die MRs der Projekt-Waggons und mit Review-Bericht, die nicht in
+    """„↻ MRs“: die Liste (offene Seiten zeigen neue und weggefallene MRs gleich, Branch.zug_nr), dann je MR, der sich
+    seit dem letzten Mal geändert hat (liste_unveraendert: updated_at), MR-Daten, Entwürfe und Diskussionen im
+    Hintergrund (parallel, ohne die Seiten zu bauen; jeder fertige MR zieht den Zug nach, das Ergebnis kommt als Meldung
+    an die Seite). Dazu die MRs der Projekt-Waggons und mit Review-Bericht, die nicht in
     der Liste stehen (mrs_nachholen): ihr Stand sagt, ob sie gemergt sind. warten (Tests): erst antworten, wenn alles da ist."""
     items, _ = mr_liste_holen()
-    mrs = []
+    mrs, alle, gleich, index = [], [], 0, mr_index()
     for it in items:
         try:
-            mrs.append(mr_ref(it.get("web_url", "")))
+            mr = mr_ref(it.get("web_url", ""))
         except Fehler:
-            pass
-    mrs += [mr for mr in mrs_nachholen() if mr not in mrs]
-    text, name = f"{len(items)} MR(s) aus GitLab geholt", anlass()
+            continue
+        alle.append(mr)
+        w = mr_waggon(mr, index)
+        if w and liste_unveraendert(it, akte_lesen(w)):
+            gleich += 1
+        else:
+            mrs.append(mr)
+    mrs += [mr for mr in mrs_nachholen() if mr not in alle]
+    text, name = f"{len(items)} MR(s) aus GitLab geholt" + (f", {gleich} unverändert" if gleich else ""), anlass()
+    if not mrs:
+        return {"ok": True, "text": text}
     if anfrage.daten.get("warten"):
         return {"ok": True, "text": text + mr_details_holen(mrs, name)}
     if MR_DETAILS["laeuft"]:
@@ -643,6 +652,21 @@ def mr_liste_aktion(anfrage):
     MR_DETAILS["laeuft"] = True
     im_hintergrund(seite, lambda _: text + mr_details_holen(mrs, name))
     return {"ok": True, "text": text + f", Details von {len(mrs)} MR(s) kommen nach"}
+
+
+def mr_liste_takt():
+    """Thread des Servers: die MR-Liste (nur die Liste) von selbst holen, wenn sie älter als mr_liste_minuten ist und eben
+    eine Seite gefragt hat. Neue MRs kommen als Wagen ohne MR-Daten („● neu“) in den Zug, ihre Details holt erst das
+    Öffnen oder „↻ MRs“."""
+    while True:
+        time.sleep(30)
+        if not GITLAB.an() or time.time() - _SEITE_FRAGTE[0] > 60 or not mr_liste_faellig():
+            continue
+        ANLASS.name = "MR-Liste (von selbst)"
+        try:
+            mr_liste_holen()
+        except Exception as e:  # GitLab nicht erreichbar: beim nächsten Takt wieder
+            print(f"merge-train: MR-Liste nicht geholt: {e}", file=sys.stderr)
 
 
 def mr_details_holen(mrs, name):
