@@ -12,8 +12,9 @@ copy-ready comments), which merge-train shows in the MR diff. Publishing to GitL
 
 merge-train is on the PATH (`merge-train agent <befehl> --help`). Format of the review JSON and every output of
 `pruefen`/`zeigen`: `docs/agent-hinweise.md` in the merge-train repo (this skill lives in `skill/mr-review` there,
-so `../../docs/agent-hinweise.md` from this file). Read it once per session before writing the JSON. How to name
-yourself (`--als`, field `agent`): "Say who you are" in the `merge-train` skill.
+so `../../docs/agent-hinweise.md` from this file). Read it once per session before writing the JSON. This skill has
+every command a review needs: don't load the `merge-train` skill as well. Name yourself in the field `agent`; if a
+command fails with "stell dich mit --als vor", pass `--als "<Model>"` (the same string) to every call.
 
 **Extending.** A project skill on top of this one supplies what is specific: where the requirements come from
 (step 1), build and test commands (step 3), repo specifics (submodules, branch naming), languages and the file key
@@ -147,17 +148,19 @@ What makes the entries good:
   before → after in 1–2 sentences and explain every technical term once. Call chains go into `see_also` in order,
   not only into the text.
 
-After every write of the JSON, from the repo root:
+After writing the JSON, from the repo root – **one** command per write:
 
 ```sh
-merge-train agent pruefen tasks/<KEY>-review-markers.json   # read only: where each entry lands in the MR
-merge-train agent zeigen  tasks/<KEY>-review-markers.json   # register the file with the MR and open it in the browser
+merge-train agent zeigen  tasks/<KEY>-review-markers.json   # first time: checks like pruefen, registers, opens the page
+merge-train agent pruefen tasks/<KEY>-review-markers.json   # every later write: check only
 ```
 
+- `zeigen` prints exactly what `pruefen` prints and has the same exit codes – never run both for the same write.
+  Once registered, the page reads the file on every refresh: later changes need only `pruefen`, not `zeigen` again.
+  `--nicht-oeffnen` when the user is not looking yet.
 - The merge-train server need not be running: `pruefen` works without it, `zeigen` starts it if needed.
-- Without a recognized harness add `--als "<Model>"`, the same string as in `agent`.
-- `pruefen` until the output is clean (`FEHLT` = fix `needle`/`path`/`see_also`; `needle passt N×` = make it unique),
-  then `zeigen` once when the user wants to look at it. Meaning of every output line and exit code: docs.
+- Fix until the output is clean (`FEHLT` = fix `needle`/`path`/`see_also`; `needle passt N×` = make it unique).
+  Meaning of every output line and exit code: docs.
 - `Achtung: GitLab steht auf …` or exit 3: the local branch is not at the MR head → step 2, then again.
 - Resolved or dropped findings: remove them from the JSON. A changed `text` shows up as a new hint; comments the user
   already took over stay in merge-train.
@@ -184,7 +187,7 @@ When the user says the branch was updated ("review update", "schau nochmal drüb
      finding, and for new problems introduced by the fixes.
 3. Report as a table `Finding | Status (behoben / teilweise / offen / neu) | Begründung` – only what changed.
 4. Update the JSON: drop resolved entries, adjust partially resolved ones, add new findings, set
-   `reviewed_commit`/`reviewed_at`, keep `agent`. Then `pruefen` again – the open page refreshes itself.
+   `reviewed_commit`/`reviewed_at`, keep `agent`. Then `pruefen` again (not `zeigen`) – the open page refreshes itself.
 
 ## When merge-train gets in the way
 

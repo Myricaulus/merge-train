@@ -22,6 +22,9 @@ commands that make sense right now:
 - `merge-train agent feedback` – only when the user's messages wait for you
 
 The threads land in the conversation of the branch you work on; merge-train assigns them itself. Don't pass `-p`.
+
+Run `status` when you start and once when a package is done – not after every intermediate correction: `thread`,
+`antworten` and `pruefen` already print what changed.
 If status says the repo is not in merge-train, tell the user (its folder belongs under `projekte` in the config) and
 report in the console until then.
 If status lists "Einrichtung stimmt nicht" (config, missing branches, missing git hooks), fix what is yours to fix
