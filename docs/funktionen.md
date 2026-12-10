@@ -156,6 +156,8 @@ Abgleich des Klons mit dem GitLab-Stand.
   (`augeSetzen`, `leisteSetzen`/`leisteFuellen`: neueste Abstellzeit oben, Suche, Repo-Chips ab zwei Repos; `abstellen`, `ankunft`);
   den Wagen zeichnet `wagenZeichnen` für Zug und Leiste (Klick: `wagenKlick`); `abgestellt` am Wagen ist die Zeit des Abstellens
   (`abgestellt_setzen` setzt dazu `repo`/`branch`); das Schild „Abstellgleis“ links oben zeichnet `anlageZeichnen` (`web/zeichnungen.js`). Neue Quelle: was sich bei ihr von außen ändert, gehört in ihren Fingerabdruck.
+  Branch-Name zerlegen: `branch_zerlegen` (`waggon.py`, Einstellungen `branch_arten`/`ticket_muster`, Muster prüft `muster_fehler`
+  für `konfig_maengel`) setzt in `alle_wagen` `art`, `ticket`, `kern` an jeden Wagen mit Branch (bei einem MR der Quell-Branch).
   Was ein Waggon mitführt (Ticket, Anlass): `Frachtbrief` in `FRACHTBRIEFE` (`frachtbrief.py`), auf der Seite über dem
   Diff (Teil `frachtbrief`), am Wagen `frachtbrief_wagen` (aus `alle_wagen`).
 

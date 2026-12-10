@@ -40,6 +40,11 @@ STANDARD = {
     "ich_symbol": "🤓",       # Listen links: dein Symbol für „zuletzt von dir“ (🤖 = Agent, Logo der Quelle = extern)
     "vorfall_github": "",     # agent vorfall: GitHub-Repo „owner/repo“ für Issues; leer = nur Datei (nie ungefragt öffentlich)
     "gh": "gh",
+    "branch_arten": {         # Wagen: Art eines Branches → Präfixe seines Namens (Bildchen je Art im Code)
+        "feature": ["feature/", "feat/"], "bugfix": ["bugfix/", "fix/"], "chore": ["chore/"],
+        "hotfix": ["hotfix/"], "release": ["release/"], "docs": ["docs/"],
+    },
+    "ticket_muster": [r"[A-Z][A-Z0-9]+-\d+", r"^\d+(?=[-_])"],  # Wagen: reguläre Ausdrücke für die Ticket-Nummer im Branch-Namen
     "log_tage": 7,            # Log der Anfragen an die Quellen (git, GitLab): ~/.cache/merge-train/aussen-<datum>.log; 0 = aus
 }
 
@@ -95,6 +100,13 @@ def konfig_maengel():
         typen = (str, list) if k == "projekte" else (int,) if type(std) is int else (type(std),)
         if not isinstance(v, typen) or isinstance(v, bool) != isinstance(std, bool):
             out.append(f"„{k}“ = {v!r} hat den falschen Typ (erwartet wie im Standard: {std!r})")
+    arten = KONF["branch_arten"]
+    out += [f"branch_arten: „{k}“ muss eine Liste von Präfixen sein" for k, v in (arten.items() if isinstance(arten, dict) else ())
+            if not (isinstance(v, list) and all(isinstance(p, str) for p in v))]
+    for m in KONF["ticket_muster"] if isinstance(KONF["ticket_muster"], list) else []:
+        from .waggon import muster_fehler  # waggon braucht einstellungen
+        if not isinstance(m, str) or muster_fehler(m):
+            out.append(f"ticket_muster: {m!r} ist kein gültiger regulärer Ausdruck, wird übersprungen")
     return out + [f"projekte: Ordner {p} gibt es nicht" for p in PROJEKTE_LISTE if not os.path.isdir(p)]
 
 

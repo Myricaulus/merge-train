@@ -208,3 +208,37 @@ class Waggon(NamedTuple):
         committen – der Agent darf Wünsche umsetzen und committen (sonst nur antworten)
         schicht   – kann eine Schicht tragen (ein Branch: GitLab-MR), „↻ MR-Daten“ holt sie"""
         return self.art.kann(self)
+
+
+def muster_fehler(muster):
+    """Fehlermeldung, wenn ein Eintrag von ticket_muster kein gültiger regulärer Ausdruck ist, sonst None."""
+    try:
+        re.compile(muster)
+    except (re.error, TypeError) as e:
+        return str(e)
+
+
+def branch_zerlegen(name):
+    """Branch-Name → {"art", "ticket", "kern"} (docs/gueterbahnhof.md, „Branch-Name zerlegen“). Art: längster Präfix aus
+    branch_arten (ohne Groß-/Kleinschreibung); Ticket: erster Treffer der Muster aus ticket_muster im Rest nach dem
+    Präfix, samt folgendem „-“ oder „_“ aus dem Kern genommen. Passt nichts, bleibt art/ticket None; ist der Kern leer,
+    ist er der volle Name. Ungültige Einstellung oder Muster werden übersprungen (konfig_maengel meldet sie)."""
+    name = str(name or "")
+    art, rest = None, name
+    arten = KONF.get("branch_arten")
+    for k, praefixe in (arten.items() if isinstance(arten, dict) else ()):
+        for p in (praefixe if isinstance(praefixe, list) else [praefixe]):
+            if isinstance(p, str) and p and name.lower().startswith(p.lower()) and len(p) > len(name) - len(rest):
+                art, rest = k, name[len(p):]
+    ticket = None
+    muster = KONF.get("ticket_muster")
+    for m in (muster if isinstance(muster, list) else [muster]):
+        if not isinstance(m, str) or muster_fehler(m):
+            continue
+        t = re.search(m, rest)
+        if t and t.group():
+            ticket = t.group()
+            rest = rest[:t.start()] + rest[t.end():].lstrip("-_")
+            break
+    kern = rest.strip("-_ ") if (art or ticket) else name
+    return {"art": art, "ticket": ticket, "kern": kern or name}

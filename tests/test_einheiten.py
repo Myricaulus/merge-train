@@ -1493,6 +1493,37 @@ class ZweigeTest(unittest.TestCase):
         self.assertEqual(d, {"lokal": True, "zweige": {"merge-train": {"von": "reviewed"}, "a/b": {"bis": "x"}}, "repos": {"g/p": "~/k"}})
 
 
+class BranchZerlegenTest(unittest.TestCase):
+    def z(self, name):
+        from merge_train.waggon import branch_zerlegen
+        r = branch_zerlegen(name)
+        return r["art"], r["ticket"], r["kern"]
+
+    def test_gegenproben(self):
+        self.assertEqual(self.z("claude"), (None, None, "claude"))
+        self.assertEqual(self.z("feature/"), ("feature", None, "feature/"))
+        self.assertEqual(self.z("wip_test-stuff"), (None, None, "wip_test-stuff"))
+        self.assertEqual(self.z("fix/123-crash"), ("bugfix", "123", "crash"))
+        self.assertEqual(self.z("Feature/JIRA-1-x"), ("feature", "JIRA-1", "x"))
+        self.assertEqual(self.z("release/1.2"), ("release", None, "1.2"))
+        self.assertEqual(self.z("feature/JIRA-1234-fix-login-timeout"), ("feature", "JIRA-1234", "fix-login-timeout"))
+        self.assertEqual(self.z("feature/JIRA-7"), ("feature", "JIRA-7", "feature/JIRA-7"))
+        self.assertEqual(self.z(""), (None, None, ""))
+
+    def test_laengster_praefix_und_ungueltiges_muster(self):
+        from merge_train.einstellungen import KONF, konfig_maengel
+        alt = KONF["branch_arten"], KONF["ticket_muster"]
+        try:
+            KONF["branch_arten"] = {"a": ["x/"], "b": ["x/y/"]}
+            KONF["ticket_muster"] = ["[", r"[A-Z]+-\d+"]
+            self.assertEqual(self.z("X/y/AB-5_z"), ("b", "AB-5", "z"))
+            self.assertEqual(len([m for m in konfig_maengel() if "ticket_muster" in m]), 1)
+            KONF["branch_arten"], KONF["ticket_muster"] = "kaputt", 5
+            self.assertEqual(self.z("feature/a"), (None, None, "feature/a"))
+        finally:
+            KONF["branch_arten"], KONF["ticket_muster"] = alt
+
+
 class KlonSuchenTest(unittest.TestCase):
     """klon_ordner: <ordner>/<projekt> zählt nur, wenn origin auf genau dieses Repo zeigt."""
     def test_finden(self):

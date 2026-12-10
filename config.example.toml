@@ -55,6 +55,18 @@
 # Listen links: dein Symbol für „zuletzt von dir“ (🤖 = Agent, Logo der Quelle = von außen)
 # ich_symbol = "🤓"
 
+# Wagen: Branch-Name in Art, Ticket und Kern zerlegen (feature/JIRA-12-login → feature, JIRA-12, login). Art → Präfixe
+# (ohne Groß-/Kleinschreibung, längster gewinnt; ersetzt den Standard ganz) und reguläre Ausdrücke für die Ticket-Nummer
+# (in einfachen Anführungszeichen, damit \d bleibt; ungültige werden übersprungen und in „merge-train status“ gemeldet)
+# [branch_arten]
+# feature = ["feature/", "feat/"]
+# bugfix = ["bugfix/", "fix/"]
+# chore = ["chore/"]
+# hotfix = ["hotfix/"]
+# release = ["release/"]
+# docs = ["docs/"]
+# ticket_muster = ['[A-Z][A-Z0-9]+-\d+', '^\d+(?=[-_])']
+
 # Lokaler Modus, „Feedback senden“, wenn keine Claude-Session zuhört: leer = todo-Eintrag (falls „todo“ da ist).
 # Sonst ein Befehl mit {ordner}, {projekt}, {prompt}, z. B. "konsole --workdir {ordner} -e claude {prompt}"
 # feedback_befehl = ""

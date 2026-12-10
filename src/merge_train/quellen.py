@@ -3,7 +3,7 @@
 import hashlib, json, os, re, subprocess
 from datetime import datetime
 from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, jetzt, melden, projektname
-from .waggon import BRANCH_ART, Fehler, Ungueltig, Waggon, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
+from .waggon import BRANCH_ART, Fehler, Ungueltig, Waggon, branch_zerlegen, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
 from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlende_zweige, finde_repos, finde_repos_vergessen,
                   git, git_oder_fehler, haupt_klon, kurzpfad, ohne_basis, projekt_wurzel, repo_kennung, stand_zu_gitlab,
                   statistik, wip_name, wip_sha, worktrees)
@@ -778,6 +778,8 @@ def alle_wagen(akt=None):
             for w in q.wagen(akt):
                 w = dict({"quelle": q.name}, **w)
                 akte, waggon = wagen_akte(w)
+                if waggon and waggon.branch:  # Art, Ticket, Kern des Branch-Namens (bei einem MR der Quell-Branch)
+                    w.update(branch_zerlegen(waggon.branch))
                 if w.get("status") == "offen" and akte:  # Füllung aus den abgehakten Dateien (abhaken.py)
                     w["fuellung"] = akte.get("fuellung")
                 if FRACHTBRIEFE and waggon:
