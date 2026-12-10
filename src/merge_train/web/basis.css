@@ -52,6 +52,7 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 /* Abstellgleis: Kupplung hinter dem Wagen (abkuppeln); Leiste am Auge (#abstell) mit „ankuppeln“ am Wagen */
 :is(#zug,#abstell) .kupplung circle{fill:var(--bg);stroke:var(--rand)} :is(#zug,#abstell) .kupplung text{font-size:9px} :is(#zug,#abstell) .kupplung{opacity:.55}
 :is(#zug,#abstell) .wg:hover .kupplung{opacity:.8} :is(#zug,#abstell) .wg .kupplung:hover{opacity:1} :is(#zug,#abstell) .kupplung:hover circle{stroke:var(--tb)}
+:is(#zug,#abstell) .remote{cursor:pointer} :is(#zug,#abstell) .remote:hover{opacity:.7}
 :is(#zug,#abstell) .ankuppeln circle{fill:var(--bg);stroke:var(--tb)} :is(#zug,#abstell) .ankuppeln text{font-size:9px;fill:var(--tb)} :is(#zug,#abstell) .ankuppeln:hover circle{fill:var(--rand)}
 :is(#zug,#abstell) .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} :is(#zug,#abstell) .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
 .hoerer-g.arbeitet .hoerer{animation:werkeln .5s ease-in-out infinite alternate}

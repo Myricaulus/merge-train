@@ -3,7 +3,7 @@
 import hashlib, json, os, re, subprocess
 from datetime import datetime
 from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, jetzt, melden, projektname
-from .waggon import BRANCH_ART, Fehler, Ungueltig, Waggon, branch_zerlegen, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
+from .waggon import BRANCH_ART, Fehler, Ungueltig, Waggon, branch_zerlegen, remote_zerlegen, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
 from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlende_zweige, finde_repos, finde_repos_vergessen,
                   git, git_oder_fehler, haupt_klon, kurzpfad, ohne_basis, projekt_wurzel, repo_kennung, stand_zu_gitlab,
                   statistik, wip_name, wip_sha, worktrees)
@@ -769,10 +769,22 @@ def wagen_akte(w):
     return akte, waggon
 
 
+def remote_wagen(waggon, mr, origins):
+    """Felder remote_art, remote_url, remote_name eines Wagens mit Branch (remote_zerlegen) aus origin des Haupt-Klons;
+    origins merkt die URL je Repo. Ohne Klon hat ein MR-Wagen nur gitlab_host, sonst gibt es kein Remote."""
+    if waggon.repo not in origins:
+        k = haupt_klon(waggon.repo)
+        origins[waggon.repo] = (git(k, "remote", "get-url", "origin", check=False) or "").strip() if k else ""
+    url = origins[waggon.repo]
+    if not url and mr and KONF["gitlab_host"]:
+        url = f"https://{KONF['gitlab_host']}/{waggon.repo}"
+    return remote_zerlegen(url, waggon.branch, mr)
+
+
 def alle_wagen(akt=None):
     """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen) und
     Abstellgleis (abstell_stand: abgestellte stehen mit „abgestellt“ drin, die Seite blendet sie aus)."""
-    wagen = []
+    wagen, origins = [], {}  # origins: Repo → URL von origin, je Bau des Zuges einmal gelesen
     for q in QUELLEN:
         if q.an():
             for w in q.wagen(akt):
@@ -780,6 +792,7 @@ def alle_wagen(akt=None):
                 akte, waggon = wagen_akte(w)
                 if waggon and waggon.branch:  # Art, Ticket, Kern des Branch-Namens (bei einem MR der Quell-Branch)
                     w.update(branch_zerlegen(waggon.branch))
+                    w.update(remote_wagen(waggon, w.get("quelle") == "gitlab", origins))
                 if w.get("status") == "offen" and akte:  # Füllung aus den abgehakten Dateien (abhaken.py)
                     w["fuellung"] = akte.get("fuellung")
                 if FRACHTBRIEFE and waggon:

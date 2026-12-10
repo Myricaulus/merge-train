@@ -1524,6 +1524,41 @@ class BranchZerlegenTest(unittest.TestCase):
             KONF["branch_arten"], KONF["ticket_muster"] = alt
 
 
+class RemoteZerlegenTest(unittest.TestCase):
+    def r(self, url, branch="feature/x", gitlab=False):
+        from merge_train.waggon import remote_zerlegen
+        return remote_zerlegen(url, branch, gitlab)
+
+    def test_gegenproben(self):
+        r = self.r("git@gitlab.firma.de:team/backend.git")
+        self.assertEqual((r["remote_art"], r["remote_url"], r["remote_name"]),
+                         ("gitlab", "https://gitlab.firma.de/team/backend/-/tree/feature/x", "gitlab.firma.de/team/backend"))
+        r = self.r("https://github.com/myricaulus/merge-train.git", "a b")
+        self.assertEqual((r["remote_art"], r["remote_url"]), ("github", "https://github.com/myricaulus/merge-train/tree/a%20b"))
+        r = self.r("ssh://git@git.myrspace.de:2222/m/x.git")
+        self.assertEqual((r["remote_art"], r["remote_url"]), ("fremd", "https://git.myrspace.de/m/x"))
+        self.assertEqual(self.r("", "x"), {"remote_art": None, "remote_url": None, "remote_name": None})
+        self.assertEqual(self.r("kaputt")["remote_art"], None)
+        self.assertEqual(self.r("http://gitea.lan:3000/a/b")["remote_url"], "http://gitea.lan:3000/a/b/src/branch/feature/x")
+        self.assertEqual(self.r("git@irgendwo.de:a/b.git", gitlab=True)["remote_art"], "gitlab")
+        self.assertEqual(self.r("https://h.de/a/../b")["remote_art"], None)
+
+    def test_zugangsdaten_und_einstellung(self):
+        from merge_train.einstellungen import KONF, konfig_maengel
+        for url in ("https://u:geheim@github.com/a/b", "https://u:ge@heim@github.com/a/b.git"):
+            self.assertNotIn("geheim", str(self.r(url)))
+            self.assertEqual(self.r(url)["remote_art"], "github")
+        alt = KONF["remote_arten"]
+        try:
+            KONF["remote_arten"] = {"gitea": ["git.myrspace.de"], "github": "kaputt"}
+            self.assertEqual(self.r("ssh://git@git.myrspace.de:2222/m/x.git")["remote_art"], "gitea")
+            self.assertEqual(len([m for m in konfig_maengel() if "remote_arten" in m]), 1)
+            KONF["remote_arten"] = 5
+            self.assertEqual(self.r("git@gitlab.x:a/b")["remote_art"], "fremd")
+        finally:
+            KONF["remote_arten"] = alt
+
+
 class KlonSuchenTest(unittest.TestCase):
     """klon_ordner: <ordner>/<projekt> zählt nur, wenn origin auf genau dieses Repo zeigt."""
     def test_finden(self):

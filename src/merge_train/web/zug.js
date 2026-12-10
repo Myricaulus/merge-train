@@ -119,6 +119,18 @@
       '<circle cx="7" cy="7" r="6.5" fill="var(--p)"/><path d="M4 7.2l2.2 2.4L10 4.8" stroke="#fff" stroke-width="1.8" fill="none"/>',
     abgegeben:
       '<circle cx="7" cy="7" r="6.2" fill="none" stroke="var(--p)" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M4 7.2l2.2 2.4L10 4.8" stroke="var(--p)" stroke-width="1.8" fill="none"/>',
+    gitlab:
+      '<path d="M7 12.5 1.6 8.2 2.6 4.6 4 8.2h6l1.4-3.6 1 3.6z" fill="#e24329"/><path d="M2.6 4.6 3.7 1.5 5 5.2M11.4 4.6 10.3 1.5 9 5.2" fill="#fc6d26" stroke="#fc6d26" stroke-width=".6"/>',
+    github:
+      '<circle cx="7" cy="7.6" r="5" fill="currentColor"/><path d="M2.6 5 2.4 1.6 5.3 3.2M11.4 5 11.6 1.6 8.7 3.2" fill="currentColor"/>' +
+      '<circle cx="5.2" cy="7" r=".9" fill="var(--bg)"/><circle cx="8.8" cy="7" r=".9" fill="var(--bg)"/><path d="M6.3 8.8h1.4L7 9.6z" fill="var(--bg)"/>',
+    gitea:
+      '<path d="M1.5 4h8v4.5a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3z" fill="#609926"/><path d="M9.5 5h1.6a1.6 1.6 0 0 1 0 3.2H9.2" fill="none" stroke="#609926" stroke-width="1.3"/>' +
+      '<path d="M4 1.2c-.6.8.6 1.2 0 2M6.5 1.2c-.6.8.6 1.2 0 2" stroke="var(--muted)" stroke-width=".9" fill="none"/>',
+    fremd:
+      '<path d="M3.8 11.5a2.7 2.7 0 0 1-.3-5.4 3.6 3.6 0 0 1 7 .6 2.4 2.4 0 0 1-.3 4.8z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
+    lokal:
+      '<path d="M1.5 7 7 2l5.5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M3 6.6V12h8V6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.7" y="8.4" width="2.6" height="3.6" fill="currentColor"/>',
     fehlt:
       '<path d="M7 1.2 13.2 12.2H.8z" fill="#e0a526" stroke="#8a5a2b" stroke-width="1" stroke-linejoin="round"/><path d="M7 5v3.6" stroke="#3b2a10" stroke-width="1.4"/><circle cx="7" cy="10.4" r=".8" fill="#3b2a10"/>'
   };
@@ -141,9 +153,9 @@
       repo = (w.projekt || String(w.p).split('@')[0]).split('/').pop(),
       art = ARTEN.includes(w.art) ? w.art : null,
       id = `wc${liste ? 'l' : 'z'}${i}`;
-    // Zeile 1: Art-Bildchen (3 px Abstand zum Text), Text hart abgeschnitten (clipPath), rechts 14 px frei
+    // Zeile 1: Art-Bildchen (3 px Abstand zum Text), Text hart abgeschnitten (clipPath) bis zum rechten Rand
     const tx = x + (art ? 25 : 10),
-      rechts = x + W - (branch ? 8 + 14 + 2 : 10),
+      rechts = x + W - 8,
       text = branch ? `${repo} · ${w.kern}` : w.name || w.p;
     const zeile1 =
       (art ? bild(art, x + 8, y + 4, 'Art: ' + art) : '') +
@@ -161,6 +173,14 @@
       z2 += `<text x="${cx - 3}" y="${cy + 11}" class="n" style="fill:${farbe}"><title>${esc(tip)}</title>${n}</text>`;
       cx += String(n).length * 7 + 4;
     };
+    if (branch) {
+      // Remote-Bildchen: wo der Branch liegt (Tooltip host/owner/repo), Klick öffnet remote_url (wagenKlick)
+      const ra = w.remote_art in BILD ? w.remote_art : w.remote_art ? 'fremd' : 'lokal';
+      z2 += `<g class="${w.remote_url ? 'remote' : ''}">`;
+      ic(ra, w.remote_name ? 'Remote: ' + w.remote_name : 'kein Remote (nur lokal)', ra === 'github' || ra === 'fremd' || ra === 'lokal' ? 'var(--muted)' : null);
+      z2 += '</g>';
+    }
+    const c0 = cx; // ab hier die Bildchen des Zustands; ohne sie steht in Zeile 2 Text
     if (w.ticket) {
       z2 += `<rect x="${cx - 1}" y="${cy - 1}" width="16" height="16" rx="3" class="tkrahmen"/>`;
       ic('ticket', `Ticket ${w.ticket} (Zustand unbekannt)`, 'var(--muted)');
@@ -169,8 +189,8 @@
     if (w.gs) {
       const neu = w.gs_neu || 0;
       ic('sprech', `${w.gs} Diskussion(en)` + (neu ? `, ${neu} neu` : ''), 'var(--tn)');
+      if (neu) z2 += `<circle cx="${cx - 7}" cy="${cy + 1}" r="3" fill="var(--m)"><title>${neu} neu</title></circle>`; // Ecke des Bildchens, nicht über der Zahl
       zahl(w.gs, 'var(--tn)', 'Diskussionen');
-      if (neu) z2 += `<circle cx="${cx - 10}" cy="${cy + 1}" r="3" fill="var(--m)"><title>${neu} neu</title></circle>`;
     }
     if (todos.length) {
       ic('todo', `${todos.length} todo(s): ${todos.join(', ')}`, 'var(--tb)');
@@ -179,11 +199,11 @@
     if (f) ic('fertig', w.marke || 'fertig');
     else if (w.abgegeben) ic('abgegeben', 'abgegeben');
     else if (fehlt) ic('fehlt', 'fehlt: der Branch ist nicht mehr da');
-    if (cx === x + 8 && (w.zeile2 != null || (!branch && w.marke))) {
+    if (cx === c0 && (w.zeile2 != null || (!branch && w.marke))) {
       // Plugin-Wagen (Frachtbrief-Marke): Text statt Bildchen
       const t = [w.zeile2, w.marke].filter(Boolean).join(' · ');
-      z2 += `<clipPath id="${id}t"><rect x="${x + 8}" y="${cy}" width="${W - 40}" height="16"/></clipPath>` +
-        `<text x="${x + 10}" y="${cy + 11}" class="klein" clip-path="url(#${id}t)">${esc(t)}</text>`;
+      z2 += `<clipPath id="${id}t"><rect x="${c0}" y="${cy}" width="${W - 32 - (c0 - x)}" height="16"/></clipPath>` +
+        `<text x="${c0 + 2}" y="${cy + 11}" class="klein" clip-path="url(#${id}t)">${esc(t)}</text>`;
     }
     const auf = mr
       ? ''
@@ -247,6 +267,12 @@
   function wagenKlick(g, e) {
     const w = zugWagen[+g.dataset.i];
     if (!w) return;
+    const rl = e.target.closest('.remote');
+    if (rl && /^https?:\/\//i.test(w.remote_url || '')) {
+      window.open(w.remote_url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (rl) return;
     if (e.target.closest('.kupplung')) return abstellen(w, g);
     if (e.target.closest('.ankuppeln')) return ankuppeln(w);
     if (e.target.closest('.auf') || w.status === 'fehlt') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners

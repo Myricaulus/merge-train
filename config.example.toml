@@ -67,6 +67,13 @@
 # docs = ["docs/"]
 # ticket_muster = ['[A-Z][A-Z0-9]+-\d+', '^\d+(?=[-_])']
 
+# Wagen: erstes Bildchen in Zeile 2 zeigt, wo der Branch liegt (Link dorthin). Art → Stücke, die im Host von origin
+# vorkommen (ohne Groß-/Kleinschreibung, längstes gewinnt; ersetzt den Standard ganz); sonst „fremd“. Erkannt ohne Netz.
+# [remote_arten]
+# gitlab = ["gitlab"]
+# github = ["github"]
+# gitea = ["gitea", "git.myrspace.de"]
+
 # Lokaler Modus, „Feedback senden“, wenn keine Claude-Session zuhört: leer = todo-Eintrag (falls „todo“ da ist).
 # Sonst ein Befehl mit {ordner}, {projekt}, {prompt}, z. B. "konsole --workdir {ordner} -e claude {prompt}"
 # feedback_befehl = ""

@@ -218,18 +218,27 @@ def muster_fehler(muster):
         return str(e)
 
 
+def art_erkennen(text, arten, wie):
+    """(Art, Länge des Stücks) aus einer Einstellung Art → Liste von Stücken: das längste passende Stück gewinnt, ohne
+    Groß-/Kleinschreibung. wie: „praefix“ (text beginnt damit; Branch-Arten) oder „enthalten“ (text enthält es; Remote-Arten).
+    (None, 0) ohne Treffer; falsche Form der Einstellung wird übersprungen (konfig_maengel meldet sie)."""
+    art, laenge = None, 0
+    for k, stuecke in (arten.items() if isinstance(arten, dict) else ()):
+        for p in (stuecke if isinstance(stuecke, list) else [stuecke]):
+            if isinstance(p, str) and p and len(p) > laenge and (
+                    text.lower().startswith(p.lower()) if wie == "praefix" else p.lower() in text.lower()):
+                art, laenge = k, len(p)
+    return art, laenge
+
+
 def branch_zerlegen(name):
     """Branch-Name → {"art", "ticket", "kern"} (docs/gueterbahnhof.md, „Branch-Name zerlegen“). Art: längster Präfix aus
     branch_arten (ohne Groß-/Kleinschreibung); Ticket: erster Treffer der Muster aus ticket_muster im Rest nach dem
     Präfix, samt folgendem „-“ oder „_“ aus dem Kern genommen. Passt nichts, bleibt art/ticket None; ist der Kern leer,
     ist er der volle Name. Ungültige Einstellung oder Muster werden übersprungen (konfig_maengel meldet sie)."""
     name = str(name or "")
-    art, rest = None, name
-    arten = KONF.get("branch_arten")
-    for k, praefixe in (arten.items() if isinstance(arten, dict) else ()):
-        for p in (praefixe if isinstance(praefixe, list) else [praefixe]):
-            if isinstance(p, str) and p and name.lower().startswith(p.lower()) and len(p) > len(name) - len(rest):
-                art, rest = k, name[len(p):]
+    art, laenge = art_erkennen(name, KONF.get("branch_arten"), "praefix")
+    rest = name[laenge:]
     ticket = None
     muster = KONF.get("ticket_muster")
     for m in (muster if isinstance(muster, list) else [muster]):
@@ -242,3 +251,37 @@ def branch_zerlegen(name):
             break
     kern = rest.strip("-_ ") if (art or ticket) else name
     return {"art": art, "ticket": ticket, "kern": kern or name}
+
+
+_HOST = re.compile(r"^[A-Za-z0-9.-]+(:\d{1,5})?$")
+_PFAD = re.compile(r"^[\w.~-]+(/[\w.~-]+)+$")
+_ORIGIN_FORMEN = (  # (Schema, Muster mit host und pfad): ssh-Formen werden zu https, Zugangsdaten fallen weg
+    ("https", re.compile(r"^ssh://(?:[^@/]+@)?(?P<host>[^/:@]+)(?::\d+)?/(?P<pfad>.+)$")),
+    ("https", re.compile(r"^[\w.-]+@(?P<host>[^:/@]+):(?P<pfad>.+)$")),
+    ("https", re.compile(r"^git://(?P<host>[^/:@]+)(?::\d+)?/(?P<pfad>.+)$")),
+    (None, re.compile(r"^(?P<schema>https?)://(?:[^/]*@)?(?P<host>[^/@]+)/(?P<pfad>.+)$")),
+)
+_BRANCH_PFAD = {"github": "/tree/", "gitlab": "/-/tree/", "gitea": "/src/branch/"}
+
+
+def remote_zerlegen(url, branch, gitlab=False):
+    """origin-URL (und Branch) → {"remote_art", "remote_url", "remote_name"} (docs/gueterbahnhof.md, „Remote erkennen“),
+    ohne Netz. Art: remote_arten über den Host (gitlab, github, gitea, sonst „fremd“; gitlab=True erzwingt gitlab, für
+    MR-Wagen). remote_url: https-Link (http nur, wenn origin http ist) auf den Branch bzw. bei „fremd“ die Startseite des
+    Repos; remote_name: host/owner/repo. Zugangsdaten und .git fallen weg. Ohne (lesbare) URL alle None."""
+    leer = {"remote_art": None, "remote_url": None, "remote_name": None}
+    url = str(url or "").strip()
+    for schema, rx in _ORIGIN_FORMEN:
+        m = rx.match(url)
+        if not m:
+            continue
+        host, pfad = m.group("host"), re.sub(r"(\.git)?/*$", "", m.group("pfad"))
+        schema = schema or m.group("schema").lower()
+        if not _HOST.match(host) or not _PFAD.match(pfad) or ".." in pfad.split("/"):
+            return leer
+        host = host.lower()
+        art = "gitlab" if gitlab else art_erkennen(host, KONF.get("remote_arten"), "enthalten")[0] or "fremd"
+        basis = f"{schema}://{host}/{pfad}"
+        link = basis + _BRANCH_PFAD[art] + urllib.parse.quote(str(branch), safe="/") if art in _BRANCH_PFAD and branch else basis
+        return {"remote_art": art, "remote_url": link, "remote_name": f"{host}/{pfad}"}
+    return leer

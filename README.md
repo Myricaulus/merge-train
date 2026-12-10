@@ -391,6 +391,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | `port`, `leerlauf` | `8771`, `3600` | Port des Servers; nach so vielen Sekunden ohne Anfrage beendet er sich. Offene Seiten fragen alle 4 s, ein kurzer Leerlauf (z. B. `120`, Hintergrund-Tabs drosselt der Browser) beendet ihn also bald nach dem Schließen des Tabs |
 | `ich_symbol` | `🤓` | dein Symbol in den Listen links („zuletzt von dir“, siehe Kommentarlisten) |
 | `[branch_arten]`, `ticket_muster` | siehe `config.example.toml` | Wagen: Branch-Name in Art, Ticket und Kern zerlegen. `[branch_arten]` ordnet Präfixe (`feature/`, `fix/` …) einer Art zu (ersetzt den Standard ganz), `ticket_muster` sind reguläre Ausdrücke für die Ticket-Nummer (in einfachen Anführungszeichen); ein ungültiger wird übersprungen und von `merge-train status` gemeldet |
+| `[remote_arten]` | siehe `config.example.toml` | Wagen: Art des Remotes (gitlab, github, gitea, sonst fremd) aus dem Host von `origin`: je Art eine Liste von Stücken, die im Host vorkommen (längstes gewinnt, ersetzt den Standard ganz). Das Bildchen verlinkt auf den Branch |
 | `vorfall_github` | leer | GitHub-Repo (`owner/repo`), in dem `agent vorfall` ohne `todo` ein Issue anlegt; leer = nur Datei in `vorfaelle/`, die man nach Durchsicht selbst einreicht |
 | `log_tage` | `7` | Log der Anfragen an die Quellen (lokales git, GitLab) mit Dauer und Anlass, eine Datei je Tag in `~/.cache/merge-train/aussen-<datum>.log`; so viele Tage aufbewahrt, `0` = aus |
 
