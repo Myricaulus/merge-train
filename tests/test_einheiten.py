@@ -1306,6 +1306,20 @@ class AktualisierenTest(unittest.TestCase):
 
 class ZweigeTest(unittest.TestCase):
     """von/bis je lokalem Projekt: Einstellung [zweige], auf der Seite gewählt (Akte), Waggon „fehlt“."""
+    def test_wagen_mit_faden_ohne_diff(self):
+        from unittest.mock import patch
+        from merge_train import quellen as q
+        from merge_train.waggon import Waggon
+        w = Waggon(repo="demo", branch="main")
+        refs = {"base_sha": "basis", "head_sha": "kopf", "commit_sha": "kopf"}
+        zahlen = {"plus": 0, "minus": 0, "dateien": 0, "commits": 0, "todos": [], "sha": "kopf"}
+        with patch.object(q, "branch_refs", return_value=("demo", refs)), \
+                patch.object(q, "diff_statistik", return_value=zahlen), \
+                patch.object(q, "faeden_zaehlen", return_value=(7, 2)):
+            wagen = q.branch_wagen_fuer(w, {}, "/tmp/demo", {}, ("", 0, ()))
+        self.assertEqual((wagen["projekt"], wagen["status"], wagen["dateien"], wagen["gs"], wagen["gs_neu"]),
+                         ("demo", "offen", 0, 7, 2))
+
     def test_von_bis(self):
         from merge_train import git as g, einstellungen as e, quellen as q
         from merge_train.waggon import von_bis, zweige_standard
