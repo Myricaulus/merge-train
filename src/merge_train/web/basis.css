@@ -47,12 +47,12 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 .hilfe kbd{font:11px ui-monospace,monospace;border:1px solid var(--rand);border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--fg);background:var(--bg)}
 #zug{overflow-x:auto;margin:-2px 0 6px} #zug svg{display:block}
 :is(#zug,#abstell) .wg{cursor:pointer} :is(#zug,#abstell) .wg.fertig{cursor:default} :is(#zug,#abstell) .wg.fertig.mr{cursor:pointer}
-:is(#zug,#abstell) .auf rect{fill:transparent} :is(#zug,#abstell) .auf text{fill:var(--muted);font-size:14px} :is(#zug,#abstell) .auf:hover rect{fill:var(--rand)} :is(#zug,#abstell) .auf:hover text{fill:var(--fg)}
+:is(#zug,#abstell) .auf rect{fill:var(--kopf)} :is(#zug,#abstell) .auf text{fill:var(--muted);font-size:11px} :is(#zug,#abstell) .auf:hover rect{fill:var(--rand)} :is(#zug,#abstell) .auf:hover text{fill:var(--fg)}
 :is(#zug,#abstell) .fehlt .kasten{stroke-dasharray:5 3}
 /* Abstellgleis: Kupplung hinter dem Wagen (abkuppeln); Leiste am Auge (#abstell) mit „ankuppeln“ am Wagen */
 :is(#zug,#abstell) .kupplung circle{fill:var(--bg);stroke:var(--rand)} :is(#zug,#abstell) .kupplung text{font-size:9px} :is(#zug,#abstell) .kupplung{opacity:.55}
 :is(#zug,#abstell) .wg:hover .kupplung{opacity:.8} :is(#zug,#abstell) .wg .kupplung:hover{opacity:1} :is(#zug,#abstell) .kupplung:hover circle{stroke:var(--tb)}
-:is(#zug,#abstell) .ankuppeln rect{fill:var(--bg);stroke:var(--tb)} :is(#zug,#abstell) .ankuppeln text{fill:var(--tb);font-weight:600} :is(#zug,#abstell) .ankuppeln:hover rect{fill:var(--rand)}
+:is(#zug,#abstell) .ankuppeln circle{fill:var(--bg);stroke:var(--tb)} :is(#zug,#abstell) .ankuppeln text{font-size:9px;fill:var(--tb)} :is(#zug,#abstell) .ankuppeln:hover circle{fill:var(--rand)}
 :is(#zug,#abstell) .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} :is(#zug,#abstell) .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
 .hoerer-g.arbeitet .hoerer{animation:werkeln .5s ease-in-out infinite alternate}
 @keyframes werkeln{from{transform:rotate(-15deg)}to{transform:rotate(15deg) translateY(-2px)}}
@@ -76,6 +76,7 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 :is(#zug,#abstell) text{fill:var(--fg);font:12px system-ui,sans-serif} :is(#zug,#abstell) .klein{fill:var(--muted);font-size:11px}
 #zug .dampf circle{fill:var(--muted);opacity:.35} #zug .schiene{stroke:var(--muted);stroke-width:2;opacity:.6}
 :is(#zug,#abstell) .tp{fill:var(--p)} :is(#zug,#abstell) .tm{fill:var(--m)} :is(#zug,#abstell) .rad{fill:var(--muted)} :is(#zug,#abstell) .lok{fill:var(--muted)}
+:is(#zug,#abstell) .tkrahmen{fill:none;stroke:var(--muted);stroke-width:1.6} :is(#zug,#abstell) .n{font-size:11px;font-weight:600} :is(#zug,#abstell) .bt{font-size:9px;font-weight:700;fill:#fff;pointer-events:none}
 :is(#zug,#abstell) .marke{font-size:11px;font-weight:600} :is(#zug,#abstell) .mo{fill:var(--tb)} :is(#zug,#abstell) .mf{fill:var(--p)}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fertig,#abschliessen{margin-left:auto;font:600 14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer}

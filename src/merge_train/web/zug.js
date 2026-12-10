@@ -1,5 +1,5 @@
 // Der Zug im Kopf: ein Waggon je Projekt/MR (Klick wechselt), „fertig ✓“ (lokale Waggons), weiter zum nächsten (n,
-// Enter), Abfahrt mit Daumen-Regen, wenn der letzte fertig ist. Lokale Waggons klappen mit „▾“ auf (Waggon-Karte):
+// Enter), Abfahrt mit Daumen-Regen, wenn der letzte fertig ist. Lokale Waggons klappen mit „▸“ auf (Waggon-Karte):
 // Projektinfos und von/bis des Projekts zur Auswahl (api/projekt). Füllung aus den abgehakten Dateien; ist erst ein
 // Teil abgehakt, heißt der Knopf „abgeben“ (Teilstand <von>-wip, zählt wie fertig für die Abfahrt).
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
@@ -87,66 +87,145 @@
   const W = 170,
     H = 56,
     G = 14;
+  // Bildchen der Wagen (14 × 14, Farben für hell und dunkel über die CSS-Variablen der Seite)
+  const BILD = {
+    feature: '<path d="M7 1 8.6 5.4 13 7 8.6 8.6 7 13 5.4 8.6 1 7 5.4 5.4z" fill="#d4a017"/>',
+    bugfix:
+      '<ellipse cx="7" cy="8.2" rx="3.2" ry="4" fill="#cf222e"/><circle cx="7" cy="3.6" r="1.8" fill="#6e1a1f"/>' +
+      '<path d="M7 4.5v7.5M1.5 6l2.5 1.3M12.5 6 10 7.3M1.5 10.5l2.6-1.4M12.5 10.5 9.9 9.1M4.6 2 5.6 3.2M9.4 2 8.4 3.2" stroke="#6e1a1f" stroke-width="1" fill="none"/>',
+    chore:
+      '<path d="M9.6 1 11 1.6 8.6 7" stroke="#8a5a2b" stroke-width="1.4" fill="none"/><path d="M5.2 6.6 9 6.4l2.6 6.2H2.4z" fill="#e0a526"/>' +
+      '<path d="M5.4 8.2l-.5 4M7 8.2v4.2M8.6 8.2l.5 4" stroke="#8a5a2b" stroke-width=".8"/>',
+    hotfix:
+      '<path d="M7 1c.4 2.2 3.8 3.6 3.8 7a3.8 3.8 0 0 1-7.6 0c0-1.5.7-2.4 1.5-3.2.1 1 .6 1.5 1.1 1.7C6 4.6 6.2 2.6 7 1z" fill="#e8590c"/>' +
+      '<path d="M7 7.4c.9 1 1.6 1.7 1.6 2.7a1.6 1.6 0 0 1-3.2 0c0-.9.7-1.6 1.6-2.7z" fill="#ffd43b"/>',
+    release:
+      '<path d="M3 1.5v11" stroke="#656d76" stroke-width="1.4"/><path d="M3.7 2.2h7.6l-1.9 2.8 1.9 2.8H3.7z" fill="#1a7f37"/>',
+    docs:
+      '<path d="M3 1.5h5.6L11.5 4.4V12.5H3z" fill="#fff" stroke="#656d76" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<path d="M5 6.2h4.5M5 8.2h4.5M5 10.2h3" stroke="#0969da" stroke-width="1"/>',
+    ticket:
+      '<path d="M2 4.5h10v1.7a1 1 0 0 0 0 1.9v1.7H2V8.1a1 1 0 0 0 0-1.9z" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="1.2"/>' +
+      '<path d="M5.2 5.8v2.6" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1 .8"/>',
+    mr:
+      '<circle cx="3.5" cy="3" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="3.5" cy="11" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>' +
+      '<circle cx="10.5" cy="11" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>' +
+      '<path d="M3.5 4.7v4.6M10.5 9.3V5.5a2 2 0 0 0-2-2H7M8.4 1.8 6.8 3.5l1.6 1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+    sprech:
+      '<path d="M1.5 2.5h11v7h-5l-3 2.5v-2.5h-3z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
+    todo:
+      '<rect x="2" y="2" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 5.2h5M4.5 7.2h5M4.5 9.2h3" stroke="currentColor" stroke-width="1.1"/>',
+    fertig:
+      '<circle cx="7" cy="7" r="6.5" fill="var(--p)"/><path d="M4 7.2l2.2 2.4L10 4.8" stroke="#fff" stroke-width="1.8" fill="none"/>',
+    abgegeben:
+      '<circle cx="7" cy="7" r="6.2" fill="none" stroke="var(--p)" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M4 7.2l2.2 2.4L10 4.8" stroke="var(--p)" stroke-width="1.8" fill="none"/>',
+    fehlt:
+      '<path d="M7 1.2 13.2 12.2H.8z" fill="#e0a526" stroke="#8a5a2b" stroke-width="1" stroke-linejoin="round"/><path d="M7 5v3.6" stroke="#3b2a10" stroke-width="1.4"/><circle cx="7" cy="10.4" r=".8" fill="#3b2a10"/>'
+  };
+  const ARTEN = ['feature', 'bugfix', 'chore', 'hotfix', 'release', 'docs'];
+  /** Ein 14-px-Bildchen an (x, y) mit eigenem Tooltip; farbe: Wert für CSS color (Bildchen mit currentColor). */
+  const bild = (name, x, y, tip, farbe) =>
+    `<svg class="bild" x="${x}" y="${y}" width="14" height="14" viewBox="0 0 14 14"${farbe ? ` style="color:${farbe}"` : ''}>` +
+    `<title>${esc(tip)}</title>${BILD[name]}</svg>`;
   /** Ein Wagen als SVG-Text mit linker Kante x und Oberkante y (i: Platz in zugWagen); gemeinsam für den Zug und die
-   * Leiste am Auge (liste: statt der Kupplung „ankuppeln“). */
+   * Leiste am Auge (liste: statt der Kupplung ein ⛓ „ankuppeln“ an der Kupplungsstelle). Drei Zeilen: Art-Bildchen und
+   * „repo · kern“; Bildchen der Zustände (Ticket, MR, 💬, todo, Stand) und ▸ für die Karte; Balken +n/−n. */
   function wagenZeichnen(w, i, x, y, liste) {
     const akt = w.p === waggon.projekt,
       vorn = w.p === vornWagen,
       f = w.status === 'fertig',
       mr = w.quelle && w.quelle !== 'lokal',
       fehlt = w.status === 'fehlt',
-      nmax = mr ? 23 : 20; // lokal: Platz für „▾“
-    const nm = w.name || w.p,
-      name = esc(nm.length > nmax ? nm.slice(0, nmax - 1) + '…' : nm),
-      ges = Math.max(1, w.plus + w.minus),
-      bp = Math.round(((W - 20) * w.plus) / ges);
+      branch = w.kern != null; // Plugin-Wagen haben kein kern: sie behalten ihren Titel
     const todos = w.todos || [],
-      marke = esc(
-        w.marke ||
-          (f
-            ? '✓ fertig'
-            : w.abgegeben
-              ? '✓ abgegeben'
-              : w.gs_neu
-              ? '💬 ' + w.gs_neu + ' neu'
-              : w.gs
-                ? '💬 ' + w.gs
-                : todos.length
-                  ? '● todo ' + todos.length
-                  : '● offen')
-      );
+      repo = (w.projekt || String(w.p).split('@')[0]).split('/').pop(),
+      art = ARTEN.includes(w.art) ? w.art : null,
+      id = `wc${liste ? 'l' : 'z'}${i}`;
+    // Zeile 1: Art-Bildchen (3 px Abstand zum Text), Text hart abgeschnitten (clipPath), rechts 14 px frei
+    const tx = x + (art ? 25 : 10),
+      rechts = x + W - (branch ? 8 + 14 + 2 : 10),
+      text = branch ? `${repo} · ${w.kern}` : w.name || w.p;
+    const zeile1 =
+      (art ? bild(art, x + 8, y + 4, 'Art: ' + art) : '') +
+      `<clipPath id="${id}"><rect x="${tx}" y="${y}" width="${Math.max(0, rechts - tx)}" height="20"/></clipPath>` +
+      `<text x="${tx}" y="${y + 15}" font-weight="600" clip-path="url(#${id})">${esc(text)}</text>`;
+    // Zeile 2: Bildchen zu je 14 px, Zahlen daneben; ganz rechts ▸ (Karte)
+    const cy = y + 22;
+    let cx = x + 8,
+      z2 = '';
+    const ic = (name, tip, farbe) => {
+      z2 += bild(name, cx, cy, tip, farbe);
+      cx += 18;
+    };
+    const zahl = (n, farbe, tip) => {
+      z2 += `<text x="${cx - 3}" y="${cy + 11}" class="n" style="fill:${farbe}"><title>${esc(tip)}</title>${n}</text>`;
+      cx += String(n).length * 7 + 4;
+    };
+    if (w.ticket) {
+      z2 += `<rect x="${cx - 1}" y="${cy - 1}" width="16" height="16" rx="3" class="tkrahmen"/>`;
+      ic('ticket', `Ticket ${w.ticket} (Zustand unbekannt)`, 'var(--muted)');
+    }
+    if (mr) ic('mr', (w.quelle === 'github' ? 'PR' : 'MR') + ': ' + (w.name || w.p), 'var(--tt)');
+    if (w.gs) {
+      const neu = w.gs_neu || 0;
+      ic('sprech', `${w.gs} Diskussion(en)` + (neu ? `, ${neu} neu` : ''), 'var(--tn)');
+      zahl(w.gs, 'var(--tn)', 'Diskussionen');
+      if (neu) z2 += `<circle cx="${cx - 10}" cy="${cy + 1}" r="3" fill="var(--m)"><title>${neu} neu</title></circle>`;
+    }
+    if (todos.length) {
+      ic('todo', `${todos.length} todo(s): ${todos.join(', ')}`, 'var(--tb)');
+      zahl(todos.length, 'var(--tb)', 'todos');
+    }
+    if (f) ic('fertig', w.marke || 'fertig');
+    else if (w.abgegeben) ic('abgegeben', 'abgegeben');
+    else if (fehlt) ic('fehlt', 'fehlt: der Branch ist nicht mehr da');
+    if (cx === x + 8 && (w.zeile2 != null || (!branch && w.marke))) {
+      // Plugin-Wagen (Frachtbrief-Marke): Text statt Bildchen
+      const t = [w.zeile2, w.marke].filter(Boolean).join(' · ');
+      z2 += `<clipPath id="${id}t"><rect x="${x + 8}" y="${cy}" width="${W - 40}" height="16"/></clipPath>` +
+        `<text x="${x + 10}" y="${cy + 11}" class="klein" clip-path="url(#${id}t)">${esc(t)}</text>`;
+    }
+    const auf = mr
+      ? ''
+      : `<g class="auf"><title>Waggon-Karte öffnen</title><rect x="${x + W - 24}" y="${cy - 1}" width="18" height="16" rx="3"/>` +
+        `<text x="${x + W - 15}" y="${cy + 11}" text-anchor="middle">▸</text></g>`;
+    // Zeile 3: Balken mit +n links auf Grün, −n rechts auf Rot (jede Seite so breit, dass ihre Zahl passt)
+    let balken = '';
+    if (w.plus + w.minus > 0) {
+      const bx = x + 8,
+        by = y + 41,
+        bw = W - 16,
+        lp = `+${w.plus}`,
+        lm = `−${w.minus}`,
+        mp = lp.length * 6 + 6,
+        mm = lm.length * 6 + 6,
+        bp = Math.max(mp, Math.min(bw - mm, Math.round((bw * w.plus) / (w.plus + w.minus))));
+      balken =
+        `<rect x="${bx}" y="${by}" width="${bp}" height="11" rx="2" class="tp"/>` +
+        `<rect x="${bx + bp}" y="${by}" width="${bw - bp}" height="11" rx="2" class="tm"/>` +
+        `<text x="${bx + 3}" y="${by + 8.6}" class="bt">${lp}</text>` +
+        `<text x="${bx + bw - 3}" y="${by + 8.6}" class="bt" text-anchor="end">${lm}</text>`;
+    }
     const titel = esc(
       w.titel ||
-        `${w.p}: +${w.plus} −${w.minus}, ${w.dateien} Datei(en), ${w.commits} Commit(s)` +
+        (w.branch || String(w.p).split('@').slice(1).join('@') || w.p) +
+          `\nRepo: ${repo}\n+${w.plus} −${w.minus}, ${w.dateien} Datei(en), ${w.commits} Commit(s)` +
+          (w.ticket ? '\nTicket: ' + w.ticket : '') +
           (todos.length ? '\ntodos: ' + todos.join(', ') : '')
     );
-    const zmax = Math.max(6, 24 - marke.length);
-    const z2 =
-      w.zeile2 != null
-        ? `<tspan class="klein">${esc(w.zeile2.length > zmax ? w.zeile2.slice(0, zmax - 1) + '…' : w.zeile2)}</tspan>`
-        : `<tspan class="tp">+${w.plus}</tspan> <tspan class="tm">−${w.minus}</tspan> ` +
-          `<tspan class="klein">${w.dateien} Dat.</tspan>`;
-    const balken =
-      w.plus + w.minus > 0
-        ? `<rect x="${x + 10}" y="${y + 43}" width="${bp}" height="4" class="tp"/>` +
-          `<rect x="${x + 10 + bp}" y="${y + 43}" width="${W - 20 - bp}" height="4" class="tm"/>`
-        : '';
     const klassen =
       `wg ${akt ? 'akt' : ''} ${vorn ? 'vorn' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
       `${fehlt ? 'fehlt' : ''}`;
-    // Kupplung hinter dem Wagen (zur Lok hin): abstellen; in der Leiste am Auge steht stattdessen „ankuppeln“
-    const kupplung = liste
-      ? `<g class="ankuppeln"><title>wieder in den Zug</title><rect x="${x + W / 2 - 42}" y="${y + 23}" width="84"
-   height="20" rx="4"/><text x="${x + W / 2}" y="${y + 37}" text-anchor="middle">⛓ ankuppeln</text></g>`
-      : !w.fingerabdruck // ohne: keine Akte (etwa ein MR ohne MR-Daten, dessen Branch die Liste nicht nennt)
-        ? ''
-        : `<g class="kupplung"><title>abkuppeln: aufs Abstellgleis – der Wagen verschwindet, bis sich von außen etwas an ihm
-ändert (Commits, MR, Diskussionen, Antwort des Agenten)</title><circle cx="${x + W + G / 2}" cy="${y + H - 8}" r="7"/>
-   <text x="${x + W + G / 2}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`;
-    const auf = mr
-      ? ''
-      : `<g class="auf"><rect x="${x + W - 26}" y="${y + 2}" width="24" height="22" rx="4"/>` +
-        `<text x="${x + W - 14}" y="${y + 18}" text-anchor="middle">▾</text></g>`;
+    // Kupplung hinter dem Wagen (zur Lok hin): abstellen; in der Leiste am Auge steht an derselben Stelle „ankuppeln“
+    const kx = x + W + G / 2,
+      kupplung = liste
+        ? `<g class="ankuppeln"><title>wieder in den Zug</title><circle cx="${kx}" cy="${y + H - 8}" r="7"/>` +
+          `<text x="${kx}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`
+        : !w.fingerabdruck // ohne: keine Akte (etwa ein MR ohne MR-Daten, dessen Branch die Liste nicht nennt)
+          ? ''
+          : `<g class="kupplung"><title>abkuppeln: aufs Abstellgleis – der Wagen verschwindet, bis sich von außen etwas an ihm
+ändert (Commits, MR, Diskussionen, Antwort des Agenten)</title><circle cx="${kx}" cy="${y + H - 8}" r="7"/>
+   <text x="${kx}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`;
     const fa = w.fuellung && !f ? Math.min(1, w.fuellung.anteil) : 0, // Füllung aus den abgehakten Dateien
       fh = fa ? Math.max(2, Math.round((H - 3) * fa)) : 0,
       fuell = fh
@@ -156,10 +235,7 @@
       fa ? esc(`\nabgehakt: ${w.fuellung.fertig} von ${w.fuellung.dateien} Dateien (${Math.round(fa * 100)} %)`) : ''
     }</title>
  <rect class="kasten" x="${x}" y="${y}" width="${W}" height="${H}" rx="5"/>${fuell}
- <text x="${x + 10}" y="${y + 17}" font-weight="600">${name}</text>
- <text x="${x + 10}" y="${y + 35}">${z2}</text>
- <text x="${x + W - 10}" y="${y + 35}" text-anchor="end" class="marke ${f || w.abgegeben ? 'mf' : 'mo'}">${marke}</text>
- ${balken}${auf}
+ ${zeile1}${z2}${auf}${balken}
  <g class="hoerer-g" data-i="${i}"><title></title><text class="hoerer" data-versatz="${(i * 3.7) % 9}"
    x="${x + W - 16}" y="${y - 5}" text-anchor="middle"></text></g>
  <circle cx="${x + 24}" cy="${y + H + 4}" r="6" class="rad"/>
@@ -284,7 +360,7 @@
       box = leiste.querySelector('.wagen'),
       svgs = treffer.map(([w, i]) => {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', W + 8);
+        svg.setAttribute('width', W + 20); // Platz für das ⛓ an der Kupplungsstelle
         svg.setAttribute('height', y + H + 14);
         svg.innerHTML = wagenZeichnen(w, i, 4, y, true);
         svg.querySelector('.wg').addEventListener('click', e => wagenKlick(svg.querySelector('.wg'), e));

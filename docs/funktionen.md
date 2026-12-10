@@ -154,7 +154,7 @@ Abgleich des Klons mit dem GitLab-Stand.
   der MR-Liste, `liste_waggon` in `gitlab.py`), Stand von außen als `fingerabdruck` (Quelle setzt ihn am Wagen, Branches
   mit `branch_fingerabdruck`, MRs ohne MR-Daten mit `liste_fingerabdruck`, sonst die `fassung`); auf der Seite Kupplung, `#auge` und die Leiste `#abstell` in `web/zug.js`
   (`augeSetzen`, `leisteSetzen`/`leisteFuellen`: neueste Abstellzeit oben, Suche, Repo-Chips ab zwei Repos; `abstellen`, `ankunft`);
-  den Wagen zeichnet `wagenZeichnen` für Zug und Leiste (Klick: `wagenKlick`); `abgestellt` am Wagen ist die Zeit des Abstellens
+  den Wagen zeichnet `wagenZeichnen` für Zug und Leiste (Klick: `wagenKlick`; Zeile 1 Art-Bildchen und „repo · kern“ hart abgeschnitten, Zeile 2 Bildchen mit Tooltip: Ticket, MR/PR, 💬, todo, Stand, rechts ▸ für die Karte, Zeile 3 Balken mit +n/−n; Plugin-Wagen ohne `kern` behalten ihren Titel; in der Leiste sitzt „ankuppeln“ als ⛓ an der Kupplungsstelle; Bildchen in `BILD`); `abgestellt` am Wagen ist die Zeit des Abstellens
   (`abgestellt_setzen` setzt dazu `repo`/`branch`); das Schild „Abstellgleis“ links oben zeichnet `anlageZeichnen` (`web/zeichnungen.js`). Neue Quelle: was sich bei ihr von außen ändert, gehört in ihren Fingerabdruck.
   Branch-Name zerlegen: `branch_zerlegen` (`waggon.py`, Einstellungen `branch_arten`/`ticket_muster`, Muster prüft `muster_fehler`
   für `konfig_maengel`) setzt in `alle_wagen` `art`, `ticket`, `kern` an jeden Wagen mit Branch (bei einem MR der Quell-Branch).

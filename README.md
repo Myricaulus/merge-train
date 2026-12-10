@@ -26,7 +26,7 @@ alle eingeschalteten fahren im selben Zug):
 - **lokal** (`lokal = true`): Für alle Repos unter `~/Projects` wird `claude` gegen `reviewed` verglichen.
   „fertig ✓“ setzt `reviewed` auf den gesehenen Stand. Fragen und Wünsche zum Code gehen per Klick auf die Zeilennummer
   an Claude, der sie auf `claude` umsetzen darf (siehe [Gespräch mit Claude](#gespräch-mit-claude-lokaler-modus)).
-  von/bis gibt es auch je Projekt: `[zweige.<projekt>]` in der Einstellung, oder im Zug den Waggon mit „▾“ aufklappen
+  von/bis gibt es auch je Projekt: `[zweige.<projekt>]` in der Einstellung, oder im Zug den Waggon mit „▸“ aufklappen
   (Projektinfos, Branches zur Auswahl, „↺ Standard“). Repos, denen ein Branch fehlt, fahren als gestrichelter
   Waggon „⚠ fehlt“ mit, wenn sie ausdrücklich unter `projekte` stehen.
 - **Plugins** (`plugins = ["…"]`): weitere Quellen mit eigenen Waggons, Frachtbriefe (etwa ein Ticket über dem
