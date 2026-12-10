@@ -142,6 +142,37 @@ ohne Änderungen und Wagen, die man herausgenommen hat.
   langsam losfahren, und das Bild schwenkt zurück zum Bahnhof. Kurz darauf kommt die Köf dort an und hängt die
   Wagen an. Ein aktivierter Wagen steht danach oben im Kopf.
 
+## Schritt 7: Wagen-Gestaltung (Vorhaben `wagen`, git-bug)
+
+Alles Nötige soll am Wagen selbst erkennbar sein, mehr über Bildchen mit Tooltip als über Text. Der Wagen bleibt
+170 × 56 px; Zug und Kompakt-Leiste zeichnen ihn mit demselben Baustein (`wagenZeichnen`).
+
+- **Zeile 1:** links das Bildchen der Branch-Art (feature ✦, bugfix 🐞, chore 🧹 …; ohne Art keins, der Text rückt
+  nach links), dicht daneben „repo · kern“, fett. Zu lang wird hart abgeschnitten, ohne „…“. Rechts ein freies Feld
+  (14 px) für ein späteres Bildchen, bis dahin leer. Das ▾ wandert in Zeile 2.
+- **Zeile 2:** Bildchen zu je 14 px mit Tooltip: Ort des Remotes, Ticket, MR/PR, 💬 mit Zahl, todo mit Zahl, Stand
+  (✓ fertig, ✓ abgegeben gestrichelt). Ganz rechts ▸ für die Waggon-Karte. Platz für etwa 6 Bildchen.
+- **Zeile 3:** der Rot-Grün-Balken, etwa 11 px hoch, darin klein „+n“ und „−n“; die Zahl der Dateien im Tooltip.
+- Der Tooltip des Wagens nennt den vollen Branch-Namen, Repo samt Remote, Dateien und Commits.
+
+### Branch-Name zerlegen
+
+Ein Branch-Name trägt Art, Ticket und Kern: `feature/JIRA-1234-fix-login-timeout` → Art `feature`, Ticket
+`JIRA-1234`, Kern `fix-login-timeout`. Die Zerlegung läuft auf dem Server, der Wagen bekommt `art`, `ticket`, `kern`.
+
+- Die Arten und ihre Bildchen stehen im Code (feature, bugfix, chore, hotfix, release, docs). Welche Präfixe zu welcher
+  Art gehören, steht in der Einstellung, mit Standard:
+  `[branch_arten]` `feature = ["feature/", "feat/"]`, `bugfix = ["bugfix/", "fix/"]`, `chore = ["chore/"]`,
+  `hotfix = ["hotfix/"]`, `release = ["release/"]`, `docs = ["docs/"]`.
+- Das Ticket erkennt `ticket_muster` (Liste regulärer Ausdrücke, Standard `[A-Z][A-Z0-9]+-\d+` und `^\d+(?=[-_])`),
+  gesucht im Rest nach dem Präfix. Der Treffer fällt samt folgendem `-` oder `_` aus dem Kern.
+- Passt nichts: keine Art, kein Ticket, Kern = voller Name. Ein fehlerhaftes Muster wird übersprungen und einmal
+  gemeldet. Nichts stürzt ab, auch nicht bei leerem Kern (dann bleibt der volle Name).
+- Gilt für alle Repos gleich.
+
+Noch offen (eigene ZVAPs): Bild und Link des Remotes, Ticket-Bild samt Zustand im Rahmen (offen, in Bearbeitung,
+in Review, geschlossen; kommt aus einem Ticket-Plugin).
+
 ## Bewusst nicht
 
 - Kein Ton (Pfiff, Negativ-Ton): Dafür bräuchte es echte Samples, erst später.
