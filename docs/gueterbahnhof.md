@@ -101,7 +101,30 @@ außen (sein Fingerabdruck, `docs/glossar.md`), kuppelt er von selbst an und kom
 merkt sich das Abstellen mit dem Fingerabdruck (`abgestellt`), die Ansicht unten nutzt später dieselben Daten; aus dem
 Auge wird dann das Schild „Abstellgleis“.
 
-**Konzept (noch nicht umsetzen):** Eine zweite Ansicht neben dem Bahnhof. Dort stehen die gerade inaktiven Wagen: abgegebene wip-Wagen, Projekte
+Es gibt zwei Ansichten: Das **Auge** öffnet die kompakte Liste (6a), das **Schild** nach links die große Ansicht (6c).
+Abstellen ist zum Aufräumen da: gelöscht wird dort nichts.
+
+### 6a Kompakte Liste am Auge (Vorhaben `abstellgleis`, git-bug)
+
+- Das Auge bleibt. Ein Klick klappt unter ihm eine schmale, scrollbare Leiste auf, links an der Seite, auf jeder
+  Seite mit Kopf. Darin stehen die abgestellten Wagen untereinander, als dieselben Wagen wie im Zug (gleicher
+  Zeichen-Baustein, nicht nachgebaut), dicht gepackt.
+- Sortiert nach der Zeit des Abstellens (`abgestellt.zeit` in der Akte), die neueste oben.
+- Über der Liste: ein Suchfeld (Name, Repo, Branch) und ein Filter nach Repo als Knöpfe bzw. Chips, kein Dropdown.
+  Ein Repo-Filter erscheint erst ab zwei Repos.
+- Am Wagen in der Liste: „⛓ ankuppeln“ (wie heute am Geisterwagen). Ein Klick auf den Wagen öffnet ihn wie im Zug.
+- Die Geisterwagen im Zug entfallen; das Auge zeigt die Leiste statt der Geister.
+- **Schild:** Links oben, über dem Verladegebäude, zeigt ein Schild nach links mit „Abstellgleis“, daran hängt ein
+  Baustellenschild. Es ist noch ohne Funktion (Titel: „kommt noch“), bis 6c gebaut ist.
+- **Weitere inaktive Arten** (6b, später): abgegebene wip-Wagen und Projekte ohne Änderungen stehen ebenfalls in der
+  Liste, jede Art auf einen Blick unterscheidbar.
+
+### 6c Große Ansicht (eigene Aufgabe, noch nicht umsetzen)
+
+Die Wagen nach Projekt (Repo) aufgereiht; Weg dorthin über das Schild. Die Effekte unten (Schwenk, Köf, Beamen,
+Tafel) kommen später.
+
+**Konzept:** Eine zweite Ansicht neben dem Bahnhof. Dort stehen die gerade inaktiven Wagen: abgegebene wip-Wagen, Projekte
 ohne Änderungen und Wagen, die man herausgenommen hat.
 
 - **Hinweg:** Links oben, über dem Verladegebäude, zeigt ein Schild nach links, darauf der Knopf „Abstellgleis“.
