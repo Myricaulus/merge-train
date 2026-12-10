@@ -766,12 +766,32 @@ def teil_ankuppeln(b, f):
         abstellen(b, f, False)
 
 
+def teil_ticketbild(b, f):
+    """Das Ticket-Bildchen eines Wagens mit gesetztem ticket_system/ticket_zustand: Klassen für Rahmen und Hintergrund,
+    Tooltip, Klick auf http(s) öffnet, andere Adressen nicht; MR-Wagen ohne Remote zeigt den Fuchs ohne Link."""
+    seite(b, f)
+    w = json.dumps(dict(eigener_wagen(b, f), ticket="JIRA-7", ticket_system="jira", ticket_zustand="review",
+                        ticket_titel="Titel", ticket_url="javascript:alert(1)", remote_art=None, remote_url=None,
+                        remote_name=None, quelle="gitlab"))
+    b.js(f"App.zugSetzen([{w}])")
+    b.warten_bis("document.querySelector('#zug .tkrahmen.sys-jira.zu-review')")
+    tip = b.js("document.querySelector('#zug .tkrahmen').parentNode.querySelector('title').textContent")
+    assert tip == "JIRA-7 · jira · in Review · Titel", tip
+    assert b.js("!document.querySelector('#zug .link')"), "javascript:-Adresse ist ein Link"
+    assert b.js("document.querySelector('#zug svg.bild title').textContent") == "GitLab-MR, Host unbekannt"
+    for system, zustand in (("gitea", None), (None, "zu"), ("git-bug", "in_arbeit")):
+        b.js(f"App.zugSetzen([{w.replace('jira', system or 'x').replace('review', zustand or 'x')}])")
+        b.warten_bis(f"document.querySelector('#zug .tkrahmen.sys-{system or 'unbekannt'}.zu-{zustand or 'unbekannt'}')")
+    b.js("App.zugSetzen([" + w.replace("javascript:alert(1)", "https://example.org/t/1") + "])")
+    b.warten_bis("document.querySelector('#zug .link[data-feld=ticket_url]')")
+
+
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
-         "ankuppeln": teil_ankuppeln}
+         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild}
 
 
 def plugin_faelle():

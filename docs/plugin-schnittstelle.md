@@ -132,6 +132,16 @@ nur bei einer neuen Antwort des Agenten in seinen Fäden an.
 Ein Waggon, der kein Branch ist und dessen Seite aus einem Klon gebaut wurde, gehört zu den Gesprächen dieses Klons
 (`agent feedback` ohne Kennung).
 
+**Ticket-Felder am Wagen:** Ein Wagen mit `ticket` (Nummer aus dem Branch-Namen) trägt vier Felder für das Ticket-Bildchen.
+Eine Quelle oder ein Ticket-Plugin darf sie in `wagen_eintrag` setzen; vorhandene Werte überschreibt der Kern nie:
+
+| Feld | Wert |
+|---|---|
+| `ticket_system` | `jira`, `gitlab`, `github`, `gitea`, `git-bug` oder `None`; fehlt es, rät der Kern es (Jira-Schlüssel, sonst Remote-Art bei reiner Nummer) |
+| `ticket_zustand` | `offen`, `in_arbeit`, `review`, `zu` oder `None` (unbekannt) |
+| `ticket_url` | `http(s)://`-Adresse des Tickets (Klick auf das Bildchen) oder `None`; andere Schemata ignoriert die Seite |
+| `ticket_titel` | Titel für den Tooltip oder `None` |
+
 ## Frachtbrief (`Frachtbrief`, `frachtbrief.py`)
 
 `frachtbrief(waggon)` → `None` oder `{titel, text, link, stand, marke, leer}`; nur `titel` muss sein. Läuft bei jedem

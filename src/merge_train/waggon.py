@@ -264,6 +264,32 @@ _ORIGIN_FORMEN = (  # (Schema, Muster mit host und pfad): ssh-Formen werden zu h
 _BRANCH_PFAD = {"github": "/tree/", "gitlab": "/-/tree/", "gitea": "/src/branch/"}
 
 
+_JIRA_SCHLUESSEL = re.compile(r"^[A-Z][A-Z0-9]+-\d+$")
+
+
+def ticket_system_raten(ticket, remote_art):
+    """Ticket-Nummer (und Remote-Art des Wagens) → jira, gitlab, github, gitea oder None (docs/gueterbahnhof.md,
+    „Ticket-Bildchen“): Jira-Schlüssel → jira, reine Nummer → Issue-System der Remote-Art, sonst None."""
+    ticket = str(ticket or "")
+    if _JIRA_SCHLUESSEL.match(ticket):
+        return "jira"
+    if ticket.isdigit() and remote_art in ("gitlab", "github", "gitea"):
+        return remote_art
+    return None
+
+
+def ticket_felder(w):
+    """Setzt an einen Wagen mit ticket die Felder ticket_system (geraten, wenn nicht gesetzt), ticket_zustand, ticket_url,
+    ticket_titel (bleiben, was eine Quelle oder ein Ticket-Plugin gesetzt hat, sonst None); vorhandene Werte bleiben."""
+    if not w.get("ticket"):
+        return w
+    if not w.get("ticket_system"):
+        w["ticket_system"] = ticket_system_raten(w["ticket"], w.get("remote_art"))
+    for k in ("ticket_zustand", "ticket_url", "ticket_titel"):
+        w.setdefault(k, None)
+    return w
+
+
 def remote_zerlegen(url, branch, gitlab=False):
     """origin-URL (und Branch) → {"remote_art", "remote_url", "remote_name"} (docs/gueterbahnhof.md, „Remote erkennen“),
     ohne Netz. Art: remote_arten über den Host (gitlab, github, gitea, sonst „fremd“; gitlab=True erzwingt gitlab, für

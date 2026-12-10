@@ -1,9 +1,11 @@
 :root{--bg:#fff;--fg:#1f2328;--muted:#656d76;--rand:#d0d7de;--kopf:#f6f8fa;--weg:#ffebe9;--wegs:#ffb8b0;
 --dazu:#e6ffec;--dazus:#a6f0b6;--hk:#ddf4ff;--nix:#f6f8fa;--p:#1a7f37;--m:#cf222e;--akt:#ddf4ff;
---tk:#cf222e;--ts:#0a3069;--tc:#6e7781;--tn:#0550ae;--tt:#116329;--ta:#0550ae;--tf:#8250df;--tb:#953800;--tv:#953800;--to:#1f2328}
+--tk:#cf222e;--ts:#0a3069;--tc:#6e7781;--tn:#0550ae;--tt:#116329;--ta:#0550ae;--tf:#8250df;--tb:#953800;--tv:#953800;--to:#1f2328;
+--tsg:#24292f;--tzo:#e8ebee;--tza:#fff1a8;--tzr:#e6d9fb;--tzz:#c8f0d2}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8d96a0;--rand:#30363d;--kopf:#161b22;
 --weg:#3b1d22;--wegs:#80303a;--dazu:#13291b;--dazus:#21703a;--hk:#12263a;--nix:#161b22;--p:#3fb950;--m:#f85149;--akt:#1f3a5f;
---tk:#ff7b72;--ts:#a5d6ff;--tc:#8b949e;--tn:#79c0ff;--tt:#7ee787;--ta:#79c0ff;--tf:#d2a8ff;--tb:#ffa657;--tv:#ffa657;--to:#e6edf3}}
+--tk:#ff7b72;--ts:#a5d6ff;--tc:#8b949e;--tn:#79c0ff;--tt:#7ee787;--ta:#79c0ff;--tf:#d2a8ff;--tb:#ffa657;--tv:#ffa657;--to:#e6edf3;
+--tsg:#c9d1d9;--tzo:#2d333b;--tza:#4a3f12;--tzr:#3a2d5c;--tzz:#1b4a2a}}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;margin:0}
 code,.c,.hk td,.nachricht{font:12.5px ui-monospace,"JetBrains Mono",monospace}
@@ -52,7 +54,7 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 /* Abstellgleis: Kupplung hinter dem Wagen (abkuppeln); Leiste am Auge (#abstell) mit „ankuppeln“ am Wagen */
 :is(#zug,#abstell) .kupplung circle{fill:var(--bg);stroke:var(--rand)} :is(#zug,#abstell) .kupplung text{font-size:9px} :is(#zug,#abstell) .kupplung{opacity:.55}
 :is(#zug,#abstell) .wg:hover .kupplung{opacity:.8} :is(#zug,#abstell) .wg .kupplung:hover{opacity:1} :is(#zug,#abstell) .kupplung:hover circle{stroke:var(--tb)}
-:is(#zug,#abstell) .remote{cursor:pointer} :is(#zug,#abstell) .remote:hover{opacity:.7}
+:is(#zug,#abstell) .link{cursor:pointer} :is(#zug,#abstell) .link:hover{opacity:.7}
 :is(#zug,#abstell) .ankuppeln circle{fill:var(--bg);stroke:var(--tb)} :is(#zug,#abstell) .ankuppeln text{font-size:9px;fill:var(--tb)} :is(#zug,#abstell) .ankuppeln:hover circle{fill:var(--rand)}
 :is(#zug,#abstell) .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} :is(#zug,#abstell) .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
 .hoerer-g.arbeitet .hoerer{animation:werkeln .5s ease-in-out infinite alternate}
@@ -77,7 +79,10 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 :is(#zug,#abstell) text{fill:var(--fg);font:12px system-ui,sans-serif} :is(#zug,#abstell) .klein{fill:var(--muted);font-size:11px}
 #zug .dampf circle{fill:var(--muted);opacity:.35} #zug .schiene{stroke:var(--muted);stroke-width:2;opacity:.6}
 :is(#zug,#abstell) .tp{fill:var(--p)} :is(#zug,#abstell) .tm{fill:var(--m)} :is(#zug,#abstell) .rad{fill:var(--muted)} :is(#zug,#abstell) .lok{fill:var(--muted)}
-:is(#zug,#abstell) .tkrahmen{fill:none;stroke:var(--muted);stroke-width:1.6} :is(#zug,#abstell) .n{font-size:11px;font-weight:600} :is(#zug,#abstell) .bt{font-size:9px;font-weight:700;fill:#fff;pointer-events:none}
+:is(#zug,#abstell) .tkrahmen{fill:none;stroke:var(--muted);stroke-width:1.6}
+:is(#zug,#abstell) .tkrahmen.sys-jira{stroke:#0052cc} :is(#zug,#abstell) .tkrahmen.sys-gitlab{stroke:#fc6d26} :is(#zug,#abstell) .tkrahmen.sys-github{stroke:var(--tsg)}
+:is(#zug,#abstell) .tkrahmen.sys-gitea{stroke:#609926} :is(#zug,#abstell) .tkrahmen.sys-git-bug{stroke:#8b5a2b} :is(#zug,#abstell) .tkrahmen.sys-unbekannt{stroke-dasharray:3 2}
+:is(#zug,#abstell) .tkrahmen.zu-offen{fill:var(--tzo)} :is(#zug,#abstell) .tkrahmen.zu-in_arbeit{fill:var(--tza)} :is(#zug,#abstell) .tkrahmen.zu-review{fill:var(--tzr)} :is(#zug,#abstell) .tkrahmen.zu-zu{fill:var(--tzz)} :is(#zug,#abstell) .n{font-size:11px;font-weight:600} :is(#zug,#abstell) .bt{font-size:9px;font-weight:700;fill:#fff;pointer-events:none}
 :is(#zug,#abstell) .marke{font-size:11px;font-weight:600} :is(#zug,#abstell) .mo{fill:var(--tb)} :is(#zug,#abstell) .mf{fill:var(--p)}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fertig,#abschliessen{margin-left:auto;font:600 14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer}

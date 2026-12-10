@@ -134,6 +134,9 @@
     fehlt:
       '<path d="M7 1.2 13.2 12.2H.8z" fill="#e0a526" stroke="#8a5a2b" stroke-width="1" stroke-linejoin="round"/><path d="M7 5v3.6" stroke="#3b2a10" stroke-width="1.4"/><circle cx="7" cy="10.4" r=".8" fill="#3b2a10"/>'
   };
+  const TK_SYSTEME = ['jira', 'gitlab', 'github', 'gitea', 'git-bug'],
+    TK_ZUSTAENDE = ['offen', 'in_arbeit', 'review', 'zu'],
+    TK_ZUSTAND_NAME = {offen: 'offen', in_arbeit: 'in Arbeit', review: 'in Review', zu: 'zu'};
   const ARTEN = ['feature', 'bugfix', 'chore', 'hotfix', 'release', 'docs'];
   /** Ein 14-px-Bildchen an (x, y) mit eigenem Tooltip; farbe: Wert für CSS color (Bildchen mit currentColor). */
   const bild = (name, x, y, tip, farbe) =>
@@ -165,6 +168,8 @@
     const cy = y + 22;
     let cx = x + 8,
       z2 = '';
+    // Beginn einer Gruppe um ein Bildchen: mit Klick-Link, wenn der Wagen unter feld eine http(s)-Adresse hat (wagenKlick)
+    const link = (url, feld) => `<g${/^https?:\/\//i.test(url || '') ? ` class="link" data-feld="${feld}"` : ''}>`;
     const ic = (name, tip, farbe) => {
       z2 += bild(name, cx, cy, tip, farbe);
       cx += 18;
@@ -175,15 +180,23 @@
     };
     if (branch) {
       // Remote-Bildchen: wo der Branch liegt (Tooltip host/owner/repo), Klick öffnet remote_url (wagenKlick)
-      const ra = w.remote_art in BILD ? w.remote_art : w.remote_art ? 'fremd' : 'lokal';
-      z2 += `<g class="${w.remote_url ? 'remote' : ''}">`;
-      ic(ra, w.remote_name ? 'Remote: ' + w.remote_name : 'kein Remote (nur lokal)', ra === 'github' || ra === 'fremd' || ra === 'lokal' ? 'var(--muted)' : null);
+      // MR-Wagen ohne Klon und ohne gitlab_host: Fuchs ohne Link statt Haus
+      const mrOhne = !w.remote_art && w.quelle === 'gitlab',
+        ra = mrOhne ? 'gitlab' : w.remote_art in BILD ? w.remote_art : w.remote_art ? 'fremd' : 'lokal';
+      z2 += link(w.remote_url, 'remote_url');
+      ic(ra, mrOhne ? 'GitLab-MR, Host unbekannt' : w.remote_name ? 'Remote: ' + w.remote_name : 'kein Remote (nur lokal)', ra === 'github' || ra === 'fremd' || ra === 'lokal' ? 'var(--muted)' : null);
       z2 += '</g>';
     }
     const c0 = cx; // ab hier die Bildchen des Zustands; ohne sie steht in Zeile 2 Text
     if (w.ticket) {
-      z2 += `<rect x="${cx - 1}" y="${cy - 1}" width="16" height="16" rx="3" class="tkrahmen"/>`;
-      ic('ticket', `Ticket ${w.ticket} (Zustand unbekannt)`, 'var(--muted)');
+      // Rahmen nach System, Hintergrund nach Zustand (Klassen sys-…/zu-…, Farben in basis.css); Klick: ticket_url
+      const sys = TK_SYSTEME.includes(w.ticket_system) ? w.ticket_system : 'unbekannt',
+        zu = TK_ZUSTAENDE.includes(w.ticket_zustand) ? w.ticket_zustand : 'unbekannt',
+        tip = [w.ticket, w.ticket_system, w.ticket_zustand && TK_ZUSTAND_NAME[zu], w.ticket_titel].filter(Boolean).join(' · ');
+      z2 += link(w.ticket_url, 'ticket_url');
+      z2 += `<rect x="${cx - 1}" y="${cy - 1}" width="16" height="16" rx="3" class="tkrahmen sys-${sys} zu-${zu}"/>`;
+      ic('ticket', tip, 'var(--muted)');
+      z2 += '</g>';
     }
     if (mr) ic('mr', (w.quelle === 'github' ? 'PR' : 'MR') + ': ' + (w.name || w.p), 'var(--tt)');
     if (w.gs) {
@@ -267,12 +280,12 @@
   function wagenKlick(g, e) {
     const w = zugWagen[+g.dataset.i];
     if (!w) return;
-    const rl = e.target.closest('.remote');
-    if (rl && /^https?:\/\//i.test(w.remote_url || '')) {
-      window.open(w.remote_url, '_blank', 'noopener,noreferrer');
+    const rl = e.target.closest('.link');
+    if (rl) {
+      const url = w[rl.dataset.feld] || '';
+      if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (rl) return;
     if (e.target.closest('.kupplung')) return abstellen(w, g);
     if (e.target.closest('.ankuppeln')) return ankuppeln(w);
     if (e.target.closest('.auf') || w.status === 'fehlt') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners

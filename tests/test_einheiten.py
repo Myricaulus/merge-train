@@ -1524,6 +1524,21 @@ class BranchZerlegenTest(unittest.TestCase):
             KONF["branch_arten"], KONF["ticket_muster"] = alt
 
 
+class TicketSystemTest(unittest.TestCase):
+    def test_raten_und_gegenproben(self):
+        from merge_train.waggon import ticket_felder, ticket_system_raten
+        self.assertEqual(ticket_system_raten("JIRA-1", "github"), "jira")
+        self.assertEqual(ticket_system_raten("123", "gitea"), "gitea")
+        self.assertEqual(ticket_system_raten("123", None), None)
+        self.assertEqual(ticket_system_raten("123", "fremd"), None)
+        self.assertEqual(ticket_system_raten("abc", "github"), None)
+        w = ticket_felder({"ticket": "123", "remote_art": "gitlab"})
+        self.assertEqual((w["ticket_system"], w["ticket_zustand"], w["ticket_url"], w["ticket_titel"]), ("gitlab", None, None, None))
+        w = ticket_felder({"ticket": "123", "remote_art": "gitlab", "ticket_system": "git-bug", "ticket_zustand": "zu", "ticket_url": "https://x"})
+        self.assertEqual((w["ticket_system"], w["ticket_zustand"], w["ticket_url"]), ("git-bug", "zu", "https://x"))
+        self.assertEqual(ticket_felder({"remote_art": "gitlab"}), {"remote_art": "gitlab"})
+
+
 class RemoteZerlegenTest(unittest.TestCase):
     def r(self, url, branch="feature/x", gitlab=False):
         from merge_train.waggon import remote_zerlegen
