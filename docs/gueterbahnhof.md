@@ -127,10 +127,34 @@ Abstellen ist zum Aufräumen da: gelöscht wird dort nichts.
     sortiert. Ein Klick öffnet die Waggon-Karte (von/bis einstellen). Das Auge zählt nur die abgestellten, zeigt sich
     aber auch, wenn es nur leere gibt.
 
-### 6c Große Ansicht (eigene Aufgabe, noch nicht umsetzen)
+### 6c Große Ansicht
 
 Die Wagen nach Projekt (Repo) aufgereiht; Weg dorthin über das Schild. Die Effekte unten (Schwenk, Köf, Beamen,
 Tafel) kommen später.
+
+**6c1 (alles außer Effekten):**
+
+- **Weg:** Das Schild „Abstellgleis“ ist ein Knopf (ohne Baustellenschild). Ein Klick tauscht alles unter dem Kopf
+  (Frachtbrief, Diff, Listen; auf der Startseite die Übersicht) gegen die große Ansicht; Kopf und Zug bleiben stehen.
+  Die Adresse bekommt `#abstellgleis` (mit gewähltem Wagen `#abstellgleis:<Kennung>`), damit F5 dort bleibt.
+  Zurück: Knopf „→ zum Bahnhof“, nochmal das Schild oder Esc. Die Leiste am Auge bleibt davon unberührt.
+- **Gleise:** je Repo ein Gleis mit seinem Namen und der Zahl der Wagen, alphabetisch. Darauf die Wagen wie in der
+  Leiste (gleicher Baustein `wagenZeichnen`, mit „⛓ ankuppeln“), auf einer Schiene, die umbricht, wenn die Breite
+  nicht reicht. Reihenfolge je Gleis wie in der Leiste: abgestellte, neueste zuerst, dann die leeren. Darüber ein
+  Suchfeld (Name, Repo, Branch).
+- **Klick auf einen Wagen** wählt ihn aus (Rahmen) und zeigt rechts seine **Waggon-Details ohne Diff** (auf schmalen
+  Seiten darunter); ▸ öffnet wie überall die Waggon-Karte (von/bis). Die Details:
+  - Kopf: Name, voller Branch, Repo; Knöpfe „⛓ ankuppeln“ (nicht bei leeren), „Seite öffnen“ (zum Diff des Wagens),
+    „von/bis …“ (Waggon-Karte, nur lokale Projekte).
+  - **Git-Zustand:** Ort (ausgecheckt/lokal/fern, Pfad), Arbeitsstand (geänderte/neue Dateien), Ziel → Branch,
+    Commits voraus/hinter dem Ziel, +/− und Dateien, Basis- und Kopf-Commit, seit wann abgestellt (oder abgegeben).
+  - **Commits** (Ziel..Branch), neueste oben: Kurz-SHA, Zeit, Betreff.
+  - **Offene Fäden** (nicht erledigt) des Branches: Ort `pfad:zeile`, Stand (wer dran ist), erste Nachricht und die
+    letzte, wenn es mehr gibt, darunter der Diff-Kontext: die Zeilen des Diffs um den Ort (3 davor und danach, bei einem
+    Bereich Anfang und Ende), der Ort hervorgehoben. Liegt der Ort außerhalb der Änderungen, die Zeilen der Datei;
+    ist er nicht mehr zu finden, der Hinweis und der Code von damals.
+- Die Details holt die Seite beim Klick (`api/wagendetails`); der Server baut dafür bei Bedarf die Seite des Wagens
+  (gecacht wie sonst), damit Fäden und Kontext auf ihrem Stand stehen.
 
 **Konzept:** Eine zweite Ansicht neben dem Bahnhof. Dort stehen die gerade inaktiven Wagen: abgegebene wip-Wagen, Projekte
 ohne Änderungen und Wagen, die man herausgenommen hat.
