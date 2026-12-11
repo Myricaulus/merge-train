@@ -256,29 +256,32 @@ def abstell_stand(w, akte, waggon):
 
 def abstellen(waggon, fingerabdruck_jetzt, grund=None):
     """Wagen aufs Abstellgleis: mit dem Fingerabdruck, den die Seite zuletzt bekam (was der Nutzer gesehen hat). Gibt die
-    Zeit des Abstellens zurück. grund „abgegeben“: nach der Abfahrt (abfahrt_abstellen), merkt den Tag als „abgefahren“."""
+    Zeit des Abstellens zurück. grund „abgegeben“ oder „fertig“: nach der Abfahrt (abfahrt_abstellen), merkt den Tag
+    als „abgefahren“."""
     if not isinstance(fingerabdruck_jetzt, str) or not re.fullmatch(r"[0-9a-f]{12}", fingerabdruck_jetzt):
         raise Ungueltig("Fingerabdruck fehlt – Seite neu laden")
     with akte_bearbeiten(waggon) as akte:
         zeit = jetzt()
         akte["abgestellt"] = dict({"fingerabdruck": fingerabdruck_jetzt, "zeit": zeit}, **({"grund": grund} if grund else {}))
         akte.pop("angekuppelt", None)
-        if grund == "abgegeben":
+        if grund in ("abgegeben", "fertig"):
             akte["abgefahren"] = zeit[:10]
     return zeit
 
 
 def abfahrt_abstellen(wagen):
-    """Nach der Abfahrt fahren die abgegebenen Wagen aufs Abstellgleis. Abgefahren ist der Zug, wenn kein offener Wagen
-    mehr da ist, der weder abgegeben noch abgestellt ist (wie naechsterWagen in zug.js). Je Waggon einmal am Tag (Akte
-    „abgefahren“): wer einen wieder ankuppelt, behält ihn heute im Zug."""
+    """Nach der Abfahrt fahren die abgegebenen und die fertigen Wagen aufs Abstellgleis (Grund „abgegeben“ bzw.
+    „fertig“), der Zug ist danach leer. Abgefahren ist der Zug, wenn kein offener Wagen mehr da ist, der weder abgegeben
+    noch abgestellt ist (wie naechsterWagen in zug.js). Je Waggon einmal am Tag (Akte „abgefahren“): wer einen wieder
+    ankuppelt, behält ihn heute im Zug."""
     if any(w.get("status") == "offen" and not w.get("abgegeben") and not w.get("abgestellt") for w in wagen):
         return
     heute = jetzt()[:10]
     for w in wagen:
-        waggon = w.get("abgegeben") and not w.get("abgestellt") and w.get("fingerabdruck") and akten_waggon(w)
+        grund = "abgegeben" if w.get("abgegeben") else "fertig" if w.get("status") == "fertig" else None
+        waggon = grund and not w.get("abgestellt") and w.get("fingerabdruck") and akten_waggon(w)
         if waggon and akte_lesen(waggon).get("abgefahren") != heute:
-            abgestellt_setzen(w, abstellen(waggon, w["fingerabdruck"], "abgegeben"), waggon)
+            abgestellt_setzen(w, abstellen(waggon, w["fingerabdruck"], grund), waggon)
 
 
 def ankuppeln(waggon):

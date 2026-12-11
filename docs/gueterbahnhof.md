@@ -122,6 +122,9 @@ Abstellen ist zum Aufräumen da: gelöscht wird dort nichts.
     weder abgegeben noch abgestellt ist). Dann stellt der Server ihn ab, mit dem Grund „abgegeben“ in der Akte; in der
     Leiste trägt er das Bildchen „abgegeben“. Er kommt wie jeder abgestellte zurück, wenn sich sein Stand ändert.
     Kuppelt man ihn von Hand an, bleibt er an dem Tag im Zug (Akte `abgefahren`).
+  - **Fertig:** Ebenso die fertigen Wagen (Grund „fertig“): nach der Abfahrt ist der Zug leer. Auf der Seite fährt
+    erst der volle Zug rechts hinaus, dann kommt die leere Lok von links; bis dahin zeichnet die Seite den Zug nicht
+    neu (sonst stünde er wieder in der Mitte).
   - **Ohne Änderungen:** Jedes gefundene Repo, dessen Branch keinen Diff hat, steht als leerer Wagen (Status `leer`)
     in der Leiste: blass, gestrichelt, „ohne Änderungen“, ohne „ankuppeln“, unter den abgestellten nach Repo
     sortiert. Ein Klick öffnet die Waggon-Karte (von/bis einstellen). Das Auge zählt nur die abgestellten, zeigt sich
