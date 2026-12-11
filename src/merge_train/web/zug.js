@@ -1,5 +1,6 @@
 // Der Zug im Kopf: ein Waggon je Projekt/MR (Klick wechselt), „fertig ✓“ (lokale Waggons), weiter zum nächsten (n,
-// Enter), Abfahrt mit Daumen-Regen, wenn der letzte fertig ist. Lokale Waggons klappen mit „▸“ auf (Waggon-Karte):
+// Enter), Abfahrt mit Daumen-Regen, wenn der letzte fertig ist (der volle Zug fährt hinaus, die fertigen und abgegebenen
+// Wagen stehen danach auf dem Abstellgleis, die leere Lok kommt von links). Lokale Waggons klappen mit „▸“ auf (Waggon-Karte):
 // Projektinfos und von/bis des Projekts zur Auswahl (api/projekt). Füllung aus den abgehakten Dateien; ist erst ein
 // Teil abgehakt, heißt der Knopf „abgeben“ (Teilstand <von>-wip, zählt wie fertig für die Abfahrt).
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
@@ -18,6 +19,7 @@
   const {waggon, el} = App;
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
   let vornWagen = null; // p des neu angemeldeten Wagens, der blinkt (nachVorn)
+  let abfahrend = false; // der Zug fährt gerade hinaus (abfahrtFeiern)
   let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',
@@ -83,10 +85,10 @@
   }
   setInterval(hoererHolen, 5000);
   setTimeout(hoererHolen, 200);
-  function naechsterWagen() {
-    const i = zugWagen.findIndex(w => w.p === waggon.projekt);
-    const offen = zugWagen.filter(w => w.status === 'offen' && !w.abgegeben && !w.abgestellt && w.p !== waggon.projekt);
-    return offen.find(w => zugWagen.indexOf(w) > i) || offen[0] || null;
+  function naechsterWagen(wagen = zugWagen) {
+    const i = wagen.findIndex(w => w.p === waggon.projekt);
+    const offen = wagen.filter(w => w.status === 'offen' && !w.abgegeben && !w.abgestellt && w.p !== waggon.projekt);
+    return offen.find(w => wagen.indexOf(w) > i) || offen[0] || null;
   }
   const W = 170,
     H = 56,
@@ -320,7 +322,7 @@
   }
   function zugZeichnen() {
     const box = document.getElementById('zug');
-    if (!box) return;
+    if (!box || abfahrend) return; // während der Ausfahrt nicht neu zeichnen (der Zug stünde wieder in der Mitte)
     box.innerHTML = '';
     augeSetzen();
     const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => !imGleis(w));
@@ -704,19 +706,29 @@
       ? 'Die abgehakten Dateien als Teilstand abgeben (<von>-wip), der Rest bleibt offen'
       : fertigKnopf.dataset.titel;
   }
-  function abfahrtFeiern() {
-    // letzter Waggon fertig: Zug fährt ab, Daumen-Regen, großer Daumen
+  /** Letzter Waggon fertig: der volle Zug fährt rechts hinaus, Daumen-Regen, großer Daumen. danach (Zug ist draußen):
+   * den neuen Stand zeichnen (die Wagen stehen nach der Abfahrt auf dem Abstellgleis); die leere Lok kommt von links. */
+  function abfahrtFeiern(danach) {
     const box = document.getElementById('zug'),
       svg = box && box.querySelector('svg');
     if (svg) {
+      abfahrend = true;
       box.style.overflow = 'hidden';
       const w = svg.getBoundingClientRect().width;
       svg.animate([{transform: 'translateX(0)'}, {transform: `translateX(${innerWidth + w}px)`}], {
         duration: 2200,
         easing: 'cubic-bezier(.55,0,.85,.5)',
         fill: 'forwards'
-      });
-    }
+      }).onfinish = () => {
+        if (!danach) return; // Vorschau #feier, Teilabgabe: die Seite lädt gleich neu
+        abfahrend = false;
+        danach();
+        box.style.overflow = '';
+        const neu = box.querySelector('svg');
+        if (neu)
+          neu.animate([{transform: `translateX(${-innerWidth}px)`}, {transform: 'none'}], {duration: 1600, easing: 'ease-out'});
+      };
+    } else if (danach) danach();
     const o = document.createElement('div');
     o.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden';
     document.body.appendChild(o);
@@ -822,14 +834,20 @@
               App.melden(d.text);
               return;
             }
-            zugSetzen(d.wagen);
-            const rest = d.wagen.find(w => w.p === waggon.projekt && w.abgegeben);
+            const rest = d.wagen.find(w => w.p === waggon.projekt && w.abgegeben),
+              abfahrt = !naechsterWagen(d.wagen);
+            if (abfahrt) {
+              // erst fährt der volle Zug hinaus, dann erst der neue Stand (sonst stünde der Zug schon leer da)
+              const ich = zugWagen.find(w => w.p === waggon.projekt);
+              if (ich && !rest) ich.status = 'fertig';
+              zugZeichnen();
+            } else zugSetzen(d.wagen);
             if (rest) {
               // Teilabgabe: weiter zum nächsten Waggon, sonst fährt der Zug ab und die Seite zeigt den Rest
               fertigKnopf.textContent = '✓ abgegeben';
               fertigKnopf.classList.add('erledigt');
               App.melden(d.text);
-              if (naechsterWagen()) weiterZumNaechsten();
+              if (!abfahrt) weiterZumNaechsten();
               else {
                 abfahrtFeiern();
                 setTimeout(() => App.neuHolen(), 3600);
@@ -838,8 +856,11 @@
             }
             fertigKnopf.textContent = '✓ fertig';
             fertigKnopf.classList.add('erledigt');
-            weiterZumNaechsten();
-            if (!naechsterWagen()) abfahrtFeiern();
+            if (!abfahrt) weiterZumNaechsten();
+            else {
+              App.melden('Alles durch – kein offener Waggon mehr 🎉');
+              abfahrtFeiern(() => zugSetzen(d.wagen));
+            }
           })
           .catch(() => {
             clearTimeout(warten);

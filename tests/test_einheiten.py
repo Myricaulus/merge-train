@@ -1431,6 +1431,14 @@ class ZweigeTest(unittest.TestCase):
             self.assertEqual(sh("rev-parse", "reviewed"), sh("rev-parse", "claude"))
             self.assertEqual(sh("branch", "--list", "reviewed-wip"), "")
             self.assertEqual(q.branch_wagen()[0]["status"], "fertig")
+            # fertig und kein offener Wagen: nach der Abfahrt fährt auch er aufs Abstellgleis (heute schon einmal
+            # abgefahren: bleibt; an einem neuen Tag: Grund „fertig“)
+            self.assertFalse(zug().get("abgestellt"))
+            with akte_bearbeiten(wg) as a:
+                a.pop("abgefahren", None)
+            x = zug()
+            self.assertTrue(x.get("abgestellt") and x["status"] == "fertig" and not x.get("abgegeben"))
+            self.assertEqual(akte_lesen(wg)["abgestellt"]["grund"], "fertig")
         finally:
             g.PROJEKTE_LISTE[:] = e.PROJEKTE_LISTE[:] = alt[0]
             e.KONF.clear(); e.KONF.update(alt[1])
