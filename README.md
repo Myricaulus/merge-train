@@ -100,7 +100,8 @@ In bash `'!42'` in Anführungszeichen setzen, sonst greift die History-Expansion
   Generierte Dateien (`*.Designer.cs`, `*ModelSnapshot.cs`, Lockfiles …) und sehr große Diffs werden erst auf Klick geladen,
   automatisch, sobald ein Kommentar oder Hinweis darin liegt.
 - **Neuer Stand ohne Neuladen**: Ändert sich der Stand (lokal: ein Watcher merkt Commits und Änderungen im Repo; neu
-  gebaut von der CLI, nach „↻ MR-Daten“ oder „↻ Änderungen“), tauscht die Seite nur die Dateien, die anders aussehen.
+  gebaut von der CLI oder nach „↻ MR-Daten“), tauscht die Seite nur die Dateien, die anders aussehen. Lokale Änderungen
+  und neue Plugin-Wagen erkennt sie automatisch.
   Die übrigen bleiben samt aufgeklapptem Kontext, Haken und Scroll-Lage, das Neue bekommt einen lila Rahmen (bis zur
   nächsten Änderung). Eine geänderte Datei, in der gerade ein Eingabefeld offen ist, wartet mit der Marke „geändert“,
   bis das Feld zu ist. Ganz neu lädt die Seite nur, wenn merge-train selbst neu gebaut ist.

@@ -49,7 +49,6 @@ def eintrag(name):
 
 class Beispiel(Quelle):
     name, titel, art = "beispiel", "Beispiel", ART
-    schaut_nach = "Beispielen"
 
     def an(self):
         return bool(PLUGIN.einstellung("datei"))

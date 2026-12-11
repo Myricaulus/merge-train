@@ -136,7 +136,7 @@ Das Plugin heißt `myrbote`, die Waggon-Art bleibt der **Lauf des Myrlings** (Be
 **Abweichungen vom Entwurf:**
 
 - Der Lader ist das Paket `plugins/__init__.py` (ein Modul `plugins.py` neben dem Ordner `plugins/` ginge nicht).
-- `vorher_holen` und `zug_nr` hängen an der Quelle, nicht am Plugin; dazu `schaut_nach` für den Leitstand.
+- `vorher_holen` und `zug_nr` hängen an der Quelle, nicht am Plugin.
 - `Plugin` hat in 1.0 kein Feld `schichten`: das kommt mit GitLab Stufe B (neues Feld mit Standard = 1.x).
 - Den Hook `gespraech_im_klon` braucht es nicht: Jeder Waggon, der kein Branch ist und dessen Seite aus dem Klon
   gebaut wurde, gehört zu den Gesprächen des Klons.

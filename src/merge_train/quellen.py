@@ -384,13 +384,11 @@ def branch_wagen_fuer(w, akte, wurzel, runde, liste):
         wagen = mr_wagen_fuer(w, akte, titel or (akte.get("meta") or {}).get("title", ""), rollen)
     else:
         gs, gs_neu = faeden_zaehlen(w, w.branch)
-        if not (zahlen["dateien"] or runde or gs):
-            return None
         wagen = wagen_eintrag(w.id, None, None, w.url, None, quelle="lokal", gs=gs, gs_neu=gs_neu)
         if not zahlen["dateien"] and runde:
             zahlen = {k: runde[k] for k in ("plus", "minus", "dateien", "commits", "todos", "sha")}
             wagen["status"] = "fertig"
-        elif not zahlen["dateien"]:  # Projekt ohne Änderungen: steht nur auf dem Abstellgleis (abstell_stand)
+        elif not zahlen["dateien"] and not gs:  # Projekt ohne Änderungen: nur auf dem Abstellgleis (abstell_stand)
             wagen.update(status="leer", zeile2="ohne Änderungen")
     if projekt:
         wagen["projekt"] = projekt
@@ -478,7 +476,6 @@ def branch_wagen(akt=None):
 class Quelle:
     name = titel = art = None
     logo = None  # Logo (Datei in web/) für Einträge von außen („wer“ = extern); ohne: kein außen
-    schaut_nach = None  # „↻ Änderungen“ im Leitstand schaut nach neuen … (Tooltip, Dativ, etwa „Läufen“); None: kein Knopf
 
     def an(self):
         """Eingeschaltet? Eine Quelle aus einem Plugin ist an, solange es geladen ist; sie kann mehr verlangen (Befehl da)."""

@@ -54,7 +54,8 @@ class Browser:
             if self.js(f"!!({ausdruck})"):
                 return
             time.sleep(0.1)
-        raise AssertionError(f"wurde nicht wahr: {ausdruck} (Meldung der Seite: {self.js('App.meldung.textContent')!r})")
+        meldung = self.js("typeof App === 'undefined' ? document.title : App.meldung.textContent")
+        raise AssertionError(f"wurde nicht wahr: {ausdruck} (Meldung der Seite: {meldung!r})")
 
     def tippen(self, text):
         self.c.rufen("Input.insertText", {"text": text}, sitzung=self.s)
@@ -178,7 +179,7 @@ def seite(b, f, vorher=False, sofort=False):
     b.laden(f.srv.url(f.pfad))
     b.js(f"localStorage.promptVorher = {'1' if vorher else chr(39) * 2}; localStorage.sofort = {'1' if sofort else chr(39) * 2}")
     b.laden(f.srv.url(f.pfad))
-    b.warten_bis("typeof App.zeichnen === 'function' || document.getElementById('feedback')")
+    b.warten_bis("typeof App !== 'undefined' && typeof App.zeichnen === 'function' || document.getElementById('feedback')")
 
 
 def dialog_text(b):

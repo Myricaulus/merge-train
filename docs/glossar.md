@@ -152,7 +152,7 @@ Frachtbrief).
 | Begriff | Bedeutung | Seite | Quelle |
 |---|---|---|---|
 | **Güterbahnhof** | Kopf der Seite: Kulisse, Verladegebäude, Förderband, Gleis, Zug. | | G |
-| **Leitstand** | Knöpfe aller Quellen im Verladegebäude („↻ MRs“, „↻ MR-Daten“, „↻ Änderungen“). | | R, G |
+| **Leitstand** | Manuelle GitLab-Knöpfe im Verladegebäude („↻ MRs“, „↻ MR-Daten“). | | R, G |
 | **Stellwerk** (HUD) | Anzeige rechts: LED des Servers, Stand von merge-train, Zuhörer, Zähler, Kontext-Füllstand. | | R, F 17 |
 | **Toast, Glocke** | Meldung des Servers (10 s), die letzten 50 unter 🔔. | 🔔 | R |
 | **Leerlauf** | Sekunden ohne Anfrage, nach denen sich der Server beendet. | | R |

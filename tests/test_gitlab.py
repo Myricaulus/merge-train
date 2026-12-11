@@ -450,8 +450,8 @@ def gemischt_test(mr):
                "gemischt: ein Zug mit lokalem Waggon und MR")
         pruefe([w["quelle"] for w in z["wagen"]][0] == "lokal", "gemischt: lokale Waggons vorn")
         ms = hol("/mr/" + mr)
-        pruefe('id="abschliessen"' in ms and 'id="fertig"' not in ms and 'data-l="neu"' in ms and 'data-g="mrliste"' in ms,
-               "gemischt: MR-Seite mit Review-Knopf, Leitstand beider Quellen")
+        pruefe('id="abschliessen"' in ms and 'id="fertig"' not in ms and 'data-l="neu"' not in ms and 'data-g="mrliste"' in ms,
+               "gemischt: MR-Seite mit Review-Knopf und GitLab-Leitstand, Änderungen werden automatisch erkannt")
         ls_ = hol("/proj.html")
         pruefe('id="fertig"' in ls_ and 'id="abschliessen"' not in ls_ and 'data-g="mrliste"' in ls_, "gemischt: lokale Seite mit fertig")
         start = urllib.request.urlopen(f"http://127.0.0.1:{PORT_GEMISCHT}/", timeout=60)
@@ -1519,8 +1519,10 @@ def plugin_test():
                f"leitet dorthin, falsche Kennung scheitert – {r1.stdout!r} {r2.stdout!r} {r2.stderr[-200:]!r} {start} {r3.stderr[-200:]!r}")
         seite = hol("/beispiel/eins")
         pruefe(all(t in seite for t in ('id="beispiel-knopf"', "beispiel-liste", "beispiel-nach", "Brief zu eins",
-                                         "getElementById('beispiel-knopf')", ".beispiel-sub", "Nach neuen Beispielen")),
-               "Plugin: Seite mit Knopf, Plätzen, Frachtbrief, JS, CSS und Leitstand-Knopf" + seite[:300] * seite.startswith("HTTP"))
+                                         "getElementById('beispiel-knopf')", ".beispiel-sub"))
+               and "Nach neuen Beispielen" not in seite,
+               "Plugin: Seite mit Knopf, Plätzen, Frachtbrief, JS und CSS; Änderungen automatisch"
+               + seite[:300] * seite.startswith("HTTP"))
         k = open(f"{T}/cache-plugin/merge-train/schluessel").read().strip()
         sk = seiten_schluessel(seite)
         st = json.loads(hol(f"/api/stand?mr=beispiel:eins&k={k}&seite={urllib.parse.quote(sk)}"))

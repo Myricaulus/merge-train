@@ -15,7 +15,7 @@ const App = {
     App.meldung.textContent = text || '';
   }
 };
-/** Neuen Stand zeigen (nach „↻ Änderungen“, MR-Daten, neuen Zweigen …), Meldung danach. Hier: Seite neu laden; Diff-Seiten
+/** Neuen Stand zeigen (nach MR-Daten, neuen Zweigen …), Meldung danach. Hier: Seite neu laden; Diff-Seiten
  *  tauschen stattdessen je Datei (tausch.js). */
 App.neuHolen = meldung => {
   try {

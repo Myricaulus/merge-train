@@ -20,7 +20,7 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
 - Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Plugin: Unterklasse von `Quelle` und
   `KennungArt` (Kennung `<praefix><name>` im Feld `Waggon.kennung`, Akten in ihrem `ordner`, Seiten in
   `seiten_ordner(art)`; `alle_gespraeche` findet sie über `Art.akten`), Hooks der Quelle (`vorher_holen`, `zug_nr`,
-  `veraltet`, `schaut_nach`) statt Sonderfällen im Kern.
+  `veraltet`) statt Sonderfällen im Kern.
 - Ein Waggon je Branch (`docs/branch-waggon.md`): Kennung `repo@branch` (`BranchArt`), Repo aus origin
   (`repo_kennung`), seine Klone und Worktrees (`repo_klone`, `worktrees`), Haupt-Klon (`haupt_klon`, `git.py`);
   welchen Branch ein Ordner zeigt (`projekt_waggon`, `klon_waggon`), aus welchem Klon ein Branch gezeigt wird
