@@ -169,11 +169,12 @@ def leitstand_html():
 
 def gleise_html():
     """Kopf: der Güterbahnhof über die ganze Breite. Kulisse (bahnhof.webp), davor Verladegebäude und Förderband
-    (zeichnet zeichnungen.js in #anlage, weil das Band bis zur Bildschirmmitte reicht) und der Zug. Im Leitstand die Knöpfe
+    (zeichnet zeichnungen.js in #anlage, weil das Band bis zur Bildschirmmitte reicht) und der Zug; links außerhalb
+    die Abstellgleis-Welt (#abstellwelt), die beim Schwenk hereinkommt. Im Leitstand die Knöpfe
     der eingeschalteten Quellen: lokal nach neuen Änderungen schauen, GitLab nur auf Knopfdruck fragen."""
     titel = "Güterbahnhof" + (": GitLab wird nur hier (und beim Abschließen) gefragt" if KONF["gitlab"] else "")
     return (f'<div class="gleise szene" style="--bild:url(data:image/webp;base64,{BAHNHOF_BILD})">'
-            '<svg id="anlage" aria-hidden="true"></svg>'
+            '<div id="abstellwelt"><svg aria-hidden="true"></svg></div><svg id="anlage" aria-hidden="true"></svg>'
             f'<div id="bahnhof" title="{titel}"><div class="bh-knoepfe">{leitstand_html()}</div><span id="bhzeit"></span></div>'
             '<div id="zug"></div></div>')
 

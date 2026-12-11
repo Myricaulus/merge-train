@@ -138,10 +138,11 @@ Rückweg „beladen“) kommen später.
 
 **6c2 Schwenk:** Hin und zurück (Schild, „→ zum Bahnhof“, Esc) schwenkt die Seite in 1 s: Der Kopf mit dem Zug bleibt
 stehen, alles darunter fährt hinaus (zum Abstellgleis nach rechts, zurück nach links) und die andere Ansicht von der
-Gegenseite herein. Das Hintergrundbild im Kopf wandert dabei nach rechts, so weit es links über den Rand reicht
-(höchstens 40 % der Breite), und bleibt dort, solange das Abstellgleis offen ist. Die Halle samt Leitstand, Auge und Schild wandert
-mit nach rechts (bis 240 px, das Band bleibt mindestens 140 px lang; es staucht sich, sein Kopf bleibt über dem Zug).
-Der Arm des Schilds dreht sich dabei um, zeigt nach rechts und trägt „Bahnhof“; zurück dreht er sich wieder. Gebaut als View Transition des
+Gegenseite herein. Im Kopf fährt der ganze Bahnhof (Halle, Band, Zug, Stellwerk, Knöpfe) um eine Breite nach rechts
+hinaus, und von links kommt die Abstellgleis-Welt herein: ein leeres Gleis, auf dem die Köf später den neuen Zug aus
+den unten gewählten Wagen zusammenstellt und beim Wechsel zum Bahnhof hinüberschiebt, rechts oben der Wegweiser
+„Bahnhof“ (Knopf zurück). Das Hintergrundbild wandert langsamer mit (Parallaxe), so weit es links über den Rand reicht
+(höchstens 40 % der Breite), und bleibt dort, solange das Abstellgleis offen ist. Die Leiste am Auge ist dort zu. Gebaut als View Transition des
 Browsers; ohne sie, bei reduzierter Bewegung und nach F5 schaltet die Seite sofort um.
 
 **6c1 (alles außer Effekten):**
@@ -149,7 +150,7 @@ Browsers; ohne sie, bei reduzierter Bewegung und nach F5 schaltet die Seite sofo
 - **Weg:** Das Schild „Abstellgleis“ ist ein Knopf (ohne Baustellenschild). Ein Klick tauscht alles unter dem Kopf
   (Frachtbrief, Diff, Listen; auf der Startseite die Übersicht) gegen die große Ansicht; Kopf und Zug bleiben stehen.
   Die Adresse bekommt `#abstellgleis` (mit gewähltem Wagen `#abstellgleis:<Kennung>`), damit F5 dort bleibt.
-  Zurück: Knopf „→ zum Bahnhof“, nochmal das Schild oder Esc. Die Leiste am Auge bleibt davon unberührt.
+  Zurück: Knopf „→ zum Bahnhof“, der Wegweiser „Bahnhof“ oder Esc.
 - **Gleise:** je Repo ein Gleis mit seinem Namen und der Zahl der Wagen, alphabetisch. Kurze Gleise stehen
   nebeneinander und brechen um, damit auch viele Projekte auf einen Blick passen. Erst die Gleise mit abgestellten
   Wagen, darunter im Abschnitt „ohne Änderungen“ die Repos, deren Gleis nur leere Wagen trägt. Darauf die Wagen wie in der
