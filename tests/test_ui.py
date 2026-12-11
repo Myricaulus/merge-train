@@ -810,6 +810,8 @@ def teil_gleisansicht(b, f):
         b.warten_bis("!document.documentElement.classList.contains('schwenkt')", timeout=4)
         assert b.js("parseFloat(getComputedStyle(document.querySelector('.szene')).getPropertyValue('--schwenk'))") > 0, \
             "Hintergrund nicht geschwenkt"
+        assert b.js("new DOMMatrix(getComputedStyle(document.querySelector('.bh-haus')).transform).m41") > 0, "Halle nicht gewandert"
+        assert b.js("getComputedStyle(document.querySelector('.bh-rueck')).opacity") == "1", "Schild zeigt nicht zum Bahnhof"
         assert b.js("getComputedStyle(document.querySelector('.rahmen')).display") == "none", "Diff noch zu sehen"
         assert b.js("!!document.querySelector('#kopf #zug')"), "Kopf mit Zug fehlt"
         b.js("document.querySelector('#gleisansicht .wg.akt .kasten').dispatchEvent(new MouseEvent('click', {bubbles: true}))")

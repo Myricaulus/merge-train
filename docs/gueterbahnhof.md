@@ -139,7 +139,9 @@ Rückweg „beladen“) kommen später.
 **6c2 Schwenk:** Hin und zurück (Schild, „→ zum Bahnhof“, Esc) schwenkt die Seite in 1 s: Der Kopf mit dem Zug bleibt
 stehen, alles darunter fährt hinaus (zum Abstellgleis nach rechts, zurück nach links) und die andere Ansicht von der
 Gegenseite herein. Das Hintergrundbild im Kopf wandert dabei nach rechts, so weit es links über den Rand reicht
-(höchstens 40 % der Breite), und bleibt dort, solange das Abstellgleis offen ist. Gebaut als View Transition des
+(höchstens 40 % der Breite), und bleibt dort, solange das Abstellgleis offen ist. Die Halle samt Leitstand, Auge und Schild wandert
+mit nach rechts (bis 240 px, das Band bleibt mindestens 140 px lang; es staucht sich, sein Kopf bleibt über dem Zug).
+Der Arm des Schilds dreht sich dabei um, zeigt nach rechts und trägt „Bahnhof“; zurück dreht er sich wieder. Gebaut als View Transition des
 Browsers; ohne sie, bei reduzierter Bewegung und nach F5 schaltet die Seite sofort um.
 
 **6c1 (alles außer Effekten):**
