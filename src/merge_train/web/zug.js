@@ -25,6 +25,14 @@
   let leisteSuche = '',
     leisteRepo = ''; // Suchtext und gewählter Repo-Filter der Leiste
   const imGleis = w => w.abgestellt || w.status === 'leer'; // steht auf dem Abstellgleis statt im Zug
+  /** Reihenfolge auf dem Abstellgleis (Leiste und große Ansicht): offene, dann fertige, dann leere; je Gruppe die
+   * neueste Abstellzeit oben, sonst nach Repo und Branch. */
+  const gleisRang = w => (w.status === 'leer' ? 2 : w.status === 'fertig' ? 1 : 0);
+  const gleisFolge = (a, b) =>
+    gleisRang(a) - gleisRang(b) ||
+    String(b.abgestellt || '').localeCompare(String(a.abgestellt || '')) ||
+    String(a.repo || '').localeCompare(String(b.repo || '')) ||
+    String(a.branch || a.p).localeCompare(String(b.branch || b.p));
   const esc = t =>
     String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   // Kopfhörer: alle .hoerer[data-tut] (Waggons, HUD) wechselt ein Takt. hoert → meist 🎧, ab und zu Freizeit oder
@@ -426,11 +434,7 @@
       treffer = alle
         .filter(([w]) => !leisteRepo || w.repo === leisteRepo)
         .filter(([w]) => [w.name, w.repo, w.branch, w.p].some(t => String(t || '').toLowerCase().includes(q)))
-        .sort(
-          (a, b) =>
-            String(b[0].abgestellt || '').localeCompare(String(a[0].abgestellt || '')) ||
-            String(a[0].repo || '').localeCompare(String(b[0].repo || ''))
-        ); // neueste Zeit oben, die leeren darunter nach Repo
+        .sort((a, b) => gleisFolge(a[0], b[0])); // offene, fertige, leere
     const y = 14,
       box = leiste.querySelector('.wagen'),
       svgs = treffer.map(([w, i]) => {
@@ -673,7 +677,7 @@
   }
   App.zugSetzen = zugSetzen;
   // Für die große Ansicht des Abstellgleises (gleisansicht.js)
-  App.gleis = {wagen: () => zugWagen, imGleis, wagenZeichnen, wagenKlick, ankuppeln, karteOeffnen, hoererSetzen, W, H, G};
+  App.gleis = {wagen: () => zugWagen, imGleis, gleisFolge, wagenZeichnen, wagenKlick, ankuppeln, karteOeffnen, hoererSetzen, W, H, G};
   /** Füllung des eigenen Waggons nach dem Abhaken (ohne den Zug neu zu laden). */
   App.wagenFuellen = fuellung => {
     const w = zugWagen.find(w => w.p === waggon.projekt);

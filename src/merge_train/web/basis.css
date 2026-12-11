@@ -95,8 +95,9 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 
 .datei summary .haken{margin:0 8px 0 0;vertical-align:-2px;cursor:pointer} .datei.abgehakt>summary b{color:var(--muted);text-decoration:line-through} #liste a.abgehakt{opacity:.45;text-decoration:line-through}
 
-/* Leiste der abgestellten Wagen am Auge (zug.js): schmal, scrollbar, unter dem Auge links an der Seite */
-#abstell{position:absolute;left:12px;top:164px;width:196px;max-height:calc(100vh - 88px);overflow-y:auto;z-index:6;display:flex;flex-direction:column;gap:4px;
+/* Leiste der abgestellten Wagen am Auge (zug.js): schmal, scrollbar, unter dem Auge links an der Seite; breit genug für
+   Wagen samt ⛓ (190 px) und Scrollbalken, der Platz für ihn ist immer frei (sonst lägen Balken und ⛓ übereinander) */
+#abstell{position:absolute;left:12px;top:164px;width:212px;max-height:calc(100vh - 88px);overflow-y:auto;scrollbar-gutter:stable;z-index:6;display:flex;flex-direction:column;gap:4px;
  padding:6px 4px;background:var(--kopf);border:1px solid var(--rand);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 #abstell input{font:12px system-ui,sans-serif;padding:3px 6px;background:var(--bg);color:var(--fg);border:1px solid var(--rand);border-radius:5px;margin:0 4px}
 #abstell .chips{display:flex;flex-wrap:wrap;gap:4px;margin:0 4px} #abstell .chips[hidden]{display:none}

@@ -116,18 +116,12 @@
       adresse();
     }
   }
-  /** Gleise alphabetisch, je Gleis die abgestellten (neueste zuerst), dann die leeren. */
+  /** Gleise alphabetisch, je Gleis in der Reihenfolge der Leiste (gleisFolge: offene, fertige, leere). */
   function* gleiseSortiert(gleise) {
     for (const repo of [...gleise.keys()].sort((a, b) => a.localeCompare(b)))
       yield [
         repo,
-        gleise
-          .get(repo)
-          .sort(
-            (a, b) =>
-              String(b[0].abgestellt || '').localeCompare(String(a[0].abgestellt || '')) ||
-              String(a[0].branch || a[0].p).localeCompare(String(b[0].branch || b[0].p))
-          )
+        gleise.get(repo).sort((a, b) => G.gleisFolge(a[0], b[0]))
       ];
   }
   function reihe(liste) {
