@@ -48,16 +48,16 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 .hilfe{border-bottom:1px solid var(--rand);padding:6px 10px;color:var(--muted);font-size:12px;line-height:1.7}
 .hilfe kbd{font:11px ui-monospace,monospace;border:1px solid var(--rand);border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--fg);background:var(--bg)}
 #zug{overflow-x:auto;margin:-2px 0 6px} #zug svg{display:block}
-:is(#zug,#abstell) .wg{cursor:pointer} :is(#zug,#abstell) .wg.fertig{cursor:default} :is(#zug,#abstell) .wg.fertig.mr{cursor:pointer}
-:is(#zug,#abstell) .auf rect{fill:var(--kopf)} :is(#zug,#abstell) .auf text{fill:var(--muted);font-size:11px} :is(#zug,#abstell) .auf:hover rect{fill:var(--rand)} :is(#zug,#abstell) .auf:hover text{fill:var(--fg)}
-:is(#zug,#abstell) .fehlt .kasten{stroke-dasharray:5 3}
-#abstell .leerwagen{opacity:.55} #abstell .leerwagen .kasten{stroke-dasharray:2 3} #abstell .leerwagen:hover{opacity:.85}
+:is(#zug,#abstell,#gleisansicht) .wg{cursor:pointer} :is(#zug,#abstell,#gleisansicht) .wg.fertig{cursor:default} :is(#zug,#abstell,#gleisansicht) .wg.fertig.mr{cursor:pointer}
+:is(#zug,#abstell,#gleisansicht) .auf rect{fill:var(--kopf)} :is(#zug,#abstell,#gleisansicht) .auf text{fill:var(--muted);font-size:11px} :is(#zug,#abstell,#gleisansicht) .auf:hover rect{fill:var(--rand)} :is(#zug,#abstell,#gleisansicht) .auf:hover text{fill:var(--fg)}
+:is(#zug,#abstell,#gleisansicht) .fehlt .kasten{stroke-dasharray:5 3}
+:is(#abstell,#gleisansicht) .leerwagen{opacity:.55} :is(#abstell,#gleisansicht) .leerwagen .kasten{stroke-dasharray:2 3} :is(#abstell,#gleisansicht) .leerwagen:hover{opacity:.85}
 /* Abstellgleis: Kupplung hinter dem Wagen (abkuppeln); Leiste am Auge (#abstell) mit „ankuppeln“ am Wagen */
-:is(#zug,#abstell) .kupplung circle{fill:var(--bg);stroke:var(--rand)} :is(#zug,#abstell) .kupplung text{font-size:9px} :is(#zug,#abstell) .kupplung{opacity:.55}
-:is(#zug,#abstell) .wg:hover .kupplung{opacity:.8} :is(#zug,#abstell) .wg .kupplung:hover{opacity:1} :is(#zug,#abstell) .kupplung:hover circle{stroke:var(--tb)}
-:is(#zug,#abstell) .link{cursor:pointer} :is(#zug,#abstell) .link:hover{opacity:.7}
-:is(#zug,#abstell) .ankuppeln circle{fill:var(--bg);stroke:var(--tb)} :is(#zug,#abstell) .ankuppeln text{font-size:9px;fill:var(--tb)} :is(#zug,#abstell) .ankuppeln:hover circle{fill:var(--rand)}
-:is(#zug,#abstell) .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} :is(#zug,#abstell) .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
+:is(#zug,#abstell,#gleisansicht) .kupplung circle{fill:var(--bg);stroke:var(--rand)} :is(#zug,#abstell,#gleisansicht) .kupplung text{font-size:9px} :is(#zug,#abstell,#gleisansicht) .kupplung{opacity:.55}
+:is(#zug,#abstell,#gleisansicht) .wg:hover .kupplung{opacity:.8} :is(#zug,#abstell,#gleisansicht) .wg .kupplung:hover{opacity:1} :is(#zug,#abstell,#gleisansicht) .kupplung:hover circle{stroke:var(--tb)}
+:is(#zug,#abstell,#gleisansicht) .link{cursor:pointer} :is(#zug,#abstell,#gleisansicht) .link:hover{opacity:.7}
+:is(#zug,#abstell,#gleisansicht) .ankuppeln circle{fill:var(--bg);stroke:var(--tb)} :is(#zug,#abstell,#gleisansicht) .ankuppeln text{font-size:9px;fill:var(--tb)} :is(#zug,#abstell,#gleisansicht) .ankuppeln:hover circle{fill:var(--rand)}
+:is(#zug,#abstell,#gleisansicht) .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} :is(#zug,#abstell,#gleisansicht) .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
 .hoerer-g.arbeitet .hoerer{animation:werkeln .5s ease-in-out infinite alternate}
 @keyframes werkeln{from{transform:rotate(-15deg)}to{transform:rotate(15deg) translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){.hoerer-g.arbeitet .hoerer{animation:none}}
@@ -70,22 +70,22 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 #wagenkarte select{font:12px ui-monospace,monospace;max-width:190px;padding:3px;background:var(--bg);color:var(--fg);border:1px solid var(--rand);border-radius:5px}
 #wagenkarte .knoepfe{display:flex;gap:8px;margin:2px 0}
 #wagenkarte .knoepfe button{font:13px system-ui,sans-serif;padding:3px 10px;border-radius:6px;border:1px solid var(--tn);background:var(--bg);color:var(--tn);cursor:pointer}
-:is(#zug,#abstell) .kasten{fill:var(--bg);stroke:var(--rand);stroke-width:1.5} :is(#zug,#abstell) .fuell{fill:#b08a5a;opacity:.45;pointer-events:none}
-:is(#zug,#abstell) .wg:hover .kasten{stroke:var(--muted)}
-:is(#zug,#abstell) .akt .kasten{stroke:var(--tn);stroke-width:3}
-:is(#zug,#abstell) .vorn .kasten{stroke:var(--tn);stroke-width:3;animation:vorn 1.2s ease-in-out infinite alternate} @keyframes vorn{to{stroke-opacity:.2}}
-@media (prefers-reduced-motion:reduce){:is(#zug,#abstell) .vorn .kasten{animation:none;stroke-dasharray:4 3}}
-:is(#zug,#abstell) .fertig .kasten{fill:var(--dazu);stroke:var(--p)}
-:is(#zug,#abstell) .abgegeben .kasten{stroke:var(--p);stroke-dasharray:6 3}
-:is(#zug,#abstell) text{fill:var(--fg);font:12px system-ui,sans-serif} :is(#zug,#abstell) .klein{fill:var(--muted);font-size:11px}
+:is(#zug,#abstell,#gleisansicht) .kasten{fill:var(--bg);stroke:var(--rand);stroke-width:1.5} :is(#zug,#abstell,#gleisansicht) .fuell{fill:#b08a5a;opacity:.45;pointer-events:none}
+:is(#zug,#abstell,#gleisansicht) .wg:hover .kasten{stroke:var(--muted)}
+:is(#zug,#abstell,#gleisansicht) .akt .kasten{stroke:var(--tn);stroke-width:3}
+:is(#zug,#abstell,#gleisansicht) .vorn .kasten{stroke:var(--tn);stroke-width:3;animation:vorn 1.2s ease-in-out infinite alternate} @keyframes vorn{to{stroke-opacity:.2}}
+@media (prefers-reduced-motion:reduce){:is(#zug,#abstell,#gleisansicht) .vorn .kasten{animation:none;stroke-dasharray:4 3}}
+:is(#zug,#abstell,#gleisansicht) .fertig .kasten{fill:var(--dazu);stroke:var(--p)}
+:is(#zug,#abstell,#gleisansicht) .abgegeben .kasten{stroke:var(--p);stroke-dasharray:6 3}
+:is(#zug,#abstell,#gleisansicht) text{fill:var(--fg);font:12px system-ui,sans-serif} :is(#zug,#abstell,#gleisansicht) .klein{fill:var(--muted);font-size:11px}
 #zug .dampf circle{fill:var(--muted);opacity:.35} #zug .schiene{stroke:var(--muted);stroke-width:2;opacity:.6}
-:is(#zug,#abstell) .tp{fill:var(--p)} :is(#zug,#abstell) .tm{fill:var(--m)} :is(#zug,#abstell) .rad{fill:var(--muted)} :is(#zug,#abstell) .lok{fill:var(--muted)}
-:is(#zug,#abstell) .ort-aus{fill:var(--ort)} :is(#zug,#abstell) .ort-punkt{fill:var(--ortp)} :is(#zug,#abstell) .ort-fern{opacity:.4}
-:is(#zug,#abstell) .tkrahmen{fill:none;stroke:var(--muted);stroke-width:1.6}
-:is(#zug,#abstell) .tkrahmen.sys-jira{stroke:#0052cc} :is(#zug,#abstell) .tkrahmen.sys-gitlab{stroke:#fc6d26} :is(#zug,#abstell) .tkrahmen.sys-github{stroke:var(--tsg)}
-:is(#zug,#abstell) .tkrahmen.sys-gitea{stroke:#609926} :is(#zug,#abstell) .tkrahmen.sys-git-bug{stroke:#8b5a2b} :is(#zug,#abstell) .tkrahmen.sys-unbekannt{stroke-dasharray:3 2}
-:is(#zug,#abstell) .tkrahmen.zu-offen{fill:var(--tzo)} :is(#zug,#abstell) .tkrahmen.zu-in_arbeit{fill:var(--tza)} :is(#zug,#abstell) .tkrahmen.zu-review{fill:var(--tzr)} :is(#zug,#abstell) .tkrahmen.zu-zu{fill:var(--tzz)} :is(#zug,#abstell) .n{font-size:11px;font-weight:600} :is(#zug,#abstell) .bt{font-size:9px;font-weight:700;fill:#fff;pointer-events:none}
-:is(#zug,#abstell) .marke{font-size:11px;font-weight:600} :is(#zug,#abstell) .mo{fill:var(--tb)} :is(#zug,#abstell) .mf{fill:var(--p)}
+:is(#zug,#abstell,#gleisansicht) .tp{fill:var(--p)} :is(#zug,#abstell,#gleisansicht) .tm{fill:var(--m)} :is(#zug,#abstell,#gleisansicht) .rad{fill:var(--muted)} :is(#zug,#abstell,#gleisansicht) .lok{fill:var(--muted)}
+:is(#zug,#abstell,#gleisansicht) .ort-aus{fill:var(--ort)} :is(#zug,#abstell,#gleisansicht) .ort-punkt{fill:var(--ortp)} :is(#zug,#abstell,#gleisansicht) .ort-fern{opacity:.4}
+:is(#zug,#abstell,#gleisansicht) .tkrahmen{fill:none;stroke:var(--muted);stroke-width:1.6}
+:is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-jira{stroke:#0052cc} :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-gitlab{stroke:#fc6d26} :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-github{stroke:var(--tsg)}
+:is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-gitea{stroke:#609926} :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-git-bug{stroke:#8b5a2b} :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-unbekannt{stroke-dasharray:3 2}
+:is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-offen{fill:var(--tzo)} :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-in_arbeit{fill:var(--tza)} :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-review{fill:var(--tzr)} :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-zu{fill:var(--tzz)} :is(#zug,#abstell,#gleisansicht) .n{font-size:11px;font-weight:600} :is(#zug,#abstell,#gleisansicht) .bt{font-size:9px;font-weight:700;fill:#fff;pointer-events:none}
+:is(#zug,#abstell,#gleisansicht) .marke{font-size:11px;font-weight:600} :is(#zug,#abstell,#gleisansicht) .mo{fill:var(--tb)} :is(#zug,#abstell,#gleisansicht) .mf{fill:var(--p)}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fertig,#abschliessen{margin-left:auto;font:600 14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer}
 #fertig:disabled,#abschliessen:disabled{opacity:.6;cursor:wait} #fertig.erledigt{background:transparent;color:var(--p);cursor:default}
@@ -103,3 +103,37 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 #abstell .chips button{font:11px system-ui,sans-serif;padding:1px 7px;border-radius:9px;border:1px solid var(--rand);background:var(--bg);color:var(--muted);cursor:pointer}
 #abstell .chips button.an{border-color:var(--tb);color:var(--tb);font-weight:600}
 #abstell .wagen{display:flex;flex-direction:column} #abstell svg{display:block;flex:none} #abstell .leer{margin:6px;font-size:12px}
+
+/* Große Ansicht des Abstellgleises (gleisansicht.js): statt allem unter dem Kopf; links die Gleise je Repo, rechts die
+   Waggon-Details des gewählten Wagens (schmal: darunter) */
+body.gleis-auf>#frachtbrief,body.gleis-auf>.rahmen,body.gleis-auf>main{display:none}
+#gleisansicht{padding:10px 16px 40px;font:13px system-ui,sans-serif}
+#gleisansicht .gkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:8px}
+#gleisansicht h2{margin:0;font-size:18px} #gleisansicht .sub{color:var(--muted)}
+#gleisansicht input{font:13px system-ui,sans-serif;padding:3px 8px;width:min(280px,100%);background:var(--bg);color:var(--fg);border:1px solid var(--rand);border-radius:5px}
+#gleisansicht button,#gleisansicht a.knopf{font:13px system-ui,sans-serif;padding:3px 10px;border-radius:6px;border:1px solid var(--tn);background:var(--bg);color:var(--tn);cursor:pointer;text-decoration:none}
+#gleisansicht .zurueck{margin-left:auto}
+#gleisansicht .gteile{display:flex;gap:16px;align-items:flex-start}
+#gleisansicht .gleise{flex:1;min-width:0} #gleisansicht .gdetails{flex:0 0 min(46%,720px);position:sticky;top:calc(var(--kopfh,0px) + 8px);max-height:calc(100vh - var(--kopfh,0px) - 16px);overflow-y:auto}
+#gleisansicht .gdetails:empty{display:none}
+@media (max-width:900px){#gleisansicht .gteile{flex-direction:column} #gleisansicht .gdetails{flex:none;width:100%;position:static;max-height:none}}
+#gleisansicht .gleis{margin:0 0 10px} #gleisansicht .gleis h3{margin:4px 0 0;font-size:14px}
+#gleisansicht .reihe{display:flex;flex-wrap:wrap} #gleisansicht .reihe svg{display:block;flex:none}
+#gleisansicht .schiene{stroke:var(--muted);stroke-width:2}
+#gleisansicht .gewaehlt .kasten{stroke:var(--tn);stroke-width:3}
+#gleisansicht .leer{color:var(--muted)}
+#gleisansicht .gdetails{background:var(--kopf);border:1px solid var(--rand);border-radius:8px;padding:10px 12px}
+#gleisansicht .dkopf h3{margin:0;font-size:15px;overflow-wrap:anywhere} #gleisansicht .dkopf .sub{overflow-wrap:anywhere}
+#gleisansicht .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 2px}
+#gleisansicht .dteil h4{margin:12px 0 4px;font-size:13px}
+#gleisansicht dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0} #gleisansicht dt{color:var(--muted)} #gleisansicht dd{margin:0;overflow-wrap:anywhere}
+#gleisansicht .p{color:var(--p)} #gleisansicht .m{color:var(--m)} #gleisansicht .warn{color:var(--tk)}
+#gleisansicht .dcommits{margin:0;padding-left:0;list-style:none} #gleisansicht .dcommits li{padding:1px 0;overflow-wrap:anywhere}
+#gleisansicht .dfaden{border-top:1px solid var(--rand);padding:6px 0}
+#gleisansicht .dfaden .nachricht{white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin:2px 0}
+#gleisansicht .dkontext{border-collapse:collapse;width:100%;margin-top:4px;font:12px ui-monospace,monospace;table-layout:fixed}
+#gleisansicht .dkontext td{padding:0 4px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+#gleisansicht .dkontext td.n{width:3.2em;text-align:right;color:var(--muted)} #gleisansicht .dkontext td.t{width:1em}
+#gleisansicht .dkontext .ins{background:var(--dazu)} #gleisansicht .dkontext .del{background:var(--weg)}
+#gleisansicht .dkontext .ort td.c{box-shadow:inset 3px 0 var(--tn)} #gleisansicht .dkontext .ort td.n{color:var(--fg);font-weight:600}
+#gleisansicht .dkontext .luecke td{color:var(--muted);text-align:center}

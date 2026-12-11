@@ -10,9 +10,9 @@ CSS = _text("basis.css")
 CSS_REVIEW = _text("review.css")
 # Seiten-Skripte, in dieser Reihenfolge in einem <script> (jede Datei in eigener Funktion, gemeinsam nur über App):
 # Diff-Seiten alle, Startseite nur JS_START.
-JS_DATEIEN = ("app.js", "navigation.js", "zeichnungen.js", "zug.js", "diff.js", "review.js", "hud.js", "toasts.js", "bahnhof.js",
+JS_DATEIEN = ("app.js", "navigation.js", "zeichnungen.js", "zug.js", "gleisansicht.js", "diff.js", "review.js", "hud.js", "toasts.js", "bahnhof.js",
               "beobachten.js", "tausch.js")
-JS_START_DATEIEN = ("app.js", "zeichnungen.js", "zug.js", "bahnhof.js", "hud.js", "toasts.js")
+JS_START_DATEIEN = ("app.js", "zeichnungen.js", "zug.js", "gleisansicht.js", "bahnhof.js", "hud.js", "toasts.js")
 JS = "".join(_text(n) for n in JS_DATEIEN)
 JS_START = "".join(_text(n) for n in JS_START_DATEIEN)
 FAVICON = _text("favicon.svg")

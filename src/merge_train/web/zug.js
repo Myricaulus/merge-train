@@ -3,7 +3,8 @@
 // Projektinfos und von/bis des Projekts zur Auswahl (api/projekt). Füllung aus den abgehakten Dateien; ist erst ein
 // Teil abgehakt, heißt der Knopf „abgeben“ (Teilstand <von>-wip, zählt wie fertig für die Abfahrt).
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
-// Diff-Seiten), serverWeg, neuHolen. Stellt bereit: zugSetzen, wagenFuellen.
+// Diff-Seiten), serverWeg, neuHolen, gleisNeu und gleisWaehlen (gleisansicht.js, optional). Stellt bereit: zugSetzen,
+// wagenFuellen, gleis (Bausteine für die große Ansicht des Abstellgleises).
 // Kopfhörer auf dem Waggondach: wer an dem Waggon zuhört (api/zuhoerer, alle 5 s) und was er gerade tut.
 // Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
 // Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
@@ -56,7 +57,7 @@
   let hoererStand = {}; // Kennung → {wer, tut}
   const kennung = w => w.p; // Kennung des Waggons (repo@branch, <art>:… aus einem Plugin, MR ohne MR-Daten: host/gruppe/projekt/42)
   function hoererSetzen() {
-    document.querySelectorAll('#zug .hoerer-g, #abstell .hoerer-g').forEach(g => {
+    document.querySelectorAll('#zug .hoerer-g, #abstell .hoerer-g, #gleisansicht .hoerer-g').forEach(g => {
       const w = zugWagen[+g.dataset.i],
         z = w && hoererStand[kennung(w)],
         t = g.querySelector('.hoerer');
@@ -159,7 +160,7 @@
     const todos = w.todos || [],
       repo = (w.projekt || String(w.p).split('@')[0]).split('/').pop(),
       art = ARTEN.includes(w.art) ? w.art : null,
-      id = `wc${liste ? 'l' : 'z'}${i}`;
+      id = `wc${typeof liste === 'string' ? liste : liste ? 'l' : 'z'}${i}`; // liste als Text: eigene ids (große Ansicht)
     // Zeile 1: Art-Bildchen (3 px Abstand zum Text), Text hart abgeschnitten (clipPath) bis zum rechten Rand
     const tx = x + (art ? 25 : 10),
       rechts = x + W - 8,
@@ -311,7 +312,9 @@
     }
     if (e.target.closest('.kupplung')) return abstellen(w, g);
     if (e.target.closest('.ankuppeln')) return ankuppeln(w);
-    if (e.target.closest('.auf') || w.status === 'fehlt' || w.status === 'leer') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
+    if (e.target.closest('.auf')) return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
+    if (g.closest('#gleisansicht')) return App.gleisWaehlen(w); // große Ansicht: Details statt Seitenwechsel
+    if (w.status === 'fehlt' || w.status === 'leer') return w.projekt ? karteOeffnen(w, g) : undefined;
     if (w.p !== waggon.projekt && (w.status === 'offen' || (w.quelle && w.quelle !== 'lokal')))
       location.href = w.datei;
   }
@@ -377,6 +380,7 @@
       `${n} Wagen auf dem Abstellgleis` + (leere ? `, dazu ${leere} Projekt(e) ohne Änderungen` : '') +
       ` – ${augeAuf ? 'Liste zuklappen' : 'Liste aufklappen'}`;
     leisteSetzen();
+    App.gleisNeu?.(); // große Ansicht (gleisansicht.js), wenn offen
   }
   /** Leiste am Auge: auf- und zuklappen; der Rumpf (Suchfeld) bleibt beim Neufüllen stehen, damit das Tippen nicht abreißt. */
   function leisteSetzen() {
@@ -513,7 +517,7 @@
   }
   addEventListener('keydown', e => e.key === 'Escape' && karteZu());
   document.addEventListener('mousedown', e => {
-    if (karte && !karte.contains(e.target) && !e.target.closest('#zug .auf')) karteZu();
+    if (karte && !karte.contains(e.target) && !e.target.closest('.wg .auf')) karteZu();
   });
   function zweigWahl(name, wert, d, mitArbeitsstand) {
     const opt = (v, t) => el('option', {value: v, selected: v === wert ? '' : null}, t || v);
@@ -666,6 +670,8 @@
     if (neu) nachVorn(neu);
   }
   App.zugSetzen = zugSetzen;
+  // Für die große Ansicht des Abstellgleises (gleisansicht.js)
+  App.gleis = {wagen: () => zugWagen, imGleis, wagenZeichnen, wagenKlick, ankuppeln, karteOeffnen, hoererSetzen, W, H, G};
   /** Füllung des eigenen Waggons nach dem Abhaken (ohne den Zug neu zu laden). */
   App.wagenFuellen = fuellung => {
     const w = zugWagen.find(w => w.p === waggon.projekt);

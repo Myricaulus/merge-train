@@ -785,6 +785,50 @@ def teil_leerwagen(b, f):
     assert b.js("document.querySelector('#abstell svg .wg').classList.contains('leerwagen')") is False, "leerer Wagen steht oben"
 
 
+def teil_gleisansicht(b, f):
+    """Große Ansicht des Abstellgleises: das Schild tauscht den Diff gegen die Gleise (Kopf bleibt, #abstellgleis in der
+    Adresse, auch nach dem Neuladen); Klick auf den abgestellten Wagen zeigt Git-Zustand, Commits und den offenen Faden
+    mit Diff-Kontext (Ort hervorgehoben); „⛓ ankuppeln“ in den Details holt ihn zurück, Esc führt zum Bahnhof."""
+    seite(b, f)
+    neue_box(b)
+    b.tippen("Faden fürs Gleis")
+    assert b.js("(() => { const bs = [...document.querySelectorAll('#ui-box button')], k = bs.find(x => x.textContent === 'an Claude')"
+                " || bs.find(x => x.classList.contains('haupt')); if (k) k.id = 'an-claude'; return !!k; })()"), "kein Knopf zum Anlegen"
+    b.klicken("#an-claude")
+    ende = time.time() + 8
+    while not any(k["text"] == "Faden fürs Gleis" for k in f.faeden()):
+        assert time.time() < ende, "Faden nicht angelegt"
+        time.sleep(0.1)
+    abstellen(b, f)
+    try:
+        seite(b, f)
+        b.warten_bis("document.getElementById('schild') && !document.querySelector('#zug .wg.akt')")
+        b.klicken("#schild")
+        b.warten_bis("document.body.classList.contains('gleis-auf') && document.querySelector('#gleisansicht .gleis .wg.akt')")
+        assert b.js("location.hash") == "#abstellgleis"
+        assert b.js("getComputedStyle(document.querySelector('.rahmen')).display") == "none", "Diff noch zu sehen"
+        assert b.js("!!document.querySelector('#kopf #zug')"), "Kopf mit Zug fehlt"
+        b.js("document.querySelector('#gleisansicht .wg.akt .kasten').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+        b.warten_bis("document.querySelector('#gleisansicht .gdetails .dkontext tr.ort')", timeout=15)
+        assert b.js("document.querySelector('#gleisansicht .wg.akt').classList.contains('gewaehlt')")
+        text = b.js("document.querySelector('#gleisansicht .gdetails').textContent")
+        for stueck in ("Git-Zustand", "Commits (", "Offene Fäden (", "Faden fürs Gleis", "Ziel → Branch"):
+            assert stueck in text, f"{stueck!r} fehlt in den Details: {text[:400]}"
+        assert not b.js(NULL_TEXT), "„null“ in den Details: " + str(b.js(NULL_TEXT))
+        b.laden(f.srv.url(f.pfad + "#abstellgleis"))
+        b.warten_bis("document.body.classList.contains('gleis-auf') && document.querySelector('#gleisansicht .wg.akt')")
+        b.js("document.querySelector('#gleisansicht .wg.akt .kasten').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+        b.warten_bis("[...document.querySelectorAll('#gleisansicht .gdetails button')].some(x => x.textContent === '⛓ ankuppeln')")
+        b.js("[...document.querySelectorAll('#gleisansicht .gdetails button')].find(x => x.textContent === '⛓ ankuppeln').click()")
+        b.warten_bis("document.querySelector('#zug .wg.akt') && !document.querySelector('#gleisansicht .wg.akt')"
+                     " && !document.querySelector('#gleisansicht .gdetails').children.length")
+        b.js("document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+        b.warten_bis("!document.getElementById('gleisansicht') && !document.body.classList.contains('gleis-auf')")
+        assert b.js("location.hash") == "", "Adresse behält #abstellgleis"
+    finally:
+        abstellen(b, f, False)
+
+
 def teil_ticketbild(b, f):
     """Das Ticket-Bildchen eines Wagens mit gesetztem ticket_system/ticket_zustand: Klassen für Rahmen und Hintergrund,
     Tooltip, Klick auf http(s) öffnet, andere Adressen nicht; MR-Wagen ohne Remote zeigt den Fuchs ohne Link."""
@@ -834,7 +878,8 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
-         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild}
+         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
+         "gleisansicht": teil_gleisansicht}
 
 
 def plugin_faelle():
