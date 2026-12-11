@@ -51,6 +51,7 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 :is(#zug,#abstell) .wg{cursor:pointer} :is(#zug,#abstell) .wg.fertig{cursor:default} :is(#zug,#abstell) .wg.fertig.mr{cursor:pointer}
 :is(#zug,#abstell) .auf rect{fill:var(--kopf)} :is(#zug,#abstell) .auf text{fill:var(--muted);font-size:11px} :is(#zug,#abstell) .auf:hover rect{fill:var(--rand)} :is(#zug,#abstell) .auf:hover text{fill:var(--fg)}
 :is(#zug,#abstell) .fehlt .kasten{stroke-dasharray:5 3}
+#abstell .leerwagen{opacity:.55} #abstell .leerwagen .kasten{stroke-dasharray:2 3} #abstell .leerwagen:hover{opacity:.85}
 /* Abstellgleis: Kupplung hinter dem Wagen (abkuppeln); Leiste am Auge (#abstell) mit „ankuppeln“ am Wagen */
 :is(#zug,#abstell) .kupplung circle{fill:var(--bg);stroke:var(--rand)} :is(#zug,#abstell) .kupplung text{font-size:9px} :is(#zug,#abstell) .kupplung{opacity:.55}
 :is(#zug,#abstell) .wg:hover .kupplung{opacity:.8} :is(#zug,#abstell) .wg .kupplung:hover{opacity:1} :is(#zug,#abstell) .kupplung:hover circle{stroke:var(--tb)}

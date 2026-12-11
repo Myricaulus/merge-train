@@ -31,8 +31,9 @@ Aufbau einer Akte:
   todo_id          todo-Eintrag aus „An Agent senden“, wenn niemand zuhörte
   abgeschlossen    Zeit des letzten vollständigen „Review abschließen“
   abgehakt, fuellung  abgehakte Dateien der Seite und die Füllung des Waggons (abhaken.py)
-  abgestellt       {fingerabdruck, zeit}: der Wagen steht auf dem Abstellgleis, bis sich sein Stand von außen ändert
-                   (quellen.abstell_stand)
+  abgestellt       {fingerabdruck, zeit, grund}: der Wagen steht auf dem Abstellgleis, bis sich sein Stand von außen
+                   ändert (quellen.abstell_stand); grund „abgegeben“: nach der Abfahrt (quellen.abfahrt_abstellen)
+  abgefahren       Tag (JJJJ-MM-TT), an dem er nach der Abfahrt abgestellt wurde: an dem Tag nicht noch einmal
   angekuppelt      Zeit, zu der er deshalb von selbst wieder angekuppelt hat (die Seite zeigt die Ankunft)
 
 Review-Kommentar: id, refs {head_sha, base_sha, start_sha} beim Schreiben, erstellt, path, old_path, a (alte Zeile),

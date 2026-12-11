@@ -116,8 +116,16 @@ Abstellen ist zum Aufräumen da: gelöscht wird dort nichts.
 - Die Geisterwagen im Zug entfallen; das Auge zeigt die Leiste statt der Geister.
 - **Schild:** Links oben, über dem Verladegebäude, zeigt ein Schild nach links mit „Abstellgleis“, daran hängt ein
   Baustellenschild. Es ist noch ohne Funktion (Titel: „kommt noch“), bis 6c gebaut ist.
-- **Weitere inaktive Arten** (6b, später): abgegebene wip-Wagen und Projekte ohne Änderungen stehen ebenfalls in der
+- **Weitere inaktive Arten** (6b): abgegebene wip-Wagen und Projekte ohne Änderungen stehen ebenfalls in der
   Liste, jede Art auf einen Blick unterscheidbar.
+  - **Abgegeben:** Ein abgegebener Wagen bleibt im Zug, bis der Zug abgefahren ist (kein offener Wagen mehr, der
+    weder abgegeben noch abgestellt ist). Dann stellt der Server ihn ab, mit dem Grund „abgegeben“ in der Akte; in der
+    Leiste trägt er das Bildchen „abgegeben“. Er kommt wie jeder abgestellte zurück, wenn sich sein Stand ändert.
+    Kuppelt man ihn von Hand an, bleibt er an dem Tag im Zug (Akte `abgefahren`).
+  - **Ohne Änderungen:** Jedes gefundene Repo, dessen Branch keinen Diff hat, steht als leerer Wagen (Status `leer`)
+    in der Leiste: blass, gestrichelt, „ohne Änderungen“, ohne „ankuppeln“, unter den abgestellten nach Repo
+    sortiert. Ein Klick öffnet die Waggon-Karte (von/bis einstellen). Das Auge zählt nur die abgestellten, zeigt sich
+    aber auch, wenn es nur leere gibt.
 
 ### 6c Große Ansicht (eigene Aufgabe, noch nicht umsetzen)
 

@@ -766,6 +766,25 @@ def teil_ankuppeln(b, f):
         abstellen(b, f, False)
 
 
+def teil_leerwagen(b, f):
+    """Ein Projekt ohne Änderungen (status „leer“) steht nicht im Zug, sondern blass in der Leiste am Auge, ohne
+    „ankuppeln“ und unter den abgestellten; das Auge zeigt sich auch ohne abgestellten Wagen."""
+    seite(b, f)
+    w = eigener_wagen(b, f)
+    leer = json.dumps(dict(w, p="projekt:leerdemo@claude", status="leer", zeile2="ohne Änderungen", plus=0, minus=0,
+                           repo="leerdemo", branch="claude", abgestellt=None))
+    ab = json.dumps(dict(w, abgestellt="2026-12-11T10:00:00", repo="demo", branch="claude"))
+    b.js(f"App.zugSetzen([{leer}])")
+    b.warten_bis("!document.getElementById('auge').hidden && !document.querySelector('#zug .wg')")
+    assert b.js("document.getElementById('auge').textContent").endswith(" 0")
+    b.klicken("#auge")
+    b.warten_bis("document.querySelector('#abstell .wg.leerwagen')")
+    assert b.js("!document.querySelector('#abstell .leerwagen .ankuppeln, #abstell .leerwagen .kupplung')"), "leerer Wagen hat eine Kupplung"
+    b.js(f"App.zugSetzen([{leer}, {ab}])")
+    b.warten_bis("document.querySelectorAll('#abstell .wg').length === 2")
+    assert b.js("document.querySelector('#abstell svg .wg').classList.contains('leerwagen')") is False, "leerer Wagen steht oben"
+
+
 def teil_ticketbild(b, f):
     """Das Ticket-Bildchen eines Wagens mit gesetztem ticket_system/ticket_zustand: Klassen für Rahmen und Hintergrund,
     Tooltip, Klick auf http(s) öffnet, andere Adressen nicht; MR-Wagen ohne Remote zeigt den Fuchs ohne Link."""
@@ -815,7 +834,7 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
-         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "ortbild": teil_ortbild}
+         "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild}
 
 
 def plugin_faelle():

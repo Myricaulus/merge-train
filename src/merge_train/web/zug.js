@@ -10,7 +10,9 @@
 // Abstellgleis: die Kupplung ⛓ hinter einem Wagen stellt ihn ab (api/abstellen), er fährt nach links weg; das Auge im
 // Gebäude (#auge, mit Zahl) klappt die Leiste der abgestellten Wagen auf (neueste oben, Suche, Repo-Chips, je Wagen
 // „ankuppeln“; gezeichnet mit wagenZeichnen wie im Zug). Ändert sich ein abgestellter von außen,
-// kuppelt der Server ihn an (Feld angekuppelt) und er kommt von links wieder herein.
+// kuppelt der Server ihn an (Feld angekuppelt) und er kommt von links wieder herein. In der Leiste stehen auch die
+// Wagen der Projekte ohne Änderungen (status „leer“, blass, ohne ankuppeln, Klick öffnet die Karte) und nach der Abfahrt
+// die abgegebenen (der Server stellt sie ab, Bildchen „abgegeben“).
 (() => {
   const {waggon, el} = App;
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
@@ -19,6 +21,7 @@
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',
     leisteRepo = ''; // Suchtext und gewählter Repo-Filter der Leiste
+  const imGleis = w => w.abgestellt || w.status === 'leer'; // steht auf dem Abstellgleis statt im Zug
   const esc = t =>
     String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   // Kopfhörer: alle .hoerer[data-tut] (Waggons, HUD) wechselt ein Takt. hoert → meist 🎧, ab und zu Freizeit oder
@@ -151,6 +154,7 @@
       f = w.status === 'fertig',
       mr = w.quelle && w.quelle !== 'lokal',
       fehlt = w.status === 'fehlt',
+      leer = w.status === 'leer',
       branch = w.kern != null; // Plugin-Wagen haben kein kern: sie behalten ihren Titel
     const todos = w.todos || [],
       repo = (w.projekt || String(w.p).split('@')[0]).split('/').pop(),
@@ -265,10 +269,12 @@
     );
     const klassen =
       `wg ${akt ? 'akt' : ''} ${vorn ? 'vorn' : ''} ${f ? 'fertig' : ''} ${w.abgegeben ? 'abgegeben' : ''} ${mr ? 'mr' : ''} ` +
-      `${fehlt ? 'fehlt' : ''}`;
+      `${fehlt ? 'fehlt' : ''} ${leer ? 'leerwagen' : ''}`;
     // Kupplung hinter dem Wagen (zur Lok hin): abstellen; in der Leiste am Auge steht an derselben Stelle „ankuppeln“
     const kx = x + W + G / 2,
-      kupplung = liste
+      kupplung = leer
+        ? ''
+        : liste
         ? `<g class="ankuppeln"><title>wieder in den Zug</title><circle cx="${kx}" cy="${y + H - 8}" r="7"/>` +
           `<text x="${kx}" y="${y + H - 4}" text-anchor="middle">⛓</text></g>`
         : !w.fingerabdruck // ohne: keine Akte (etwa ein MR ohne MR-Daten, dessen Branch die Liste nicht nennt)
@@ -305,7 +311,7 @@
     }
     if (e.target.closest('.kupplung')) return abstellen(w, g);
     if (e.target.closest('.ankuppeln')) return ankuppeln(w);
-    if (e.target.closest('.auf') || w.status === 'fehlt') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
+    if (e.target.closest('.auf') || w.status === 'fehlt' || w.status === 'leer') return w.projekt ? karteOeffnen(w, g) : undefined; // Karte: von/bis des Projekt-Ordners
     if (w.p !== waggon.projekt && (w.status === 'offen' || (w.quelle && w.quelle !== 'lokal')))
       location.href = w.datei;
   }
@@ -314,7 +320,7 @@
     if (!box) return;
     box.innerHTML = '';
     augeSetzen();
-    const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => !w.abgestellt);
+    const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => !imGleis(w));
     if (!zugWagen.length) {
       App.anlageZeichnen();
       return;
@@ -350,8 +356,9 @@
   }
   // Abstellgleis
   function augeSetzen() {
-    const n = zugWagen.filter(w => w.abgestellt).length;
-    if (!n) augeAuf = false;
+    const n = zugWagen.filter(w => w.abgestellt).length,
+      leere = zugWagen.filter(w => w.status === 'leer').length;
+    if (!n && !leere) augeAuf = false;
     let auge = document.getElementById('auge');
     if (!auge) {
       const ort = document.querySelector('.szene');
@@ -363,10 +370,12 @@
       });
       ort.append(auge);
     }
-    auge.hidden = !n;
+    auge.hidden = !n && !leere;
     auge.classList.toggle('auf', augeAuf);
     auge.textContent = (augeAuf ? '👁' : '◉') + ' ' + n;
-    auge.title = `${n} Wagen auf dem Abstellgleis – ${augeAuf ? 'Liste zuklappen' : 'Liste aufklappen'}`;
+    auge.title =
+      `${n} Wagen auf dem Abstellgleis` + (leere ? `, dazu ${leere} Projekt(e) ohne Änderungen` : '') +
+      ` – ${augeAuf ? 'Liste zuklappen' : 'Liste aufklappen'}`;
     leisteSetzen();
   }
   /** Leiste am Auge: auf- und zuklappen; der Rumpf (Suchfeld) bleibt beim Neufüllen stehen, damit das Tippen nicht abreißt. */
@@ -393,7 +402,7 @@
     leisteFuellen();
   }
   function leisteFuellen() {
-    const alle = zugWagen.map((w, i) => [w, i]).filter(([w]) => w.abgestellt),
+    const alle = zugWagen.map((w, i) => [w, i]).filter(([w]) => imGleis(w)),
       repos = [...new Set(alle.map(([w]) => w.repo).filter(Boolean))].sort();
     if (!repos.includes(leisteRepo)) leisteRepo = '';
     const chips = leiste.querySelector('.chips');
@@ -411,7 +420,11 @@
       treffer = alle
         .filter(([w]) => !leisteRepo || w.repo === leisteRepo)
         .filter(([w]) => [w.name, w.repo, w.branch, w.p].some(t => String(t || '').toLowerCase().includes(q)))
-        .sort((a, b) => String(b[0].abgestellt).localeCompare(String(a[0].abgestellt))); // neueste Zeit oben
+        .sort(
+          (a, b) =>
+            String(b[0].abgestellt || '').localeCompare(String(a[0].abgestellt || '')) ||
+            String(a[0].repo || '').localeCompare(String(b[0].repo || ''))
+        ); // neueste Zeit oben, die leeren darunter nach Repo
     const y = 14,
       box = leiste.querySelector('.wagen'),
       svgs = treffer.map(([w, i]) => {
@@ -422,7 +435,7 @@
         svg.querySelector('.wg').addEventListener('click', e => wagenKlick(svg.querySelector('.wg'), e));
         return svg;
       });
-    box.replaceChildren(...(svgs.length ? svgs : [el('p', {class: 'leer'}, 'Kein abgestellter Wagen passt.')]));
+    box.replaceChildren(...(svgs.length ? svgs : [el('p', {class: 'leer'}, 'Kein Wagen auf dem Abstellgleis passt.')]));
     hoererSetzen();
   }
   function abstellenSenden(w, ab) {
