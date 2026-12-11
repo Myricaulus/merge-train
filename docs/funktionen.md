@@ -152,8 +152,10 @@ Abgleich des Klons mit dem GitLab-Stand.
   Abstellgleis: `abstellen`/`ankuppeln` (Route `api/abstellen`), Prüfung je Wagen `abstell_stand` über `wagen_akte` (in
   `alle_wagen` und `offene_wagen`; die Akte nennt `akten_waggon`, bei einem MR ohne MR-Daten die seines Quell-Branches aus
   der MR-Liste, `liste_waggon` in `gitlab.py`), Stand von außen als `fingerabdruck` (Quelle setzt ihn am Wagen, Branches
-  mit `branch_fingerabdruck`, MRs ohne MR-Daten mit `liste_fingerabdruck`, sonst die `fassung`); auf der Seite Kupplung, `#auge` und die Leiste `#abstell` in `web/zug.js`
-  (`augeSetzen`, `leisteSetzen`/`leisteFuellen`: neueste Abstellzeit oben, Suche, Repo-Chips ab zwei Repos; `abstellen`, `ankunft`);
+  mit `branch_fingerabdruck`, MRs ohne MR-Daten mit `liste_fingerabdruck`, sonst die `fassung`); leere Wagen (Projekt ohne Änderungen, Status `leer` aus `branch_wagen_fuer`) stehen nur auf dem
+  Abstellgleis (`abstell_stand` setzt bei ihnen nur `gleis_namen`); nach der Abfahrt stellt `abfahrt_abstellen` (in
+  `alle_wagen`) die abgegebenen ab (`abstellen` mit Grund „abgegeben“, Akte `abgefahren`); auf der Seite Kupplung, `#auge` und die Leiste `#abstell` in `web/zug.js`
+  (`imGleis`, `augeSetzen`, `leisteSetzen`/`leisteFuellen`: neueste Abstellzeit oben, die leeren darunter, Suche, Repo-Chips ab zwei Repos; `abstellen`, `ankunft`);
   den Wagen zeichnet `wagenZeichnen` für Zug und Leiste (Klick: `wagenKlick`; Zeile 1 Art-Bildchen und „repo · kern“ hart abgeschnitten bis zum Rand, Zeile 2 Bildchen mit Tooltip: Remote (Klick öffnet den Branch dort; ein MR-Wagen ohne Klon und ohne `gitlab_host` zeigt den Fuchs ohne Link; Hintergrund und Deckkraft nach `ort`: ausgecheckt grün, dazu ein oranger Punkt bei `geaendert + neu > 0`, lokal ohne, fern 40 %), Ticket (Rahmen nach `ticket_system`, Hintergrund nach `ticket_zustand`, Klick öffnet `ticket_url`; Klick auf Remote und Ticket teilt sich den Zweig `.link` in `wagenKlick`), MR/PR, 💬, todo, Stand, rechts ▸ für die Karte, Zeile 3 Balken mit +n/−n; Plugin-Wagen ohne `kern` behalten ihren Titel; in der Leiste sitzt „ankuppeln“ als ⛓ an der Kupplungsstelle; Bildchen in `BILD`); `abgestellt` am Wagen ist die Zeit des Abstellens
   (`abgestellt_setzen` setzt dazu `repo`/`branch`); das Schild „Abstellgleis“ links oben zeichnet `anlageZeichnen` (`web/zeichnungen.js`). Neue Quelle: was sich bei ihr von außen ändert, gehört in ihren Fingerabdruck.
   Branch-Name zerlegen: `branch_zerlegen` (`waggon.py`, Einstellungen `branch_arten`/`ticket_muster`, Muster prüft `muster_fehler`

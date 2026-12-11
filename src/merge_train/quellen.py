@@ -205,10 +205,15 @@ def agent_nachrichten(akte):
 ANKUNFT_S = 600  # so lange zeigt der Zug, dass ein Wagen von selbst angekuppelt hat (die Seite meldet es je Ankunft einmal)
 
 
-def abgestellt_setzen(w, zeit, waggon):
-    """Wagen als abgestellt kennzeichnen: Zeit des Abstellens, dazu repo (Ordnername) und branch für Suche und Filter."""
-    w["abgestellt"] = zeit
+def gleis_namen(w, waggon):
+    """repo (Ordnername) und branch eines Wagens auf dem Abstellgleis, für Suche und Filter der Leiste."""
     w["repo"], w["branch"] = (waggon.repo or "").rsplit("/", 1)[-1], waggon.branch
+
+
+def abgestellt_setzen(w, zeit, waggon):
+    """Wagen als abgestellt kennzeichnen: Zeit des Abstellens, dazu gleis_namen."""
+    w["abgestellt"] = zeit
+    gleis_namen(w, waggon)
 
 
 def abstell_stand(w, akte, waggon):
@@ -217,10 +222,16 @@ def abstell_stand(w, akte, waggon):
     geändert, kuppelt er an (in der Akte „angekuppelt“ mit Zeit statt „abgestellt“). Eine Ankunft der letzten
     ANKUNFT_S Sekunden steht als w["angekuppelt"] (Zeit) am Wagen. Setzt w["fingerabdruck"] (der Quelle, sonst die
     fassung) samt Nachrichten des Agenten. Abgestellt, als nur die MR-Liste den MR kannte (liste_fingerabdruck), und mit
-    den MR-Daten noch derselbe Push: bleibt abgestellt, ab jetzt mit dem vollen Fingerabdruck. waggon: der der Akte."""
+    den MR-Daten noch derselbe Push: bleibt abgestellt, ab jetzt mit dem vollen Fingerabdruck. Nach der Abfahrt
+    abgestellt (Grund „abgegeben“, abfahrt_abstellen): auch w["abgegeben"]. Ein leerer Wagen (Projekt ohne Änderungen)
+    steht ohnehin auf dem Abstellgleis: nur gleis_namen; ein Abstellen in seiner Akte bleibt stehen, bis er wieder
+    Änderungen hat. waggon: der der Akte."""
     eigen = w.get("fingerabdruck") if w.get("fingerabdruck") is not None else w.get("fassung")
     nachrichten = agent_nachrichten(akte)
     w["fingerabdruck"] = fingerabdruck(eigen, nachrichten)
+    if w.get("status") == "leer":
+        gleis_namen(w, waggon)
+        return
     ab, ankunft = akte.get("abgestellt"), akte.get("angekuppelt")
     sha = not w.get("ohne_daten") and akte.get("gitlab") and (akte.get("meta") or {}).get("sha")
     if ab and sha and ab.get("fingerabdruck") == fingerabdruck(liste_fingerabdruck(sha), nachrichten):
@@ -229,6 +240,8 @@ def abstell_stand(w, akte, waggon):
                 a["abgestellt"] = ab = dict(ab, fingerabdruck=w["fingerabdruck"])
     if ab and ab.get("fingerabdruck") == w["fingerabdruck"]:
         abgestellt_setzen(w, ab.get("zeit") or True, waggon)
+        if ab.get("grund") == "abgegeben":
+            w["abgegeben"] = True
         return
     if ab:
         ankunft = jetzt()
@@ -241,16 +254,31 @@ def abstell_stand(w, akte, waggon):
         w["angekuppelt"] = ankunft
 
 
-def abstellen(waggon, fingerabdruck_jetzt):
+def abstellen(waggon, fingerabdruck_jetzt, grund=None):
     """Wagen aufs Abstellgleis: mit dem Fingerabdruck, den die Seite zuletzt bekam (was der Nutzer gesehen hat). Gibt die
-    Zeit des Abstellens zurück."""
+    Zeit des Abstellens zurück. grund „abgegeben“: nach der Abfahrt (abfahrt_abstellen), merkt den Tag als „abgefahren“."""
     if not isinstance(fingerabdruck_jetzt, str) or not re.fullmatch(r"[0-9a-f]{12}", fingerabdruck_jetzt):
         raise Ungueltig("Fingerabdruck fehlt – Seite neu laden")
     with akte_bearbeiten(waggon) as akte:
         zeit = jetzt()
-        akte["abgestellt"] = {"fingerabdruck": fingerabdruck_jetzt, "zeit": zeit}
+        akte["abgestellt"] = dict({"fingerabdruck": fingerabdruck_jetzt, "zeit": zeit}, **({"grund": grund} if grund else {}))
         akte.pop("angekuppelt", None)
+        if grund == "abgegeben":
+            akte["abgefahren"] = zeit[:10]
     return zeit
+
+
+def abfahrt_abstellen(wagen):
+    """Nach der Abfahrt fahren die abgegebenen Wagen aufs Abstellgleis. Abgefahren ist der Zug, wenn kein offener Wagen
+    mehr da ist, der weder abgegeben noch abgestellt ist (wie naechsterWagen in zug.js). Je Waggon einmal am Tag (Akte
+    „abgefahren“): wer einen wieder ankuppelt, behält ihn heute im Zug."""
+    if any(w.get("status") == "offen" and not w.get("abgegeben") and not w.get("abgestellt") for w in wagen):
+        return
+    heute = jetzt()[:10]
+    for w in wagen:
+        waggon = w.get("abgegeben") and not w.get("abgestellt") and w.get("fingerabdruck") and akten_waggon(w)
+        if waggon and akte_lesen(waggon).get("abgefahren") != heute:
+            abgestellt_setzen(w, abstellen(waggon, w["fingerabdruck"], "abgegeben"), waggon)
 
 
 def ankuppeln(waggon):
@@ -352,13 +380,13 @@ def branch_wagen_fuer(w, akte, wurzel, runde, liste):
     if mr:
         wagen = mr_wagen_fuer(w, akte, titel or (akte.get("meta") or {}).get("title", ""), rollen)
     else:
-        if not (zahlen["dateien"] or runde):
-            return None
         gs, gs_neu = faeden_zaehlen(w, w.branch)
         wagen = wagen_eintrag(w.id, None, None, w.url, None, quelle="lokal", gs=gs, gs_neu=gs_neu)
-        if not zahlen["dateien"]:
+        if not zahlen["dateien"] and runde:
             zahlen = {k: runde[k] for k in ("plus", "minus", "dateien", "commits", "todos", "sha")}
             wagen["status"] = "fertig"
+        elif not zahlen["dateien"]:  # Projekt ohne Änderungen: steht nur auf dem Abstellgleis (abstell_stand)
+            wagen.update(status="leer", zeile2="ohne Änderungen")
     if projekt:
         wagen["projekt"] = projekt
         if wagen["status"] == "offen" and runde.get("status") == "abgegeben":
@@ -783,7 +811,8 @@ def remote_wagen(waggon, mr, origins):
 
 def alle_wagen(akt=None):
     """Der gemischte Zug: Waggons aller eingeschalteten Quellen, lokale zuerst; mit Frachtbriefen (frachtbrief_wagen) und
-    Abstellgleis (abstell_stand: abgestellte stehen mit „abgestellt“ drin, die Seite blendet sie aus)."""
+    Abstellgleis (abstell_stand: abgestellte stehen mit „abgestellt“ drin, leere mit status „leer“, die Seite zeigt beide
+    nur in der Leiste am Auge; abfahrt_abstellen)."""
     wagen, origins, orte = [], {}, {}  # origins: Repo → URL von origin; orte: Worktrees und git status (wagen_ort), je Bau des Zuges einmal gelesen
     for q in QUELLEN:
         if q.an():
@@ -800,4 +829,5 @@ def alle_wagen(akt=None):
                 if FRACHTBRIEFE and waggon:
                     frachtbrief_wagen(w, frachtbriefe(waggon))
                 wagen.append(w)
+    abfahrt_abstellen(wagen)
     return wagen

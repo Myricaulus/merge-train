@@ -1400,6 +1400,14 @@ class ZweigeTest(unittest.TestCase):
             self.assertEqual(g.statistik(w)["dateien"], 1)
             wagen = q.branch_wagen()
             self.assertTrue(wagen[0]["abgegeben"])
+            # kein anderer offener Wagen: der Zug ist abgefahren, der abgegebene fährt aufs Abstellgleis (einmal am Tag)
+            zug = lambda: next(x for x in q.alle_wagen() if x["p"] == wg.id)
+            x = zug()
+            self.assertTrue(x.get("abgestellt") and x.get("abgegeben"))
+            self.assertEqual(akte_lesen(wg)["abgestellt"]["grund"], "abgegeben")
+            q.ankuppeln(wg)
+            self.assertFalse(zug().get("abgestellt"))  # wieder angekuppelt: bleibt heute im Zug
+            q.ankuppeln(wg)
             self.assertNotIn("abgehakt", akte_lesen(wg))
             st = q.BRANCH.seite(wg)[1]
             self.assertEqual([f["neu"] for f in st["dateien"]], ["d"])
@@ -1409,6 +1417,31 @@ class ZweigeTest(unittest.TestCase):
             self.assertEqual(sh("rev-parse", "reviewed"), sh("rev-parse", "claude"))
             self.assertEqual(sh("branch", "--list", "reviewed-wip"), "")
             self.assertEqual(q.branch_wagen()[0]["status"], "fertig")
+        finally:
+            g.PROJEKTE_LISTE[:] = e.PROJEKTE_LISTE[:] = alt[0]
+            e.KONF.clear(); e.KONF.update(alt[1])
+
+    def test_leerer_wagen(self):
+        """Ein Projekt ohne Änderungen steht als leerer Wagen da (nur auf dem Abstellgleis), mit repo und branch für die
+        Leiste; ein früheres Abstellen in seiner Akte bleibt, bis er wieder Änderungen hat."""
+        from merge_train import git as g, einstellungen as e, quellen as q
+        w = f"{tempfile.mkdtemp(dir=T)}/leerdemo"
+        sh = lambda *a: subprocess.run(["git", "-C", w, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                       capture_output=True, text=True, check=True).stdout
+        os.makedirs(w); sh("init", "-q", "-b", "reviewed")
+        schreiben(f"{w}/a", "1\n"); sh("add", "."); sh("commit", "-qm", "basis"); sh("branch", "claude")
+        alt = (g.PROJEKTE_LISTE[:], dict(e.KONF))
+        try:
+            g.PROJEKTE_LISTE[:] = e.PROJEKTE_LISTE[:] = [w]
+            e.KONF.update(lokal=True, gitlab=False, von="reviewed", bis="claude", zweige={})
+            wg = frische_akte("leerdemo", "claude")
+            with akte_bearbeiten(wg) as akte:
+                akte["abgestellt"] = {"fingerabdruck": "0" * 12, "zeit": "2026-01-01T00:00:00"}
+            x = next(x for x in q.alle_wagen() if x["p"] == wg.id)
+            self.assertEqual((x["status"], x["zeile2"], x["repo"], x["branch"]), ("leer", "ohne Änderungen", "leerdemo", "claude"))
+            self.assertNotIn("abgestellt", x)
+            self.assertIn("abgestellt", akte_lesen(wg))
+            self.assertNotIn(x, q.offene_wagen())
         finally:
             g.PROJEKTE_LISTE[:] = e.PROJEKTE_LISTE[:] = alt[0]
             e.KONF.clear(); e.KONF.update(alt[1])
