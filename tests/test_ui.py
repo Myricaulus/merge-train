@@ -829,6 +829,27 @@ def teil_gleisansicht(b, f):
         abstellen(b, f, False)
 
 
+def teil_leistenbalken(b, f):
+    """Viele abgestellte Wagen: die Leiste am Auge scrollt, ihr Scrollbalken liegt nicht über „⛓ ankuppeln“; die
+    fertigen stehen unter den offenen, auch wenn sie später abgestellt wurden."""
+    seite(b, f)
+    w = eigener_wagen(b, f)
+    viele = json.dumps([dict(w, p=f"demo@b{i}", abgestellt=f"2026-12-11T10:{i:02}:00", repo="demo", branch=f"b{i}",
+                             status="fertig" if i % 3 == 0 else "offen") for i in range(15)])
+    b.js(f"App.zugSetzen({viele})")
+    b.warten_bis("!document.getElementById('auge').hidden")
+    b.klicken("#auge")
+    b.warten_bis("document.querySelectorAll('#abstell .ankuppeln').length === 15")
+    leiste = "document.getElementById('abstell')"
+    assert b.js(f"{leiste}.scrollHeight > {leiste}.clientHeight"), "Leiste scrollt nicht – Test zeigt nichts"
+    ueber = b.js(f"(() => {{ const l = {leiste}, r = l.getBoundingClientRect(), innen = r.left + l.clientLeft + l.clientWidth;"
+                 " return [...l.querySelectorAll('.ankuppeln circle')].map(c => c.getBoundingClientRect().right - innen)"
+                 ".filter(d => d > 0.5); })()")
+    assert not ueber, f"⛓ ragt unter den Scrollbalken: {ueber[:3]} px"
+    folge = b.js("[...document.querySelectorAll('#abstell .wg')].map(g => g.classList.contains('fertig') ? 'f' : 'o').join('')")
+    assert folge == "o" * 10 + "f" * 5, f"fertige nicht unter den offenen: {folge}"
+
+
 def teil_ticketbild(b, f):
     """Das Ticket-Bildchen eines Wagens mit gesetztem ticket_system/ticket_zustand: Klassen für Rahmen und Hintergrund,
     Tooltip, Klick auf http(s) öffnet, andere Adressen nicht; MR-Wagen ohne Remote zeigt den Fuchs ohne Link."""
@@ -879,7 +900,7 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
-         "gleisansicht": teil_gleisansicht}
+         "gleisansicht": teil_gleisansicht, "leistenbalken": teil_leistenbalken}
 
 
 def plugin_faelle():

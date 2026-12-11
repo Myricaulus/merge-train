@@ -109,7 +109,8 @@ Abstellen ist zum Aufräumen da: gelöscht wird dort nichts.
 - Das Auge bleibt. Ein Klick klappt unter ihm eine schmale, scrollbare Leiste auf, links an der Seite, auf jeder
   Seite mit Kopf. Darin stehen die abgestellten Wagen untereinander, als dieselben Wagen wie im Zug (gleicher
   Zeichen-Baustein, nicht nachgebaut), dicht gepackt.
-- Sortiert nach der Zeit des Abstellens (`abgestellt.zeit` in der Akte), die neueste oben.
+- Sortiert: erst die offenen, darunter die fertigen, ganz unten die leeren; je Gruppe nach der Zeit des Abstellens
+  (`abgestellt.zeit` in der Akte), die neueste oben.
 - Über der Liste: ein Suchfeld (Name, Repo, Branch) und ein Filter nach Repo als Knöpfe bzw. Chips, kein Dropdown.
   Ein Repo-Filter erscheint erst ab zwei Repos.
 - Am Wagen in der Liste: „⛓ ankuppeln“ (wie heute am Geisterwagen). Ein Klick auf den Wagen öffnet ihn wie im Zug.
@@ -143,7 +144,7 @@ Tafel) kommen später.
   Zurück: Knopf „→ zum Bahnhof“, nochmal das Schild oder Esc. Die Leiste am Auge bleibt davon unberührt.
 - **Gleise:** je Repo ein Gleis mit seinem Namen und der Zahl der Wagen, alphabetisch. Darauf die Wagen wie in der
   Leiste (gleicher Baustein `wagenZeichnen`, mit „⛓ ankuppeln“), auf einer Schiene, die umbricht, wenn die Breite
-  nicht reicht. Reihenfolge je Gleis wie in der Leiste: abgestellte, neueste zuerst, dann die leeren. Darüber ein
+  nicht reicht. Reihenfolge je Gleis wie in der Leiste: offene, fertige, leere. Darüber ein
   Suchfeld (Name, Repo, Branch).
 - **Klick auf einen Wagen** wählt ihn aus (Rahmen) und zeigt rechts seine **Waggon-Details ohne Diff** (auf schmalen
   Seiten darunter); ▸ öffnet wie überall die Waggon-Karte (von/bis). Die Details:
