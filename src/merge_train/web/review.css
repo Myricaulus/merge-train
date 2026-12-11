@@ -61,14 +61,13 @@ details.kliste>div{max-height:30vh;overflow-y:auto;overflow-x:hidden}
 /* Schwenk zum Abstellgleis (gleisansicht.js): das Bild wandert nach rechts, so weit es links über den Rand reicht */
 @property --schwenk{syntax:'<length>';inherits:true;initial-value:0px}
 body.gleis-auf .szene{--schwenk:min(40vw,calc((var(--bw) - 100vw)/2))} html.schwenkt .szene{transition:--schwenk 1s ease-in-out}
-/* … die Halle samt Knöpfen wandert mit (--haus-weg aus anlageZeichnen), das Band staucht sich zum Bandkopf über dem Zug
-   hin, der Arm des Wegweisers dreht sich um und zeigt nach rechts zum Bahnhof */
-body.gleis-auf .bh-haus{transform:translateX(var(--haus-weg))} body.gleis-auf .bh-foerder{transform:scaleX(var(--band-k))}
-body.gleis-auf :is(#bahnhof,#auge,#schild){translate:var(--haus-weg) 0}
-.bh-zeiger{transform-box:fill-box;transform-origin:center} body.gleis-auf .bh-zeiger{transform:scaleX(-1)}
-.bh-rueck,body.gleis-auf .bh-hin{opacity:0} body.gleis-auf .bh-rueck{opacity:1}
-html.schwenkt :is(.bh-haus,.bh-foerder){transition:transform 1s ease-in-out} html.schwenkt :is(#bahnhof,#auge,#schild){transition:translate 1s ease-in-out}
-html.schwenkt .bh-zeiger{transition:transform .5s ease-in-out .25s} html.schwenkt :is(.bh-hin,.bh-rueck){transition:opacity .1s linear .45s}
+/* … davor fährt alles im Bild um eine Breite (--szb aus anlageZeichnen) nach rechts: der Bahnhof hinaus, die
+   Abstellgleis-Welt links daneben herein. Die Leiste am Auge geht mit dem Auge. */
+#abstellwelt{position:absolute;top:0;bottom:0;right:100%;width:100%} #abstellwelt svg{position:absolute;inset:0;width:100%;height:100%}
+body.gleis-auf .szene>*{translate:var(--szb,100vw) 0} html.schwenkt .szene>*{transition:translate 1s ease-in-out}
+body.gleis-auf #abstell{display:none}
+#schild-zurueck{position:absolute;right:16px;top:30px;width:91px;height:19px;z-index:3;padding:0;border:0;border-radius:2px;background:none;cursor:pointer}
+#schild-zurueck:hover{background:#ffffff40;box-shadow:0 0 0 1px #6c655c} #schild-zurueck:focus-visible{outline:2px solid var(--tn)}
 .szene #zug{position:absolute;left:0;right:0;bottom:0;z-index:2;margin:0;overflow-x:auto;scrollbar-width:none}
 .szene #zug::-webkit-scrollbar{display:none} .szene #zug .schiene{display:none}
 #bahnhof{position:absolute;left:18px;top:102px;z-index:3;font-size:11px}

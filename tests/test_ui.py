@@ -786,7 +786,8 @@ def teil_leerwagen(b, f):
 
 
 def teil_gleisansicht(b, f):
-    """Große Ansicht des Abstellgleises: das Schild schwenkt vom Diff zu den Gleisen (Kopf bleibt, #abstellgleis in der
+    """Große Ansicht des Abstellgleises: das Schild schwenkt vom Diff zu den Gleisen (Bahnhof samt Zug fährt hinaus, der
+    Wegweiser „Bahnhof“ führt zurück; Kopf bleibt, #abstellgleis in der
     Adresse, auch nach dem Neuladen); Klick auf den abgestellten Wagen zeigt Git-Zustand, Commits und den offenen Faden
     mit Diff-Kontext (Ort hervorgehoben); „⛓ ankuppeln“ in den Details holt ihn zurück, Esc führt zum Bahnhof."""
     seite(b, f)
@@ -810,8 +811,12 @@ def teil_gleisansicht(b, f):
         b.warten_bis("!document.documentElement.classList.contains('schwenkt')", timeout=4)
         assert b.js("parseFloat(getComputedStyle(document.querySelector('.szene')).getPropertyValue('--schwenk'))") > 0, \
             "Hintergrund nicht geschwenkt"
-        assert b.js("new DOMMatrix(getComputedStyle(document.querySelector('.bh-haus')).transform).m41") > 0, "Halle nicht gewandert"
-        assert b.js("getComputedStyle(document.querySelector('.bh-rueck')).opacity") == "1", "Schild zeigt nicht zum Bahnhof"
+        assert b.js("getComputedStyle(document.querySelector('.szene #zug')).translate") not in ("none", "0px"), "Zug nicht hinausgefahren"
+        b.klicken("#schild-zurueck")  # Wegweiser „Bahnhof“ in der Abstellgleis-Welt führt zurück
+        b.warten_bis("!document.body.classList.contains('gleis-auf') && !document.documentElement.classList.contains('schwenkt')", timeout=4)
+        b.klicken("#schild")
+        b.warten_bis("document.body.classList.contains('gleis-auf') && document.querySelector('#gleisansicht .gleis .wg.akt')"
+                     " && !document.documentElement.classList.contains('schwenkt')", timeout=4)
         assert b.js("getComputedStyle(document.querySelector('.rahmen')).display") == "none", "Diff noch zu sehen"
         assert b.js("!!document.querySelector('#kopf #zug')"), "Kopf mit Zug fehlt"
         b.js("document.querySelector('#gleisansicht .wg.akt .kasten').dispatchEvent(new MouseEvent('click', {bubbles: true}))")

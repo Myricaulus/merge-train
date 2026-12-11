@@ -1,5 +1,6 @@
 // Zeichnungen im Kopf: die Lok (SVG-Text, zug.js hängt sie an den Zug) und die Verladeanlage des Güterbahnhofs
-// (Gebäude, Förderband bis über den vordersten Wagen, Gleis – in <svg id="anlage">).
+// (Gebäude, Förderband bis über den vordersten Wagen, Gleis – in <svg id="anlage">) samt der Abstellgleis-Welt links
+// daneben (#abstellwelt).
 // Braucht von App: –. Stellt bereit: lokSvg, anlageZeichnen.
 (() => {
   function lokSvg() {
@@ -55,11 +56,16 @@
       gl = H - 4,
       cx = Math.round(Math.max(B / 2, 330)),
       r = n => n.toFixed(1);
-    let s = `<rect x="0" y="${gl - 4}" width="${B}" height="8" class="bh-schotter"/>`;
-    for (let x = 3; x < B; x += 11) s += `<rect x="${x}" y="${gl - 1}" width="7" height="3" class="bh-schwelle"/>`;
-    // Gebäude: Bandturm, Halle mit Leitstand (Knöpfe als HTML darüber), Schild, Tor fürs Gleis; als .bh-haus wandert es
-    // beim Schwenk zum Abstellgleis nach rechts (--haus-weg), das Band dahinter staucht sich (.bh-foerder, --band-k)
-    s += `<g class="bh-haus"><rect x="112" y="30" width="66" height="50" class="bh-turm"/>
+    const gleis = () => {
+      let t = `<rect x="0" y="${gl - 4}" width="${B}" height="8" class="bh-schotter"/>`;
+      for (let x = 3; x < B; x += 11) t += `<rect x="${x}" y="${gl - 1}" width="7" height="3" class="bh-schwelle"/>`;
+      return t;
+    };
+    sv.parentElement.style.setProperty('--szb', B + 'px'); // Weg des Schwenks (review.css)
+    abstellweltZeichnen(B, gl, gleis);
+    let s = gleis();
+    // Gebäude: Bandturm, Halle mit Leitstand (Knöpfe als HTML darüber), Schild, Tor fürs Gleis
+    s += `<rect x="112" y="30" width="66" height="50" class="bh-turm"/>
   <rect x="108" y="25" width="74" height="6" class="bh-dach"/>
   <rect x="120" y="38" width="12" height="13" class="bh-fenster"/>
   <rect x="139" y="38" width="12" height="13" class="bh-fenster"/>
@@ -76,12 +82,11 @@
   <path d="M28,166 Q92,154 156,166" class="bh-torrand"/>
   <rect x="172" y="143" width="10" height="16" class="bh-tor"/>`;
     // Schild links oben über der Halle: zeigt nach links zum Abstellgleis; der Knopf darüber (#schild, gleisansicht.js)
-    // öffnet die große Ansicht. Dort dreht sich der Arm um (.bh-zeiger) und zeigt nach rechts zum Bahnhof.
+    // öffnet die große Ansicht
     s += `<g class="bh-wegweiser">
   <rect x="52" y="48" width="4" height="30" class="bh-pfosten"/>
-  <polygon points="8,39 18,30 98,30 98,48 18,48" class="bh-schild bh-zeiger"/>
-  <text x="58" y="43" text-anchor="middle" class="bh-schrift bh-hin">Abstellgleis</text>
-  <text x="48" y="43" text-anchor="middle" class="bh-schrift bh-rueck">Bahnhof</text></g></g>`;
+  <polygon points="8,39 18,30 98,30 98,48 18,48" class="bh-schild"/>
+  <text x="58" y="43" text-anchor="middle" class="bh-schrift">Abstellgleis</text></g>`;
     // Band: aus der Halle schräg hinauf bis zur Mitte, Fachwerkbrücke, Stützen bis zum Boden, Bandkopf mit Schurre über
     // dem Wagen
     const x0 = 180,
@@ -96,11 +101,6 @@
       const xn = Math.min(x + 16, x1);
       fw += ` L${r(xn)},${r(y(xn) + (k % 2 ? 0 : T))}`;
     }
-    // Weg der Halle beim Schwenk: so weit, dass das Band mindestens 140 px lang bleibt, höchstens 240 px
-    const weg = Math.max(0, Math.min(240, x1 - x0 - 140));
-    sv.parentElement.style.setProperty('--haus-weg', weg + 'px'); // auch für die Knöpfe über der Halle
-    sv.style.setProperty('--band-k', ((x1 - x0 - weg) / (x1 - x0)).toFixed(4));
-    s += `<g class="bh-foerder" style="transform-origin:${x1}px 0">`;
     for (let x = x0 + 110; x < x1 - 60; x += 160) {
       const yb = y(x) + T;
       const unten = gl - 4,
@@ -115,13 +115,27 @@
   <path d="${fw}" class="bh-fachwerk"/>
   <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="bh-gurt"/>
   <line x1="${x0 + 3}" y1="${r(y(x0 + 3) - 3.5)}" x2="${x1 - 5}" y2="${r(y(x1 - 5) - 3.5)}" class="bh-gut"/>
-  <circle cx="${x1}" cy="${y1}" r="5" class="bh-trommel"/></g></g>
+  <circle cx="${x1}" cy="${y1}" r="5" class="bh-trommel"/></g>
   <polygon class="bh-schurre"
     points="${x1 - 2},${y1 + 3} ${x1 + 12},${y1 + 3} ${x1 + 7},${y1 + 24} ${x1 + 1},${y1 + 24}"/>
   <line x1="${x1 + 4}" y1="${y1 + 24}" x2="${x1 + 4}" y2="${y1 + 38}" class="bh-strahl"/>`;
     s += `<line x1="0" y1="${gl}" x2="${B}" y2="${gl}" class="bh-schiene"/>`;
     sv.innerHTML = s;
     return cx + 4;
+  }
+  /** Abstellgleis-Welt links neben dem Bahnhof (#abstellwelt, kommt beim Schwenk herein): leeres Gleis, auf dem die
+   *  Köf später den neuen Zug zusammenstellt, rechts oben der Wegweiser nach rechts zum Bahnhof (Knopf darüber:
+   *  #schild-zurueck, gleisansicht.js). */
+  function abstellweltZeichnen(B, gl, gleis) {
+    const sv = document.querySelector('#abstellwelt svg');
+    if (!sv) return;
+    const a = B - 106;
+    sv.innerHTML =
+      gleis() +
+      `<line x1="0" y1="${gl}" x2="${B}" y2="${gl}" class="bh-schiene"/>
+  <g class="bh-wegweiser"><rect x="${a + 44}" y="48" width="4" height="${gl - 52}" class="bh-pfosten"/>
+  <polygon points="${a},30 ${a + 80},30 ${a + 90},39 ${a + 80},48 ${a},48" class="bh-schild"/>
+  <text x="${a + 40}" y="43" text-anchor="middle" class="bh-schrift">Bahnhof</text></g>`;
   }
   App.lokSvg = lokSvg;
   App.anlageZeichnen = anlageZeichnen;

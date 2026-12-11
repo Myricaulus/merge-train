@@ -23,10 +23,14 @@
   const szene = document.querySelector('.szene');
   const schild = szene && el('button', {id: 'schild', type: 'button', title: 'Abstellgleis: große Ansicht', onclick: () => umschalten()});
   if (schild) szene.append(schild);
+  // Wegweiser „Bahnhof“ rechts oben in der Abstellgleis-Welt (abstellweltZeichnen): führt zurück
+  const welt = document.getElementById('abstellwelt');
+  if (welt) welt.append(el('button', {id: 'schild-zurueck', type: 'button', title: 'zurück zum Bahnhof (Esc)', onclick: () => umschalten(false)}));
 
   /** Schwenk (6c): der Kopf bleibt stehen (eigene Ebene „kopf“), alles darunter fährt in ~1 s seitlich hinaus und die
-   *  andere Ansicht herein, zum Abstellgleis nach rechts, zurück nach links; das Hintergrundbild im Kopf wandert mit
-   *  (--schwenk, review.css). Ohne View Transitions oder bei reduzierter Bewegung schaltet es sofort um. */
+   *  andere Ansicht herein, zum Abstellgleis nach rechts, zurück nach links. Im Kopf fährt der Bahnhof (Halle, Band,
+   *  Zug, Stellwerk) ganz hinaus und die Abstellgleis-Welt herein, das Hintergrundbild langsamer (--szb, --schwenk,
+   *  review.css). Ohne View Transitions oder bei reduzierter Bewegung schaltet es sofort um. */
   function umschalten(auf = !offen) {
     if (auf === offen) return;
     const html = document.documentElement;
