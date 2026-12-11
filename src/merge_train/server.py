@@ -20,6 +20,7 @@ from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vor
 from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
     vergleich_daten, zeilen_daten)
 from .gespraech import gespraech_aktion, wagen_daten
+from .wagendetails import wagen_details
 from http.server import BaseHTTPRequestHandler
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -337,6 +338,15 @@ def api_abstellen(anfrage):
             w.pop("abgestellt", None)
     return {"ok": True, "zeit": zeit, "repo": (waggon.repo or "").rsplit("/", 1)[-1], "branch": waggon.branch,
             "text": "abgestellt – das Auge im Bahnhof zeigt ihn" if zeit else "angekuppelt"}
+
+
+@route("GET", "api/wagendetails")
+def api_wagendetails(anfrage):
+    """Große Ansicht des Abstellgleises: Waggon-Details ohne Diff (Git-Zustand, Commits, offene Fäden mit Kontext) des
+    Wagens p aus dem zuletzt gebauten Zug."""
+    p = str(anfrage.daten.get("p", ""))
+    w = next((w for w in _ZUG["wagen"] or [] if w.get("p") == p), None)
+    return wagen_details(w) if w else {"ok": False, "text": "Wagen nicht im Zug – neu laden"}
 
 
 @route("GET", "api/review", waggon=True)
