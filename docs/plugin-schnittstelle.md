@@ -111,7 +111,6 @@ Mit Standard:
 | `veraltet(waggon, struktur, akte)` | `repo_bewegt` | hat sich der Waggon seit dem Bau der Seite bewegt? |
 | `vorher_holen()` | nichts | im Hintergrund vor dem Zugbau (beim Laden einer Seite, `zug.js`): Daten von außen holen und puffern |
 | `zug_nr()` | `0` | wächst, wenn sich ihre Wagen von außen ändern; die Seiten holen dann den Zug (siehe unten) |
-| `schaut_nach` | `None` | Text für „↻ Änderungen“ im Leitstand (Dativ: „nach neuen Läufen“) |
 
 **Neue Wagen ohne Neuladen:** Der Kern fragt draußen nie von selbst nach. `vorher_holen` läuft nur, wenn eine Seite
 lädt. `zug_nr()` dagegen fragt jede offene Seite alle 4 s (über `api/stand` bzw. `api/hud`, als Summe aller Quellen).

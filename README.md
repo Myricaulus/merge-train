@@ -123,7 +123,8 @@ In bash `'!42'` in Anführungszeichen setzen, sonst greift die History-Expansion
   folgen dem Diff: liegt das Ziel im Diff, springt die Seite hin, sonst zeigt ein Popup die ganze Datei; externe
   Links (http…) öffnen sich wie bisher in einem neuen Fenster.
 - **Neuer Stand ohne Neuladen**: Ändert sich der Stand (lokal: ein Watcher merkt Commits und Änderungen im Repo; neu
-  gebaut von der CLI, nach „↻ MR-Daten“ oder „↻ Änderungen“), tauscht die Seite nur die Dateien, die anders aussehen.
+  gebaut von der CLI oder nach „↻ MR-Daten“), tauscht die Seite nur die Dateien, die anders aussehen. Lokale Änderungen
+  und neue Plugin-Wagen erkennt sie automatisch.
   Die übrigen bleiben samt aufgeklapptem Kontext, Haken und Scroll-Lage, das Neue bekommt einen lila Rahmen (bis zur
   nächsten Änderung). Eine geänderte Datei, in der gerade ein Eingabefeld offen ist, wartet mit der Marke „geändert“,
   bis das Feld zu ist. Ganz neu lädt die Seite nur, wenn merge-train selbst neu gebaut ist.

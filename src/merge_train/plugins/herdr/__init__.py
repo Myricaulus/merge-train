@@ -28,7 +28,6 @@ ART = HerdrArt()
 
 class HerdrQuelle(Quelle):
     name, titel, art = "herdr", "herdr", ART
-    schaut_nach = "offenen Terminals"
 
     def an(self):
         return herdr.befehl_da()

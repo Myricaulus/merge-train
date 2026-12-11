@@ -920,9 +920,6 @@
     const z = document.querySelector('.szene');
     if (z) z.classList.add('laedt');
   } // Vorschau: Band läuft dauerhaft
-  document
-    .querySelectorAll('#bahnhof button[data-l]')
-    .forEach(b => b.addEventListener('click', () => App.neuHolen())); // lokal: neue Änderungen
   const fertigKnopf = document.getElementById('fertig');
   const dieserWagen = zugWagen.find(w => w.p === waggon.projekt);
   /** Teil abgehakt → „abgeben“ (nur die abgehakten Dateien), sonst „fertig ✓“. */
