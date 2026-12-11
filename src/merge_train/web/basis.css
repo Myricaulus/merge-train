@@ -108,6 +108,13 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 /* Große Ansicht des Abstellgleises (gleisansicht.js): statt allem unter dem Kopf; links die Gleise je Repo, rechts die
    Waggon-Details des gewählten Wagens (schmal: darunter) */
 body.gleis-auf>#frachtbrief,body.gleis-auf>.rahmen,body.gleis-auf>main{display:none}
+/* Schwenk (gleisansicht.js, View Transition): der Kopf bleibt stehen, der Rest fährt hinaus, die andere Ansicht herein */
+html.schwenkt #kopf{view-transition-name:kopf}
+html.schwenkt::view-transition-old(kopf){display:none} html.schwenkt::view-transition-new(kopf){animation:none}
+html.schwenkt::view-transition-old(root){animation:1s ease-in-out both schwenk-rechts-raus} html.schwenkt::view-transition-new(root){animation:1s ease-in-out both schwenk-links-rein}
+html.zurueck::view-transition-old(root){animation-name:schwenk-links-raus} html.zurueck::view-transition-new(root){animation-name:schwenk-rechts-rein}
+@keyframes schwenk-rechts-raus{to{transform:translateX(100%)}} @keyframes schwenk-links-rein{from{transform:translateX(-100%)}}
+@keyframes schwenk-links-raus{to{transform:translateX(-100%)}} @keyframes schwenk-rechts-rein{from{transform:translateX(100%)}}
 #gleisansicht{padding:10px 16px 40px;font:13px system-ui,sans-serif}
 #gleisansicht .gkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:8px}
 #gleisansicht h2{margin:0;font-size:18px} #gleisansicht .sub{color:var(--muted)}

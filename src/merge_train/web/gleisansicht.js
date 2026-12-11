@@ -24,7 +24,19 @@
   const schild = szene && el('button', {id: 'schild', type: 'button', title: 'Abstellgleis: große Ansicht', onclick: () => umschalten()});
   if (schild) szene.append(schild);
 
+  /** Schwenk (6c): der Kopf bleibt stehen (eigene Ebene „kopf“), alles darunter fährt in ~1 s seitlich hinaus und die
+   *  andere Ansicht herein, zum Abstellgleis nach rechts, zurück nach links; das Hintergrundbild im Kopf wandert mit
+   *  (--schwenk, review.css). Ohne View Transitions oder bei reduzierter Bewegung schaltet es sofort um. */
   function umschalten(auf = !offen) {
+    if (auf === offen) return;
+    const html = document.documentElement;
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return wechseln(auf);
+    html.classList.add('schwenkt');
+    html.classList.toggle('zurueck', !auf);
+    const t = document.startViewTransition(() => wechseln(auf));
+    t.finished.finally(() => html.classList.remove('schwenkt', 'zurueck'));
+  }
+  function wechseln(auf) {
     offen = auf;
     document.body.classList.toggle('gleis-auf', offen);
     if (schild) {
@@ -317,7 +329,7 @@
   App.gleisWaehlen = waehlen;
   const start = /^#abstellgleis(?::(.*))?$/.exec(location.hash);
   if (start) {
-    umschalten(true);
+    wechseln(true); // nach F5 ohne Schwenk
     let p = null;
     try {
       p = start[1] ? decodeURIComponent(start[1]) : null;

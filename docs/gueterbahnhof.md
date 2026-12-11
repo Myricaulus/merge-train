@@ -133,8 +133,14 @@ Abstellen ist zum Aufräumen da: gelöscht wird dort nichts.
 
 ### 6c Große Ansicht
 
-Die Wagen nach Projekt (Repo) aufgereiht; Weg dorthin über das Schild. Die Effekte unten (Schwenk, Köf, Beamen,
-Tafel) kommen später.
+Die Wagen nach Projekt (Repo) aufgereiht; Weg dorthin über das Schild. Die Effekte unten (Köf, Beamen, Tafel,
+Rückweg „beladen“) kommen später.
+
+**6c2 Schwenk:** Hin und zurück (Schild, „→ zum Bahnhof“, Esc) schwenkt die Seite in 1 s: Der Kopf mit dem Zug bleibt
+stehen, alles darunter fährt hinaus (zum Abstellgleis nach rechts, zurück nach links) und die andere Ansicht von der
+Gegenseite herein. Das Hintergrundbild im Kopf wandert dabei nach rechts, so weit es links über den Rand reicht
+(höchstens 40 % der Breite), und bleibt dort, solange das Abstellgleis offen ist. Gebaut als View Transition des
+Browsers; ohne sie, bei reduzierter Bewegung und nach F5 schaltet die Seite sofort um.
 
 **6c1 (alles außer Effekten):**
 

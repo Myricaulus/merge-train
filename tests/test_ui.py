@@ -786,7 +786,7 @@ def teil_leerwagen(b, f):
 
 
 def teil_gleisansicht(b, f):
-    """Große Ansicht des Abstellgleises: das Schild tauscht den Diff gegen die Gleise (Kopf bleibt, #abstellgleis in der
+    """Große Ansicht des Abstellgleises: das Schild schwenkt vom Diff zu den Gleisen (Kopf bleibt, #abstellgleis in der
     Adresse, auch nach dem Neuladen); Klick auf den abgestellten Wagen zeigt Git-Zustand, Commits und den offenen Faden
     mit Diff-Kontext (Ort hervorgehoben); „⛓ ankuppeln“ in den Details holt ihn zurück, Esc führt zum Bahnhof."""
     seite(b, f)
@@ -806,6 +806,10 @@ def teil_gleisansicht(b, f):
         b.klicken("#schild")
         b.warten_bis("document.body.classList.contains('gleis-auf') && document.querySelector('#gleisansicht .gleis .wg.akt')")
         assert b.js("location.hash") == "#abstellgleis"
+        # Schwenk (View Transition, ~1 s): danach ist die Klasse weg und das Bild im Kopf nach rechts gewandert
+        b.warten_bis("!document.documentElement.classList.contains('schwenkt')", timeout=4)
+        assert b.js("parseFloat(getComputedStyle(document.querySelector('.szene')).getPropertyValue('--schwenk'))") > 0, \
+            "Hintergrund nicht geschwenkt"
         assert b.js("getComputedStyle(document.querySelector('.rahmen')).display") == "none", "Diff noch zu sehen"
         assert b.js("!!document.querySelector('#kopf #zug')"), "Kopf mit Zug fehlt"
         b.js("document.querySelector('#gleisansicht .wg.akt .kasten').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
