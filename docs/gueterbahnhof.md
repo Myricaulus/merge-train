@@ -148,7 +148,9 @@ Browsers; ohne sie, bei reduzierter Bewegung und nach F5 schaltet die Seite sofo
   (Frachtbrief, Diff, Listen; auf der Startseite die Übersicht) gegen die große Ansicht; Kopf und Zug bleiben stehen.
   Die Adresse bekommt `#abstellgleis` (mit gewähltem Wagen `#abstellgleis:<Kennung>`), damit F5 dort bleibt.
   Zurück: Knopf „→ zum Bahnhof“, nochmal das Schild oder Esc. Die Leiste am Auge bleibt davon unberührt.
-- **Gleise:** je Repo ein Gleis mit seinem Namen und der Zahl der Wagen, alphabetisch. Darauf die Wagen wie in der
+- **Gleise:** je Repo ein Gleis mit seinem Namen und der Zahl der Wagen, alphabetisch. Kurze Gleise stehen
+  nebeneinander und brechen um, damit auch viele Projekte auf einen Blick passen. Erst die Gleise mit abgestellten
+  Wagen, darunter im Abschnitt „ohne Änderungen“ die Repos, deren Gleis nur leere Wagen trägt. Darauf die Wagen wie in der
   Leiste (gleicher Baustein `wagenZeichnen`, mit „⛓ ankuppeln“), auf einer Schiene, die umbricht, wenn die Breite
   nicht reicht. Reihenfolge je Gleis wie in der Leiste: offene, fertige, leere. Darüber ein
   Suchfeld (Name, Repo, Branch).

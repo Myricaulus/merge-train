@@ -1,6 +1,6 @@
 // Große Ansicht des Abstellgleises (docs/gueterbahnhof.md, 6c1): das Schild „Abstellgleis“ im Bahnhof (#schild) tauscht
 // alles unter dem Kopf gegen #gleisansicht, Kopf und Zug bleiben. Je Repo ein Gleis mit seinen Wagen (abgestellte,
-// neueste zuerst, dann die leeren), gezeichnet mit wagenZeichnen wie im Zug; Klick auf einen Wagen zeigt rechts seine
+// neueste zuerst, dann die leeren; Gleise nebeneinander, die nur mit leeren Wagen unter „ohne Änderungen“), gezeichnet mit wagenZeichnen wie im Zug; Klick auf einen Wagen zeigt rechts seine
 // Waggon-Details ohne Diff (api/wagendetails: Git-Zustand, Commits, offene Fäden mit Diff-Kontext). #abstellgleis in
 // der Adresse hält die Ansicht über F5 (#abstellgleis:<Kennung> samt gewähltem Wagen); zurück mit „→ zum Bahnhof“,
 // dem Schild oder Esc.
@@ -116,9 +116,7 @@
     const box = ansicht.querySelector('.gleise');
     box.replaceChildren(
       ...(gleise.size
-        ? [...gleiseSortiert(gleise)].map(([repo, liste]) =>
-            el('div', {class: 'gleis'}, el('h3', {}, repo, ' ', el('span', {class: 'sub'}, String(liste.length))), reihe(liste))
-          )
+        ? gruppen([...gleiseSortiert(gleise)])
         : [el('p', {class: 'leer'}, alle.length ? 'Kein Wagen passt.' : 'Das Abstellgleis ist leer.')])
     );
     G.hoererSetzen();
@@ -127,6 +125,20 @@
       ansicht.querySelector('.gdetails').replaceChildren();
       adresse();
     }
+  }
+  /** Zwei Gruppen von Gleisen, die nebeneinander umbrechen: erst die mit abgestellten Wagen, darunter unter „ohne
+   *  Änderungen“ die Repos, deren Gleis nur leere Wagen trägt (bei vielen Projekten die meisten). */
+  function gruppen(sortiert) {
+    const gleisEl = ([repo, liste]) =>
+        el('div', {class: 'gleis'}, el('h3', {}, repo, ' ', el('span', {class: 'sub'}, String(liste.length))), reihe(liste)),
+      nurLeer = ([, liste]) => liste.every(([w]) => w.status === 'leer'),
+      belegt = sortiert.filter(t => !nurLeer(t)),
+      ohne = sortiert.filter(nurLeer);
+    return [
+      belegt.length ? el('div', {class: 'gruppe'}, ...belegt.map(gleisEl)) : null,
+      ohne.length ? el('h3', {class: 'abschnitt'}, 'ohne Änderungen ', el('span', {class: 'sub'}, String(ohne.length))) : null,
+      ohne.length ? el('div', {class: 'gruppe ohne'}, ...ohne.map(gleisEl)) : null
+    ].filter(Boolean); // replaceChildren machte aus null den Text „null“
   }
   /** Gleise alphabetisch, je Gleis in der Reihenfolge der Leiste (gleisFolge: offene, fertige, leere). */
   function* gleiseSortiert(gleise) {

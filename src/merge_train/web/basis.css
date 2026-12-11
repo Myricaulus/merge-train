@@ -125,7 +125,9 @@ html.zurueck::view-transition-old(root){animation-name:schwenk-links-raus} html.
 #gleisansicht .gleise{flex:1;min-width:0} #gleisansicht .gdetails{flex:0 0 min(46%,720px);position:sticky;top:calc(var(--kopfh,0px) + 8px);max-height:calc(100vh - var(--kopfh,0px) - 16px);overflow-y:auto}
 #gleisansicht .gdetails:empty{display:none}
 @media (max-width:900px){#gleisansicht .gteile{flex-direction:column} #gleisansicht .gdetails{flex:none;width:100%;position:static;max-height:none}}
-#gleisansicht .gleis{margin:0 0 10px} #gleisansicht .gleis h3{margin:4px 0 0;font-size:14px}
+#gleisansicht .gruppe{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 22px} /* kurze Gleise nebeneinander, lange über die ganze Breite */
+#gleisansicht .gleis{margin:0 0 10px;max-width:100%} #gleisansicht .gleis h3{margin:4px 0 0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gleisansicht h3.abschnitt{margin:14px 0 2px;padding-top:8px;border-top:1px solid var(--rand);font-size:13px;font-weight:600;color:var(--muted)}
 #gleisansicht .reihe{display:flex;flex-wrap:wrap} #gleisansicht .reihe svg{display:block;flex:none}
 #gleisansicht .schiene{stroke:var(--muted);stroke-width:2}
 #gleisansicht .gewaehlt .kasten{stroke:var(--tn);stroke-width:3}
