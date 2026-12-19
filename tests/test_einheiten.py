@@ -1140,6 +1140,11 @@ class EinrichtungTest(unittest.TestCase):
         self.assertFalse(any("kontext_schwellen" in x for x in m), m)
         with mock.patch.dict(KONF, {"log_tage": True}):  # bool ist in Python ein int – trotzdem falsch
             self.assertTrue(any("„log_tage“" in x for x in konfig_maengel()))
+        for gut in ("nebeneinander", "inline"):
+            with mock.patch.dict(KONF, {"darstellung": gut}):
+                self.assertFalse(any("„darstellung“" in x for x in konfig_maengel()))
+        with mock.patch.dict(KONF, {"darstellung": "quatsch"}):
+            self.assertTrue(any("„darstellung“" in x for x in konfig_maengel()))
 
     def test_hooks_und_zweige(self):
         from unittest import mock

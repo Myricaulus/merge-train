@@ -175,7 +175,9 @@
     s.after(t);
   }
   try {
-    if (localStorage.inline) document.body.classList.add('inline');
+    // Ohne eigene Wahl (noch nie Taste i) gilt der Default aus der Einstellung (KONF „darstellung“, als body-Klasse
+    // gerendert); wer einmal umgeschaltet hat ('1' = inline, "" = nebeneinander), gilt für diesen Browser.
+    if (localStorage.inline !== undefined) document.body.classList.toggle('inline', !!localStorage.inline);
   } catch (_) {}
   jedeDatei(inlineBauen); // zuerst: die Einrichtungen danach sehen beide Tabellen
 

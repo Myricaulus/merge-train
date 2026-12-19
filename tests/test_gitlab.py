@@ -281,6 +281,7 @@ def lokal_test():
         hol = lambda p: urllib.request.urlopen(f"http://127.0.0.1:{PORT_LOKAL}{p}", timeout=60).read().decode()
         seite = hol("/proj.html")
         k = open(f"{T}/cache-lokal/merge-train/schluessel").read().strip()
+        pruefe('class="diffseite inline"' in seite, "lokal: Diff startet inline – Standard der Einstellung „darstellung“")
         pruefe('class="lu" data-von="1" data-bis="16"' in seite and "generierte Datei" in seite and f"?commit={c1}" in seite
                and f"?seit={c1}" in seite and "todo" in seite, "lokal: Lücken, große Dateien später, Commit-Knöpfe")
         z = json.loads(hol(f"/api/zeilen?mr=projekt:proj&k={k}&pfad=a.py&von=1&bis=99"))
@@ -324,7 +325,7 @@ def gespraech_test(proj, env, k, hol, g):
                                             text=True, **kw)
     head = g("rev-parse", "claude")
     seite = hol("/proj.html")
-    pruefe('id="feedback"' in seite and 'id="kliste"' in seite and 'class="diffseite"' in seite and 'id="fertig"' in seite
+    pruefe('id="feedback"' in seite and 'id="kliste"' in seite and 'class="diffseite inline"' in seite and 'id="fertig"' in seite
            and 'id="abschliessen"' not in seite, "Gespräch: Knöpfe und Kommentarliste auf der Seite (fertig, kein Review)")
     basis = {"mr": "projekt:proj", "k": k, "sha": head}
     r = post_l("/api/kommentar", dict(basis, aktion="neu", datei=0, a=None, b=20, text="Warum mal zwei?"))

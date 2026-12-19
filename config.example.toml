@@ -38,6 +38,10 @@
 # z. B. generierte Dateien oder EF-Snapshots:
 # spaeter_globs = ["*.gen.cs", "*ModelSnapshot.cs"]
 
+# Darstellung des Diffs beim Start: "inline" (Standard, eine Zeile je Zeile) oder "nebeneinander" (zwei Spalten).
+# Die Taste „i“ auf der Seite schaltet je Browser um; wer dort umgeschaltet hat, gilt für diesen Browser fortan.
+# darstellung = "inline"
+
 # Browser-Befehl. Leer: xdg-open, sonst wslview, sonst explorer.exe. Unter WSL z. B. "wslview".
 # browser = ""
 

@@ -54,7 +54,8 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
 
 ### 4. Diff-Seite (gemeinsam für alle Quellen)
 Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filtern, Boxen unter ihrer Zeile.
-- Achsen: Dateiart (generiert/groß/`spaeter_globs`), Darstellung (nebeneinander/inline/Vorschau (Markdown)), Filter,
+- Achsen: Dateiart (generiert/groß/`spaeter_globs`), Darstellung (nebeneinander/inline/Vorschau (Markdown); Start-Default
+  `darstellung`, browserseitige Wahl `localStorage.inline`), Filter,
   Erst-HTML (erste `ERSTE_DATEIEN` Dateien) gegen Nachladen (der Rest).
 - Ort: `seite.py`, `diff_html.py`, `md_diff.py` (Markdown-Vorschau: `md_diff_html`, `md_vorschau`), `syntax.py`,
   `web/diff.js`, `web/navigation.js` (`dateienFiltern`, Sprung zu einer Datei `zuDatei`, nach dem Abhaken
@@ -62,7 +63,10 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
   `einfuegen` (`web/review.js`); Routen `api/zeilen`, `api/datei`, `api/rest`, `api/abgehakt`.
 - Bausteine: Jede Seite nennt den Schlüssel ihrer Struktur (`MR.seite`, `seiten_schluessel`); der Server rechnet
   gegen genau diese (`seiten_struktur`, `struktur_der_seite`), die CLI gegen die zuletzt gebaute (`akte.struktur`).
-  Ob eine Seite noch aktuell ist: `seite_veraltet` (`beobachter.py`), je Quelle `Quelle.veraltet` (Standard `repo_bewegt`). Einrichtung je Datei (Inline-Tabelle, Knöpfe
+  Ob eine Seite noch aktuell ist: `seite_veraltet` (`beobachter.py`), je Quelle `Quelle.veraltet` (Standard `repo_bewegt`).
+  Wie der Diff startet: die Einstellung `darstellung` (Vorgabe `inline`) gibt die body-Klasse vor (`diff_seite`, kein
+  Flackern); Taste `i` (`web/navigation.js`) schaltet, baut die Inline-Tabellen (`inlineBauen` über `jedeDatei`) und merkt
+  die Wahl in `localStorage.inline` – eine dortige Wahl geht dem Default vor. Einrichtung je Datei (Inline-Tabelle, Knöpfe
   der Lücken, Haken): `App.jedeDatei`, für neue bzw. neu gefüllte Dateien `App.dateiEinrichten`; neuer Diff im DOM:
   `App.dateienNeu` (dieselben Arrays `App.dateien`/`App.dateiLinks`). Neuer Stand ohne Neuladen: `App.neuHolen`
   (`web/tausch.js`, sonst `location.reload`), Route `api/diff` aus den Teilen der Seite (`teil`, `seiten_teile`),

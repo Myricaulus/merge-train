@@ -134,7 +134,7 @@ def fall_lokal(t, port, agent=True):
     # mehr Zeilen als SPAETER_ZEILEN: bleibt auch im nachgeladenen Rest zugeklappt (teil_rest)
     open(os.path.join(repo, "viele_gross.txt"), "w").write("".join(f"zeile {j}\n" for j in range(3001)))
     git(repo, "add", "-A"); git(repo, "commit", "-qm", "viele Dateien")
-    konfig = f'projekte = ["{repo}"]\ngitlab = false\nport = {port}\nleerlauf = 300\n' + ('feedback_befehl = "true"\n' if agent else "")
+    konfig = f'projekte = ["{repo}"]\ngitlab = false\nport = {port}\nleerlauf = 300\ndarstellung = "nebeneinander"\n' + ('feedback_befehl = "true"\n' if agent else "")
     return Fall(Server(ordner, repo, port, konfig), "projekt:probe", "/probe.html", agent,
                 ("reviewed", "README.md", 3, "Nur zum Vergleichen."), repo)
 
@@ -156,7 +156,7 @@ def fall_mr(t, port, agent=True, lokal=False):
                "markers": [{"path": "App.cs", "needle": "Zeile 10 neu", "text": "Hinweis"}]}, open(hw, "w"))
     os.makedirs(os.path.join(t, "glab"))
     konfig = ((f'lokal = true\nprojekte = ["{repo}"]\n' if lokal else 'lokal = false\n') +
-              f'glab = "{sys.executable} {HIER}/tests/fake-glab"\nport = {port}\nleerlauf = 300\n'
+              f'glab = "{sys.executable} {HIER}/tests/fake-glab"\nport = {port}\nleerlauf = 300\ndarstellung = "nebeneinander"\n'
               f'browser = "true"\nhinweise = ["{repo}/tasks/*-review-markers.json"]\n' + ('[agenten]\nClaude = "true"\n' if agent else "")
               + ('[zweige."mr-repo"]\nvon = "main"\nbis = "arbeitsstand"\n' if lokal else ""))
     srv = Server(ordner, repo, port, konfig, {"FAKE_GLAB_REPO": repo, "FAKE_GLAB_STATE": os.path.join(t, "glab")})
@@ -389,6 +389,21 @@ def teil_dateifilter(b, f):
     assert b.js(f"document.querySelector('.datei[data-pfad=\"{erste}\"]').open"), "eingeblendete abgehakte Datei nicht aufgeklappt"
     b.js(f"document.querySelector('.datei[data-pfad=\"{erste}\"] summary .haken').click()")
     b.warten_bis(f"!document.querySelector('.datei[data-pfad=\"{erste}\"]').classList.contains('abgehakt')")
+
+
+def teil_darstellung(b, f):
+    """Darstellung: die Testfälle stehen auf „nebeneinander“ (Einstellung „darstellung“); die Taste i schaltet auf
+    inline – pro Datei eine Inline-Tabelle gebaut –, die Wahl merkt die Seite für diesen Browser (localStorage.inline),
+    i schaltet zurück. Den Start-Default aus der Einstellung deckt test_gitlab ab (Server rendert die body-Klasse)."""
+    seite(b, f)
+    assert not b.js("document.body.classList.contains('inline')"), "Testfall startet nicht nebeneinander"
+    b.taste("i")
+    b.warten_bis("document.body.classList.contains('inline') && document.querySelector('main .datei table.inl')")
+    assert b.js("localStorage.inline === '1'"), "Umschalten auf inline ist nicht gemerkt"
+    b.taste("i")
+    b.warten_bis("!document.body.classList.contains('inline')")
+    assert b.js("localStorage.inline === ''"), "Zurückschalten ist nicht gemerkt"
+    b.js("localStorage.removeItem('inline')")  # Spätere Teile starten ohne eigene Wahl
 
 
 def teil_abhaken(b, f):
@@ -1003,6 +1018,7 @@ def teil_mdvorschau(b, f):
 
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
+         "darstellung": teil_darstellung,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "rest": teil_rest,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,

@@ -395,6 +395,9 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
     # Nicht sofort gerendert (ERSTE_DATEIEN, s. dateien_html): die Seite lädt den Rest nach, sobald sie gerendert ist
     rest = len(dateien) - len(texte)
     hinweis = f'<div id="rest-hinweis" class="leer">{rest} weitere Datei(en) werden nachgeladen …</div>' if rest > 0 else ""
+    # Wie der Diff startet: die Einstellung (KONF „darstellung“) gibt den Default vor (body-Klasse, kein Flackern);
+    # wer per Taste i schon einmal umgeschaltet hat, gilt für diesen Browser (localStorage.inline, web/navigation.js).
+    klassen = "diffseite" + (" inline" if KONF["darstellung"] == "inline" else "")
     knoepfe = ('<button id="feedback" hidden disabled title="Entwürfe (Fragen/Wünsche) an den Agenten schicken – bleiben privat">'
                'An Agent senden</button>\n'
                '<button id="prompt" hidden title="Was ging an den Agenten? Die zuletzt zugestellten Prompts (horchen, Start). '
@@ -412,7 +415,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
                    f'<span class="p">+{plus}</span> <span class="m">−{minus}</span> · Stand {html.escape(head[:8])}</span>{nach_sub}')
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">{ICON}
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{titel}</title>
-<style>{CSS}{web_dateien.CSS_REVIEW}</style><script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head><body class="diffseite">
+<style>{CSS}{web_dateien.CSS_REVIEW}</style><script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head><body class="{klassen}">
 <header id="kopf">{gleise_html()}<div class="zeile"><div id="titel">{teil("titel", titel_zeile)}</div>
 <span id="rvstand" class="sub"></span><span id="meldung"></span>
 <span class="kopfknoepfe">{knoepfe}</span></div>

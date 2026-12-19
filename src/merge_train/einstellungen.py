@@ -27,6 +27,9 @@ STANDARD = {
     "hinweise": [],           # Globs für Agent-Hinweis-Dateien, z. B. "~/src/*/tasks/*-review-markers.json"
     "spaeter_globs": [],      # Dateiglobs (fnmatch, „*“ deckt Ordner ab), deren Diff wie bei großen Dateien zugeklappt
                               # startet – in der Liste, der Inhalt auf „Diff laden“; z. B. ["*.gen.cs", "*ModelSnapshot.cs"]
+    "darstellung": "inline",  # Wie der Diff startet: "inline" (eine Zeile pro Zeile) oder "nebeneinander" (zwei
+                              # Spalten). Die Taste i auf der Seite schaltet je Browser um (localStorage.inline);
+                              # wer dort schon umgeschaltet hat, gilt für diesen Browser fortan.
     "repos": {},              # "gruppe/projekt" = "~/pfad/zum/klon" (schneller als Dateien über die API)
     "zweige": {},             # je lokalem Projekt eigene von/bis: [zweige.<projekt>] von = …, bis = … (Seite: Waggon aufklappen)
     "klon_ordner": [],        # Ordner, in denen Klone liegen: MR von gruppe/projekt → <ordner>/projekt, wenn origin passt
@@ -111,6 +114,8 @@ def konfig_maengel():
     arten = KONF["remote_arten"]
     out += [f"remote_arten: „{k}“ muss eine Liste von Host-Stücken sein" for k, v in (arten.items() if isinstance(arten, dict) else ())
             if not (isinstance(v, list) and all(isinstance(p, str) for p in v))]
+    if isinstance(KONF["darstellung"], str) and KONF["darstellung"] not in ("nebeneinander", "inline"):
+        out.append(f"„darstellung“ = {KONF['darstellung']!r} ist weder „nebeneinander“ noch „inline“, es gilt „nebeneinander“")
     for m in KONF["ticket_muster"] if isinstance(KONF["ticket_muster"], list) else []:
         from .waggon import muster_fehler  # waggon braucht einstellungen
         if not isinstance(m, str) or muster_fehler(m):

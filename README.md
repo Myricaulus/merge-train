@@ -107,6 +107,9 @@ In bash `'!42'` in Anführungszeichen setzen, sonst greift die History-Expansion
   die Seite ist dadurch schnell nutzbar, auch bei tausenden Dateien. Der Rest lädt nach, sobald die Seite gerendert ist
   („… weitere Datei(en) werden nachgeladen …"), chargenweise, ohne die Oberfläche zu blockieren. Die Regel „erst auf
   Klick laden" (siehe oben) gilt für jede Datei – auch für den nachgeladenen Rest.
+- **Darstellung**: Der Diff startet nebeneinander (zwei Spalten) oder inline (eine Zeile je Zeile) – Taste `i`
+  schaltet um, die Wahl bleibt für den Browser gemerkt. Start-Default ist die Einstellung `darstellung`
+  (Vorgabe: `inline`). Markdown-Dateien zeigen zusätzlich Vorschau oder Quelltext (siehe unten, Taste `m`).
 - **Markdown-Vorschau**: Geänderte Markdown-Dateien (`.md`, `.markdown`) zeigt merge-train nicht als Quelltext-Diff,
   sondern als gerendertes Dokument: gelöschter Text rot durchgestrichen, neuer Text grün unterlegt, Codeblöcke mit
   Syntaxhervorhebung. Standard ist die Vorschau; der Knopf im Kopf (⌨ Quelltext / 📄 Vorschau) oder die Taste `m`
@@ -399,6 +402,7 @@ liegen im Repo zwei Symlinks aus der [Installation](#installation) (in `.gitigno
 | `mr_liste` | `reviewer,author` | welche MRs der Zug zeigt: `reviewer`, `author`, `assignee` (mehrere mit Komma) oder `keine`; ein MR mit angemeldetem Review-Bericht (`agent zeigen`) fährt immer mit |
 | `hinweise` | `[]` | Globs für Agent-Hinweis-Dateien (automatische Zuordnung über `branch`) |
 | `spaeter_globs` | `[]` | Dateiglobs (fnmatch, `*` deckt Ordner ab), deren Diff wie bei großen Dateien zugeklappt startet – in der Liste, der Inhalt auf „Diff laden“; z. B. `["*.gen.cs", "*ModelSnapshot.cs"]` |
+| `darstellung` | `"inline"` | Wie der Diff startet: `"inline"` (eine Zeile je Zeile) oder `"nebeneinander"` (zwei Spalten). Taste `i` schaltet je Browser um (gemerkt in `localStorage.inline`); eine dort getroffene Wahl gilt für diesen Browser fortan |
 | `repos` | `{}` | lokale Klone der GitLab-Projekte (Diff und Dateien kommen nur von dort) |
 | `[zweige]` | leer | je lokalem Projekt eigene von/bis: `[zweige.merge-train]` mit `von = "reviewed"`, `bis = "claude"` (auf der Seite gewählte gehen vor) |
 | `klon_ordner` | `[]` | Ordner (oder Liste), in denen weitere Klone liegen: ein MR aus `gruppe/metrics-client` findet `<ordner>/metrics-client`, wenn dessen origin auf dieses Projekt zeigt – ohne Eintrag unter `[repos]` |
