@@ -73,8 +73,10 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
 - Erweitern: Filtergruppen (etwa FE/BE) als weitere Zeilen im Filtermenü.
 
 ### 5. Ansichten eines Waggons
-`alles`, `commit:<sha>`, `seit:<sha>`.
-- Ort: `ansichten.py`, `ansicht_zuordnen` (`review.py`), `web/diff.js`.
+`alles`, `commit:<sha>`, `seit:<sha>`. Eine `commit:`-Ansicht gilt auch außerhalb des Bereichs des Waggons
+(`merge-train --commit`, `cli.py`): nur lesen, ohne Fäden (die gehören zum Bereich), Hinweistext
+„Commit außerhalb des Review-Bereichs".
+- Ort: `ansichten.py` (`ansicht_aufloesen`, Feld `ausserhalb`), `ansicht_zuordnen` (`review.py`), `web/diff.js`.
 - Erweitern: eine neue Sicht auf denselben Vergleich ist eine weitere Ansicht.
 
 ### 6. Zeilen umrechnen (alt ↔ neu, Stand ↔ Stand)
@@ -197,9 +199,11 @@ Abgleich des Klons mit dem GitLab-Stand.
   über `akte_bearbeiten`/`aktion_ausfuehren`.
 
 ### 19. Kommandozeile
-- Ort: `cli.py`, `agent_cli.py`, MR-Verweise in `gitlab.py` (`mr_ref`); ohne Ziel und auf `/` der erste aus
-  `offene_wagen` (`quellen.py`: Plugins vor Branches), mit Kennung `schluessel_von`; `agent vorfall`: `vorfall_todo`,
-  `vorfall_issue`, `vorfall_ablegen`. Doku für Agenten: `skill/merge-train/SKILL.md`.
+- Ort: `cli.py` (`commit_oeffnen` für `--commit [REV] [ordner]`: den Commit als `commit:`-Ansicht öffnen, Ziel-Waggon
+  der Branch des Ordners bzw. bei losgelöstem HEAD der des Haupt-Klons), `agent_cli.py`, MR-Verweise in `gitlab.py`
+  (`mr_ref`); ohne Ziel und auf `/` der erste aus `offene_wagen` (`quellen.py`: Plugins vor Branches), mit Kennung
+  `schluessel_von`; `agent vorfall`: `vorfall_todo`, `vorfall_issue`, `vorfall_ablegen`. Doku für Agenten:
+  `skill/merge-train/SKILL.md`, Vertrag für äußere Aufrufer: `docs/schnittstellen.md`.
 
 ### 20. Einstellungen und Installation
 - Ort: `einstellungen.py`, `install.idem.sh`.

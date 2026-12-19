@@ -61,7 +61,7 @@
 | **Quell-Branch, Ziel-Branch** | Bei einem MR: der Branch des MR und der, in den er soll. Verglichen wird gegen den gemeinsamen Vorgänger. | | R |
 | **Basis** | Wogegen verglichen wird: `von`, der gemeinsame Vorgänger; bei einer Plugin-Quelle, was sie nennt (beim Myrling je Datei die zuletzt angesehene Fassung). | | R |
 | **Stand** (eines Waggons) | Der Commit, der gezeigt wird (`bis`, Quell-Branch oder Stand des Laufs). | | R |
-| **Ansicht** | Sicht auf denselben Vergleich: `alles`, `commit:<sha>` („nur dieser“, nur lesen), `seit:<sha>` („seit diesem“). | nur dieser, seit diesem | F 5 |
+| **Ansicht** | Sicht auf denselben Vergleich: `alles`, `commit:<sha>` („nur dieser“, nur lesen; auch außerhalb des Review-Bereichs, dann ohne Fäden), `seit:<sha>` („seit diesem“). `merge-train --commit` öffnet eine `commit:`-Ansicht von der Kommandozeile. | nur dieser, seit diesem | F 5, R |
 | **Kontext** | Ausgeblendete Zeilen zwischen den Hunks, nachladbar (▼ 20 / ▲ 20 / alle) und kommentierbar. | | R |
 | **Vorschau** (einer Markdown-Datei) | Gerenderte Ansicht einer geänderten `.md`-Datei statt des Quelltext-Diffs: gelöschter Text rot durchgestrichen, neuer grün unterlegt. Umschalter im Kopf, Taste `m`; die Wahl gilt für alle Markdown-Dateien und bleibt gemerkt. `md_diff.py`, `md_vorschau` | ⌨ Quelltext, 📄 Vorschau | F 4, R |
 | **Popup** | Code an einem Verweis (`pfad:zeile`, Siehe-auch, Vergleich): Diff der Datei, sonst ihr Inhalt. | | R, F 7 |

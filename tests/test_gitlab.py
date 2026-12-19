@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Ende-zu-Ende-Test des GitLab-Modus mit tests/fake-glab (kein echtes GitLab nötig).
 
-Aufruf:  python3 tests/test_gitlab.py [teil …] [--behalten]     (Teile: gitlab lokal horchen arbeitsstand gemischt plugin;
-         ohne = alle)
+Aufruf:  python3 tests/test_gitlab.py [teil …] [--behalten]     (Teile: gitlab lokal horchen arbeitsstand commitcli
+         gemischt plugin; ohne = alle)
 Legt alles in einem Temp-Ordner an (eigene XDG-Ordner, freie Ports, Ersatz für todo und notify-send), baut merge-train
 dorthin (oder nimmt MERGE_TRAIN_SKRIPT) und startet eigene Server. Welche Teile bei welcher Änderung laufen: ./testen.
 """
@@ -12,7 +12,8 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 for _v in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):  # aus einem datierten Commit: Test-Commits sonst in der Zukunft
     os.environ.pop(_v, None)
 # Teil → Teile, die er voraussetzt (gemischt braucht das Projekt aus lokal und den MR aus gitlab)
-TEILE = {"gitlab": [], "lokal": [], "horchen": ["lokal"], "arbeitsstand": [], "gemischt": ["gitlab", "lokal"], "plugin": []}
+TEILE = {"gitlab": [], "lokal": [], "horchen": ["lokal"], "arbeitsstand": [], "commitcli": [], "gemischt": ["gitlab", "lokal"],
+         "plugin": []}
 AUSWAHL = set(TEILE)
 def freier_port():
     """Freier Port vom System: feste Ports stoßen mit liegengebliebenen Servern (andere Sessions, abgebrochene Läufe)."""
@@ -21,7 +22,8 @@ def freier_port():
         return s.getsockname()[1]
 
 
-PORT, PORT_LOKAL, PORT_GEMISCHT = freier_port(), freier_port(), freier_port()  # GitLab-Modus, lokal_test, gemischt_test
+PORT, PORT_LOKAL, PORT_GEMISCHT, PORT_COMMITCLI = freier_port(), freier_port(), freier_port(), freier_port()
+# GitLab-Modus, lokal_test, gemischt_test, commitcli_test
 T = tempfile.mkdtemp(prefix="merge-train-test-")
 # eigener Bau im Repo (tests/bau/, ignoriert), nicht ./merge-train: der Server des Nutzers bleibt unberührt, und der
 # HUD-Stand (git log am Ort des Skripts) stimmt trotzdem
@@ -193,6 +195,52 @@ def arbeitsstand_test():
                         "print(open(m['branch_seite'](m['projekt_waggon'](sys.argv[2]))[0],encoding='utf-8').read().split('<h1>')[1].split('</h1>')[0])",
                         SKRIPT, w], capture_output=True, text=True, env=env)
     pruefe(r.stdout.strip() == "klon: HEAD feature/x → main", "Arbeitsstand: ohne offene Änderungen „HEAD <branch>“ – " + r.stdout.strip() + r.stderr[-300:])
+
+def commitcli_test():
+    """„merge-train --commit [REV] [ordner]“ (RD2): einen einzelnen Commit öffnen, auch wenn claude = reviewed ist
+    (der Branch hat nichts zu reviewen): URL mit vollem sha, Seite nur lesen, falsche Aufrufe mit Exit 1 bzw. 2."""
+    port, proj = PORT_COMMITCLI, f"{T}/Commit/klon"
+    os.makedirs(proj)
+    g = lambda *a: sh("git", "-C", proj, *a).stdout.strip()
+    g("init", "-q", "-b", "reviewed"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    open(f"{proj}/a.py", "w").write("x = 1\n")
+    g("add", "-A"); g("commit", "-qm", "Start")
+    open(f"{proj}/a.py", "w").write("x = 2\n")
+    g("commit", "-qam", "Erster Commit")
+    c1 = g("rev-parse", "HEAD")
+    open(f"{proj}/a.py", "w").write("x = 3\n")
+    g("commit", "-qam", "Zweiter Commit")
+    c2 = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "claude")  # claude = reviewed: auf dem Branch ist nichts zu reviewen
+    os.makedirs(f"{T}/Commit/ohne-git")
+    konf = f"{T}/config/merge-train/commitcli.toml"
+    open(konf, "w").write(f'lokal = true\ngitlab = false\nprojekte = "{T}/Commit"\nport = {port}\nbrowser = "true"\n')
+    env = dict(ENV, MERGE_TRAIN_CONFIG=konf, XDG_CACHE_HOME=f"{T}/cache-commitcli")
+    srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=env)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=1); break
+            except OSError:
+                time.sleep(0.1)
+        cli = lambda *a: subprocess.run([sys.executable, SKRIPT, *a], cwd=proj, env=env, capture_output=True, text=True)
+        r = cli("--commit", "--nur-datei", proj)
+        pruefe(r.returncode == 0 and r.stdout.strip() == f"http://127.0.0.1:{port}/b/klon@claude?commit={c2}",
+                f"commitcli: --commit → Exit 0, eine Zeile mit ?commit=HEAD – {r.stdout.strip()!r} {r.stderr.strip()!r}")
+        seite = urllib.request.urlopen(r.stdout.strip(), timeout=60).read().decode()
+        pruefe('id="ansicht"' in seite and "Zweiter Commit" in seite and "nur lesen" in seite
+                and "außerhalb des Review-Bereichs" in seite, "commitcli: Seite liefert 200 mit Commit-Titel und „nur lesen“")
+        r = cli("--commit", "HEAD~1", "--nur-datei", proj)
+        pruefe(r.returncode == 0 and f"?commit={c1}" in r.stdout, f"commitcli: --commit HEAD~1 → sha von HEAD~1 – {r.stdout.strip()!r}")
+        r = cli("--commit", "gibtsnicht")
+        pruefe(r.returncode == 1 and r.stderr.startswith("merge-train:"), f"commitcli: unbekannter Commit → Exit 1 – {r.stderr.strip()!r}")
+        r = cli("--commit", "--beobachten")
+        pruefe(r.returncode == 2, "commitcli: --commit --beobachten → Exit 2")
+        r = cli("--commit", "--nur-datei", f"{T}/Commit/ohne-git")
+        pruefe(r.returncode == 1 and r.stderr.startswith("merge-train:"), f"commitcli: Ordner ohne Git → Exit 1 – {r.stderr.strip()!r}")
+    finally:
+        srv.terminate(); srv.wait()
+
 
 def lokal_test():
     """Lokaler Projekt-Diff (claude gegen reviewed): gleiche Seite wie im GitLab-Modus, ohne glab."""
@@ -1317,8 +1365,15 @@ def gitlab_test():
                "Seit-Ansicht: alte Seite nicht kommentierbar")
         pruefe(st2["struktur"] == json.load(open(f'{T}/data/merge-train/zweige/gruppe%2Fdemo/feature.json'))["struktur"]
                and "-seit" not in st2["struktur"] and "-commit" not in st2["struktur"], "Ansichten ändern die Struktur des MR nicht")
-        pruefe("gehört nicht zu diesem MR" in get(f"/mr/{mr}?commit={start}") and "ungültig" in get(f"/mr/{mr}?seit=xyz"),
-               "fremder Commit / ungültige sha abgelehnt")
+        # RD2: ein Commit, der vom Branch-Kopf aus erreichbar ist, ist auch außerhalb des Bereichs eine
+        # commit:-Ansicht (nur lesen); abgelehnt wird, was nicht erreichbar ist (fremd: Geschwister-Zweig) oder ungültig
+        baum = sh("git", "-C", REPO, "rev-parse", "main^{tree}").stdout.strip()
+        fremd = sh("git", "-C", REPO, "commit-tree", baum, "-p", start, "-m", "fremd").stdout.strip()
+        pruefe("gehört nicht zu diesem MR" in get(f"/mr/{mr}?commit={fremd}") and "ungültig" in get(f"/mr/{mr}?seit=xyz"),
+               "nicht erreichbarer Commit / ungültige sha abgelehnt")
+        s_ae = get(f"/mr/{mr}?commit={start}")
+        pruefe("außerhalb des Review-Bereichs" in s_ae and "nur lesen" in s_ae and "„Start" in s_ae,
+               "erreichbarer Commit außerhalb des Bereichs (main): nur lesen – „Start")
         # „direkt veröffentlichen“: anlegen, dann alle Entwürfe veröffentlichen (bulk_publish), Diskussionen gleich holen
         r = post("/api/abschliessen", dict(basis2, direkt=1))
         rv = json.loads(get(f"/api/review?mr={mr}&k={k}"))
@@ -1558,6 +1613,8 @@ def main():
             lokal_test()
         if "arbeitsstand" in teile:
             arbeitsstand_test()
+        if "commitcli" in teile:
+            commitcli_test()
         if "gemischt" in teile:
             gemischt_test("gitlab.example.com/gruppe/demo/1")
         if "plugin" in teile:

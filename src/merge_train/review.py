@@ -1051,17 +1051,21 @@ def abschluss_lauf(mr, direkt=False, urteil="kommentieren"):
 def ansicht_zuordnen(haupt, ansicht_seite, eintraege):
     """Kommentare/Hinweise (Zeilen im MR-Stand) in die Ansicht übertragen. Ändert die Einträge:
     datei/a/b/im_diff in Ansichts-Zeilen, „unter“ = Hinweistext, wenn sie unter dem Dateinamen stehen,
-    „lesen“ = nicht änderbar, „mr_b“/„mr_a“ = Zeile im MR-Stand. Rückgabe: Einträge in Dateien der Ansicht."""
+    „lesen“ = nicht änderbar, „mr_b“/„mr_a“ = Zeile im MR-Stand. Rückgabe: Einträge in Dateien der Ansicht.
+    Ein commit außerhalb des Review-Bereichs ordnet keine zu (Fäden gehören zum Bereich des Waggons): nur allgemeine."""
     ans = ansicht_seite["ansicht"]
     commit = ans["art"] == "commit"
+    ausserhalb = commit and ans.get("ausserhalb")
     zurueck = zurueck_diffs(ansicht_seite["ordner"], ans["bis"], haupt["refs"]["head_sha"],
-                            {x["path"] for x in eintraege if x.get("path")}) if commit else {}
+                            {x["path"] for x in eintraege if x.get("path")}) if commit and not ausserhalb else {}
     out = []
     for x in eintraege:
         x["mr_a"], x["mr_b"] = x.get("a"), x.get("b")
         x["lesen"] = commit
         if not x.get("path"):  # allgemein
             out.append(x); continue
+        if ausserhalb:
+            continue
         rueckweg = zurueck.get(x["path"])
         if rueckweg and rueckweg["status"] == "neu":
             continue  # Datei gab es nach dem Commit an diesem Pfad noch nicht

@@ -6,6 +6,7 @@ complete -c merge-train -n '__fish_is_first_arg' -l nur-datei -d 'nur die URL au
 complete -c merge-train -n '__fish_is_first_arg' -l mrs -d 'GitLab-MRs zum Review'
 complete -c merge-train -n '__fish_is_first_arg' -l stopp -d 'Server beenden (mit --beobachten: den dieses Repos)'
 complete -c merge-train -n '__fish_is_first_arg' -l beobachten -d 'Arbeitsverzeichnis live gegen HEAD bzw. --von beobachten'
+complete -c merge-train -n '__fish_is_first_arg' -l commit -d 'die Änderungen eines Commits öffnen (REV, Standard HEAD)'
 complete -c merge-train -l von -x -a '(git branch --format="%(refname:short)" 2>/dev/null)' -d 'mit --beobachten: Vergleichsstand'
 complete -c merge-train -s h -l help -d 'Hilfe anzeigen'
 

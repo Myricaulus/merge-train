@@ -46,8 +46,9 @@ TESTS = os.path.join(HIER, "tests")
 # [] = Einzeltests genügen. Teile setzen ggf. andere voraus (TEILE in test_gitlab.py).
 MODUL_TEILE = {
     "__init__": ["lokal"], "__main__": ["lokal"],
-    "abhaken": ["lokal"], "agent_cli": ["gitlab", "lokal", "arbeitsstand", "plugin"], "akte": ["plugin"], "ansichten": ["lokal"],
-    "beobachter": ["lokal"], "cli": ["lokal", "gitlab"], "diff_html": ["lokal"], "einstellungen": ["lokal", "gitlab", "plugin"],
+    "abhaken": ["lokal"], "agent_cli": ["gitlab", "lokal", "arbeitsstand", "plugin"], "akte": ["plugin"],
+    "ansichten": ["lokal", "commitcli"],
+    "beobachter": ["lokal"], "cli": ["lokal", "gitlab", "commitcli"], "diff_html": ["lokal"], "einstellungen": ["lokal", "gitlab", "plugin"],
     "frachtbrief": ["lokal", "plugin"],
     "gespraech": ["lokal", "arbeitsstand", "gitlab", "plugin"], "git": ["lokal", "arbeitsstand", "plugin"], "gitlab": ["gitlab", "gemischt"],
     "hinweise": ["gitlab"], "instanz": [], "md_diff": [], "plugins": ["plugin"], "prozess": ["lokal"],
@@ -57,7 +58,7 @@ MODUL_TEILE = {
     "zuhoerer": ["lokal", "horchen"],
     "zweig": ["lokal", "arbeitsstand", "gitlab", "gemischt"],
 }
-ALLE_TEILE = ["gitlab", "lokal", "horchen", "arbeitsstand", "gemischt", "plugin"]
+ALLE_TEILE = ["gitlab", "lokal", "horchen", "arbeitsstand", "commitcli", "gemischt", "plugin"]
 PLUGINS = os.path.join(SRC, "plugins")  # plugins/<name>/: eigene Tests in tests/test_*.py, auf Branch <name> nur dort ändern
 NICHTS = ("docs/", "skill/", "completions/", "perf/", "README.md", "AGENTS.md", "CLAUDE.md", "refactor.md", ".gitignore",
           "config.example.toml")

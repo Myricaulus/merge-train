@@ -75,6 +75,9 @@ merge-train gruppe/projekt!42
 merge-train --mrs               # MRs, bei denen ich Reviewer bin
 merge-train --stopp             # Server beenden (laufende Aktionen werden noch fertig)
 merge-train --beobachten [ordner] [--von REF]   # Arbeitsstand live, siehe „Beobachten“
+merge-train --commit [REV] [ordner]    # die Änderungen eines Commits öffnen (nur lesen; REV = was git rev-parse kennt,
+                                       #   Standard HEAD; auch wenn auf dem Branch nichts zu reviewen ist; --nur-datei
+                                       #   gibt nur die URL aus; Vertrag für Außere Aufrufer: docs/schnittstellen.md)
 merge-train agent pruefen tasks/PROJ-824-review-markers.json   # siehe docs/agent-hinweise.md
 merge-train agent pruefen tasks/PROJ-824-review-markers.json --seit   # Review-Update seit reviewed_commit
 merge-train agent zeigen  tasks/PROJ-824-review-markers.json
