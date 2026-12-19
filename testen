@@ -20,7 +20,8 @@ gleicht) trägt dessen Baum (Tree-ID) in .git/merge-train-getestet ein;
 derselbe Inhalt gilt dann als getestet, egal unter welchem Commit oder Branch.
 
 Auswahl:
-  • web/*.js|css, web.py, pruefen, biome.json, werkzeug/  → ./pruefen
+  • web/*.js|css, web.py, pruefen, biome.json, werkzeug/  → ./pruefen (werkzeug/*.py: auch die Einzeltest-Klassen,
+                                    die das Skript importieren – automatisch aus den Imports ermittelt, QR8)
   • Python in src/                → Bau nach tests/bau/ und Import aller Module (Smoke)
                                     + die Klassen von tests/test_einheiten.py, deren Module (samt allem, was diese aus
                                       src/ importieren) sich geändert haben – automatisch aus den Imports ermittelt
@@ -112,9 +113,20 @@ def modul_graph():
 
 
 def einheiten_klassen(module, huelle):
-    """Testklasse → Module aus src/, die sie (über Hilfsfunktionen der Testdatei und Imports in src/) erreicht."""
+    """Testklasse → Module aus src/ und werkzeug-Skripte, die sie (über Hilfsfunktionen der Testdatei und Imports)
+    erreicht."""
     baum = ast.parse(open(os.path.join(TESTS, "test_einheiten.py"), encoding="utf-8").read())
     namen = importe(baum, module)
+    pfad_von = {f[:-3]: "werkzeug/" + f for f in os.listdir(os.path.join(HIER, "werkzeug"))
+                if f.endswith(".py")} if os.path.isdir(os.path.join(HIER, "werkzeug")) else {}
+    for k in ast.walk(baum):  # Importe von werkzeug-Skripten zählen wie src-Module (QR8)
+        if isinstance(k, ast.Import):
+            for a in k.names:
+                if a.name in pfad_von:
+                    namen[a.asname or a.name] = pfad_von[a.name]
+        elif isinstance(k, ast.ImportFrom) and not k.level and k.module in pfad_von:
+            for a in k.names:
+                namen[a.asname or a.name] = pfad_von[k.module]
     oben = {k.name: k for k in baum.body if isinstance(k, (ast.FunctionDef, ast.ClassDef))}
     for k in baum.body:  # globale Werte wie DIFF = zerlegen(…) zählen mit
         if isinstance(k, ast.Assign):
@@ -153,12 +165,17 @@ def auswahl(pfade, voll):
         return True, True, "alle", list(ALLE_TEILE), plugins_mit_tests(), ["--voll"]
     pruefen = smoke = False
     plugin_tests = set()
-    geaenderte_module, klassen_alle, teile, gruende = set(), False, set(), []
+    geaenderte_module, geaenderte_werkzeuge, klassen_alle, teile, gruende = set(), set(), False, set(), []
     for p in pfade:
         if p.startswith(NICHTS) or (p.endswith(".md") and "/" not in p):
             continue
-        if p.startswith("src/merge_train/web/") or p in ("pruefen", "biome.json") or p.startswith("werkzeug/"):
+        if p.startswith("src/merge_train/web/") or p in ("pruefen", "biome.json"):
             pruefen = True
+            continue
+        if p.startswith("werkzeug/"):
+            pruefen = True
+            if p.endswith(".py"):
+                geaenderte_werkzeuge.add(p)  # die Einzeltest-Klassen, die das Skript importieren, laufen mit
             continue
         plugin = plugin_von(p)
         if plugin and p.endswith(".md"):
@@ -206,7 +223,9 @@ def auswahl(pfade, voll):
         klassen = "alle"
     else:
         alle = einheiten_klassen(module, huelle)
-        klassen = sorted(k for k, mods in alle.items() if mods is None or mods & geaenderte_module) if geaenderte_module else []
+        beruehrt = geaenderte_module | geaenderte_werkzeuge
+        klassen = sorted(k for k, mods in alle.items()
+                         if (mods and mods & beruehrt) or (mods is None and geaenderte_module)) if beruehrt else []
         if len(klassen) == len(alle):
             klassen = "alle"
     return (pruefen, smoke, klassen, [t for t in ALLE_TEILE if t in teile],

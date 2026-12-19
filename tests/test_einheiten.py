@@ -19,6 +19,7 @@ for _p in ("notify-send", "todo"):  # keine Desktop-Meldungen, keine todo-Eintr�
     open(f"{T}/bin/{_p}", "w").write("#!/bin/sh\nexit 1\n" if _p == "todo" else "#!/bin/sh\n"); os.chmod(f"{T}/bin/{_p}", 0o755)
 os.environ.update(PATH=f"{T}/bin:" + os.environ["PATH"], TODO_DIR=f"{T}/todo")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "werkzeug"))
 
 from merge_train.waggon import ARTEN, Fehler, KennungArt, Waggon
 from merge_train.git import branch_aktualisieren, branch_pushen, origin_voraus, stand_zu_gitlab, zerlegen
@@ -39,6 +40,7 @@ from merge_train.gespraech import gespraech_aktion
 from merge_train.server import Anfrage, bearbeiten
 from merge_train import review
 from merge_train import frachtbrief
+import app_pruefen, tot_finden  # noqa: E402  (QR8: Toter-Code-Prüfungen, laufen gegen einen Temp-Baum)
 
 
 def git(*a):
@@ -1850,6 +1852,73 @@ class Zugeklappt(unittest.TestCase):
         for n in (2, 5):
             h = dateien_html(dateien, [("a", "b")] * n)
             self.assertEqual(h.count('<details open class="datei'), n)
+
+
+class TotFindenTest(unittest.TestCase):
+    """QR8: Toter Code finden – künstlich Totes wird gefunden, Einstiegspunkte nicht; --diff meldet nur Berührtes."""
+
+    def baum(self, ort):
+        """Kleiner Baum: a.js stellt App.toter bereit (niemand liest es) und hat eine tote und eine lebende JS-Funktion;
+        modul.py eine tote und eine lebende Python-Funktion (tests/benutzer.py nutzt die lebende); plugins/eig einen
+        toten Helfer und einen @route-Einstiegspunkt (Routen-Tabelle)."""
+        def schreib(rel, text):
+            os.makedirs(os.path.dirname(os.path.join(ort, rel)), exist_ok=True)
+            open(os.path.join(ort, rel), "w", encoding="utf-8").write(text)
+        schreib("src/merge_train/web.py", 'JS_DATEIEN = ["a.js"]\nJS_START_DATEIEN = []\n')
+        schreib("src/merge_train/web/a.js",
+                "// Braucht von App: –\n// Stellt bereit: toter\nApp.toter = 42;\n"
+                "function toteJsFunktion() {}\n"
+                "function lebendeJsFunktion() { return 1; }\n"
+                "lebendeJsFunktion();\n")
+        schreib("src/merge_train/modul.py",
+                "def tote_python_funktion():\n    pass\n\n\ndef lebende_python_funktion():\n    pass\n")
+        schreib("src/merge_train/plugins/eig/__init__.py",
+                "def toter_plugin_helfer():\n    pass\n\n\n"
+                '@route("GET", "/eig")\ndef eigene_route(anfrage):\n    return None\n')
+        schreib("tests/benutzer.py", "from merge_train.modul import lebende_python_funktion\n")
+
+    def test_tote_definitionen_und_einstiegspunkte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.baum(tmp)
+            gefunden = {(rel, name) for rel, _z, name, _m in tot_finden.finden(tmp)}
+            self.assertIn(("src/merge_train/modul.py", "tote_python_funktion"), gefunden)
+            self.assertIn(("src/merge_train/plugins/eig/__init__.py", "toter_plugin_helfer"), gefunden)
+            self.assertNotIn(("src/merge_train/modul.py", "lebende_python_funktion"), gefunden)
+            self.assertNotIn(("src/merge_train/plugins/eig/__init__.py", "eigene_route"), gefunden)  # @route: Tabelle
+
+    def test_toter_app_name_und_js_funktion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.baum(tmp)
+            befunde, hinweise, _zahlen = app_pruefen.pruefe(tmp)
+            self.assertEqual(befunde, [])
+            texte = " ".join(m for _d, _n, m in hinweise)
+            self.assertIn("App.toter", texte)
+            self.assertIn("toteJsFunktion", texte)
+            self.assertNotIn("lebendeJsFunktion", texte)
+
+    def test_diff_nur_was_beruehrt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.baum(tmp)
+            g = lambda *a: subprocess.run(["git", "-C", tmp, "-c", "user.email=t@t", "-c", "user.name=t", *a],
+                                          capture_output=True, text=True, check=True)
+            g("init", "-q", "-b", "main"); g("add", "-A"); g("commit", "-qm", "A")
+            with open(f"{tmp}/src/merge_train/modul.py", "a", encoding="utf-8") as f:
+                f.write("\n\ndef neu_dazu():\n    pass\n")
+            g("add", "-A"); g("commit", "-qm", "B")
+            # B berührt nur modul.py: die tote Funktion darin wird gemeldet, die im unberührten Plugin-Ordner nicht;
+            # die JS-Funde gehören zu app_pruefen: a.js ist unberührt → kein Hinweis.
+            gefunden = {(rel, name) for rel, _z, name, _m in tot_finden.finden(tmp, diff="HEAD")}
+            self.assertIn(("src/merge_train/modul.py", "tote_python_funktion"), gefunden)
+            self.assertNotIn(("src/merge_train/plugins/eig/__init__.py", "toter_plugin_helfer"), gefunden)
+            self.assertEqual(app_pruefen.pruefe(tmp, diff="HEAD")[1], [])
+            # C berührt nur docs (nicht im Korpus): der Helfer ist weiter tot, aber sein Name steht in einer
+            # geänderten Zeile → über den Namen-Pfad gemeldet; modul.py ist in C unberührt → nicht gemeldet.
+            os.makedirs(f"{tmp}/docs")
+            open(f"{tmp}/docs/notiz.md", "w", encoding="utf-8").write("Vielleicht löschen: toter_plugin_helfer?\n")
+            g("add", "-A"); g("commit", "-qm", "C")
+            gefunden = {(rel, name) for rel, _z, name, _m in tot_finden.finden(tmp, diff="HEAD")}
+            self.assertIn(("src/merge_train/plugins/eig/__init__.py", "toter_plugin_helfer"), gefunden)
+            self.assertNotIn(("src/merge_train/modul.py", "tote_python_funktion"), gefunden)
 
 
 if __name__ == "__main__":

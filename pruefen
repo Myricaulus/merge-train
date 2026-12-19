@@ -10,7 +10,9 @@ nur über das globale App (app.js). Geprüft wird deshalb je Seite das Bündel, 
 der Server davor setzt; Fundstellen werden auf Datei:Zeile zurückgerechnet. Ohne biome im PATH: mit node nur die
 Syntax der Bündel (node --check), sonst Hinweis und Exit 0. Biome über node: `npm install -g @biomejs/biome`.
 
-Vorher (immer, auch ohne Biome): werkzeug/app_pruefen.py – App-Namen, Ladereihenfolge und Kopfkommentare der Dateien.
+Vorher (immer, auch ohne Biome): werkzeug/app_pruefen.py – App-Namen, Ladereihenfolge und Kopfkommentare der
+Dateien, dazu als Hinweis (Exit 0) ungelesene App-Namen und JS-Funktionen ohne zweite Erwähnung;
+werkzeug/tot_finden.py – Python-Definitionen, deren Name sonst nirgends vorkommt (--hinweis, Exit 0).
 """
 import json, os, re, shutil, subprocess, sys, tempfile
 
@@ -88,6 +90,14 @@ def syntax_mit_node():
 
 def main():
     app = subprocess.run([sys.executable, os.path.join(HIER, "werkzeug", "app_pruefen.py")])
+    # Toter Code (QR8): Hinweis, kein Exit 1, bis die Grundlast aus dem ersten Lauf abgearbeitet ist.
+    tot = subprocess.run([sys.executable, os.path.join(HIER, "werkzeug", "tot_finden.py"), "--hinweis"],
+                         capture_output=True, text=True)
+    if tot.stdout.strip():
+        print(tot.stdout.rstrip())
+    if tot.returncode:
+        print(tot.stderr.rstrip(), file=sys.stderr)
+        sys.exit(tot.returncode)
     if not shutil.which("biome"):
         if shutil.which("node"):
             sys.exit(syntax_mit_node() or app.returncode)

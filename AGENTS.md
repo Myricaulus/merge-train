@@ -75,6 +75,10 @@ Neues Modul in `src/merge_train/`: in `MODUL_TEILE` in `testen` eintragen. Die E
 aufrufen (`App` und `MR` sind Globale aus dem Bündel), sondern `./pruefen`. Den Server des Nutzers (Port 8771) nur mit
 `merge-train --stopp` beenden, eine eigene Instanz mit `merge-train --beobachten --stopp [ordner]`.
 
+Toter Code: `python3 werkzeug/tot_finden.py [--diff REV]` meldet Python-Definitionen, deren Name sonst nirgends
+vorkommt; `werkzeug/app_pruefen.py [--diff REV]` meldet ungelesene `App.x` und JS-Funktionen ohne zweite Erwähnung.
+In `./pruefen` sind solche Funde Hinweise (Exit 0), bis die Grundlast abgearbeitet ist. Einzeltests: `TotFindenTest`.
+
 ## Gespräch im lokalen Modus
 
 Der Nutzer stellt Fragen und Wünsche zum Code direkt in merge-train (siehe README, „Gespräch mit Claude“).

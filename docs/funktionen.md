@@ -273,6 +273,13 @@ Abgleich des Klons mit dem GitLab-Stand.
   Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`; der Flüssigkeits-Vergleich
   `perf/vergleich.py` (docs/performance.md, „Messskripte“): `tests/test_vergleich.py` – ein Busy-Loop in
   `diff.js` muss ⚠ bei load und Exit 1 bringen, nur mit `--voll` wie `tests/test_ui.py`.
+- Toter Code (QR8): `werkzeug/tot_finden.py` meldet Python-Definitionen in src/merge_train, deren Name sonst
+  nirgends vorkommt (Korpus: src/, tests/, testen, bauen; Einstiegspunkte ausgenommen – Dunder, `@route`,
+  Stdlib-Methoden – jede Ausnahme mit Grund). `werkzeug/app_pruefen.py` meldet ungelesene `App.x` und
+  JS-Funktionen, die in ihrer Datei nie wieder erwähnt werden. `--diff REV` filtert beide auf Dateien/Namen,
+  die der Commit berührt; in `./pruefen` sind Toter-Code-Funde Hinweise (Exit 0, `TOT_HINT`), bis die
+  Grundlast abgearbeitet ist. `testen` zieht Änderungen an `werkzeug/*.py` zu den Einzeltest-Klassen dazu,
+  die das Skript importieren (`TotFindenTest` in `tests/test_einheiten.py`).
 - Hänger: `Pipe.FRIST` (CDP-Aufruf ohne Antwort, `perf/cdp_messung.py`) und `TEIL_FRIST` je UI-Teil (`MT_UI_FRIST`)
   werden ein ✗ mit Stack; `tests/test_ui.py` meldet „▶ fall:teil“ vor und „✓ fall:teil (n s)“ nach jedem Teil und
   schreibt die Dauern nach `.git/merge-train-ui-dauer`, `./testen --liste` zeigt sie.
