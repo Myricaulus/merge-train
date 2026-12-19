@@ -744,8 +744,9 @@ def teil_bewegung(b, f):
     sofort um, ohne html.schwenkt. Das Umschalten in der Tafel wirkt sofort, ohne den Site neu zu laden. QR6: die
     Klasse steht vor dem ersten Malen – ein Inline-Skript im <head> (web.py: RUHIG_SKRIPT) setzt sie, nicht das
     Bündel am Ende des Body."""
-    if not b.js("!!document.getElementById('schild')"):
-        return  # kein Abstellgleis-Schild hier: es gibt nichts zu schwenken
+    # Kein Vor-Check auf #schild: er lief früher auf der Seite vom letzten Teil (oder about:blank) und machte
+    # den Teil zu jedem ersten Lauf zum leeren ✓. gleisansicht.js:24 legt #schild auf jeder Seite mit .szene an,
+    # und fehlt es doch, scheitert der Klick unten laut.
     # QR6: der Beobachter läuft im neuen Dokument vor allen Seiten-Skripten und merkt sich, ob der Body noch
     # nicht da war, als die Klasse kam – dann kam sie aus dem Kopf, nicht aus dem Bündel. Er beobachtet das
     # Dokument selbst (das gibt es schon, wenn dieses Skript läuft; das <html>-Element noch nicht).
