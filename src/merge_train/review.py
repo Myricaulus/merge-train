@@ -5,7 +5,7 @@ from .einstellungen import KONF, jetzt
 from .git import ANLASS, anlass, branch_auschecken, git, inhalt, worktree_mit, zerlegen
 from .syntax import darstellen, zeilen_tokens
 from .zeilen import alt_zeile, diff_enden, im_diff, kontext_zeile, zeile_ungefaehr, zeile_vorwaerts, zurueck_diffs
-from .diff_html import datei_tabelle
+from .diff_html import datei_tabelle, md_vorschau
 from .akte import (akte_bearbeiten, akte_datei, akte_lesen, aktion_ausfuehren, ausstehend, datei_index, diskussion_abgehakt,
     diskussion_stand, hinweis_stand, in_gitlab, kommentar_stand,
     diskussionen_stand, eintrag_entfernen, kommentar_anhaengen, notizen_von_anderen,
@@ -254,7 +254,7 @@ def datei_nachladen(struktur, i):
         return {"ok": False, "text": "Diff nicht gefunden"}
     alt = inhalt(struktur["ordner"], von, d["alt"]) or "" if d["status"] != "neu" else ""
     neu = inhalt(struktur["ordner"], bis, d["neu"]) or "" if d["status"] != "gelöscht" else ""
-    return {"ok": True, "html": datei_tabelle(d, alt, neu, luecken=True)}
+    return {"ok": True, "html": datei_tabelle(d, alt, neu, luecken=True) + md_vorschau(d, alt, neu)}
 
 
 _TOKENS = {}

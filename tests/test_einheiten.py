@@ -7,7 +7,7 @@ Für Zeilen-Arithmetik, Diff-Zerlegung und see_also legt der Test ein kleines Gi
 im Temp-Ordner (XDG_DATA_HOME), GitLab ersetzt ein Fake für review.glab.
 """
 from pathlib import Path
-import contextlib, glob, io, os, subprocess, sys, tempfile, threading, unittest, urllib.parse
+import contextlib, glob, io, os, re, subprocess, sys, tempfile, threading, unittest, urllib.parse
 
 T = tempfile.mkdtemp(prefix="merge-train-einheiten-")
 open(f"{T}/leer.toml", "w").write(f'projekte = "{T}/projekte"\n')  # nie ~/Projects des Nutzers durchsuchen
@@ -22,6 +22,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from merge_train.waggon import ARTEN, Fehler, KennungArt, Waggon
 from merge_train.git import branch_aktualisieren, branch_pushen, origin_voraus, stand_zu_gitlab, zerlegen
+from merge_train.diff_html import md_vorschau
+from merge_train.md_diff import ZU_GROSS, md_diff_html, md_rendern
+from merge_train.syntax import PYGMENTS
 from merge_train.zeilen import (alt_zeile, bereich_anfang_vorwaerts, bereich_vorwaerts, im_diff, kontext_zeile, paare_und_hunks, zeile_vorwaerts,
                                 zurueck_diffs)
 from merge_train.akte import ausstehend, ist_sent, ist_staged, kommentar_status
@@ -1680,6 +1683,128 @@ class KlonSuchenTest(unittest.TestCase):
             self.assertIn(os.path.realpath(f"{d}/metrics-client"), git.repo_klone("gruppe/metrics-client"))
         finally:
             KONF["klon_ordner"] = alt
+
+
+class TestMdDiff(unittest.TestCase):
+    """Rich-Diff für Markdown (RD1): md_diff_html vergleicht erst den Quelltext (Blöcke, dann Wörter) und rendert
+    erst danach – gelöschter Text rot durchgestrichen, neuer Text grün unterlegt. A1–A10 der Abnahmetests; die
+    Vergleiche sind auf Teilstrings/Struktur, nicht auf das ganze HTML."""
+
+    @staticmethod
+    def privatbereich(h):
+        return any("\ue000" <= c <= "\ue003" for c in h)
+
+    def test_a1_wort_geaendert(self):
+        h = md_diff_html("Der Hund schläft.\n", "Der Kater schläft.\n")
+        self.assertEqual(h.count("<p"), 1)
+        self.assertIn('<del class="md">Hund</del>', h)
+        self.assertIn('<ins class="md">Kater</ins>', h)
+        self.assertIn("Der ", h.split("<del")[0])  # „Der“ steht außerhalb von del/ins …
+        self.assertIn(" schläft.", h.split("</ins>")[1])  # … und „schläft.“ auch
+
+    def test_a2_absatz_neu(self):
+        h = md_diff_html("# T\n\nA\n", "# T\n\nA\n\nB\n")
+        self.assertIn('<div class="md-dazu"', h)
+        self.assertIn("<p>B</p>", h)
+        self.assertIn("<h1", h)
+        self.assertNotIn("<del", h)  # Überschrift und A ohne Markierung
+        self.assertNotIn("<ins", h)
+
+    def test_a3_absatz_geloescht(self):
+        h = md_diff_html("# T\n\nA\n\nB\n", "# T\n\nA\n")
+        self.assertIn('<div class="md-weg"', h)
+        self.assertIn("<p>B</p>", h)
+        self.assertNotIn("md-dazu", h)
+
+    def test_a4_formatierung_im_geaenderten_satz_bleibt(self):
+        # Die Illustration des AC (<strong> umschließt <ins>sehr</ins> und wichtig) wäre nur mit Worttokenisierung
+        # über Interpunktion erreichbar – die bricht A5 (das href würde „ab.md“). Gemischt wird über \S+|\s+,
+        # darum trägt hier del/ins das gerenderte <strong> je Fassung: die Invarianten gelten trotzdem.
+        h = md_diff_html("Das ist **wichtig** hier.\n", "Das ist **sehr wichtig** hier.\n")
+        self.assertNotIn("**", h)  # keine rohen Marker
+        self.assertFalse(self.privatbereich(h))  # keine Privatbereich-Zeichen
+        self.assertIn("<strong>", h)  # die Formatierung bleibt
+        self.assertIn("<del", h)
+        self.assertIn("<ins", h)
+
+    def test_a5_link_ziel_geaendert(self):
+        h = md_diff_html("[Doku](a.md)\n", "[Doku](b.md)\n")
+        self.assertIn('href="b.md"', h)
+        self.assertNotIn("%EE%80", h)  # keine Marker in Attributen (auch nicht prozentkodiert)
+        self.assertFalse(self.privatbereich(h))
+        self.assertTrue("<del" in h or "md-weg" in h)  # die Änderung ist sichtbar
+
+    def test_a6_rohes_html_bleibt_text(self):
+        h = md_diff_html("x\n", "x\n\n<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n")
+        self.assertNotIn("<script", h)
+        self.assertNotIn("<img", h)
+        self.assertIn("&lt;script&gt;", h)
+
+    def test_a7_gefaehrlicher_link(self):
+        h = md_diff_html("x\n", "[x](javascript:alert(1))\n")
+        self.assertNotIn('href="javascript:', h)
+
+    def test_a8_bild_wird_als_link_gezeigt(self):
+        h = md_diff_html("x\n", "![Logo](https://example.org/a.png)\n")
+        self.assertNotIn("<img", h)  # weder extern (Tracking) noch relativ geladen
+        self.assertIn("🖼 Logo", h)
+
+    def test_a9_codeblock_mit_sprache(self):
+        h = md_diff_html("```python\nx = 1\n```\n", "```python\nx = 2\n```\n")
+        self.assertIn("<pre", h)
+        self.assertFalse(self.privatbereich(h))  # im Code zeilenweise markiert, nie über die Zeichen
+        ins, weg = re.search(r"<ins>(.*?)</ins>", h, re.S), re.search(r"<del>(.*?)</del>", h, re.S)
+        self.assertTrue(ins and "2" in re.sub(r"<[^>]+>", "", ins.group(1)))
+        self.assertTrue(weg and "1" in re.sub(r"<[^>]+>", "", weg.group(1)))
+        if PYGMENTS:
+            self.assertRegex(h, r'<span class="[a-z]+">')  # Syntaxklassen aus syntax.py
+
+    def test_a10_tabelle_und_liste(self):
+        h = md_diff_html("T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", "T\n\n| a | b |\n|---|---|\n| 1 | 3 |\n")
+        self.assertEqual(h.count("<table"), 1)  # nicht verdoppelt
+        self.assertIn("<del", h)
+        self.assertIn("<ins", h)
+        h = md_diff_html("- a\n- b\n", "- a\n- c\n")
+        self.assertEqual(h.count("<ul"), 1)
+        self.assertIn("<del", h)
+        self.assertIn("<ins", h)
+        # data-a/data-b: erste Zeile des Blocks (hier Zeile 5), 1-basiert
+        h = md_diff_html("a\nb\nc\nd\n# Ü\n", "a\nb\nc\nd\n# Ü ergänzt\n")
+        self.assertIn('data-a="5"', h)
+        self.assertIn('data-b="5"', h)
+
+    def test_replace_mit_einzelnem_block(self):
+        """Ein Replace-Lauf mit ungleicher Länge (hier: zwei alte Blöcke gegen einen neuen): der einzelne Block
+        trägt seinen eigenen Rahmen – gelöschter rot (md-weg), neuer grün (md-dazu), nicht umgekehrt."""
+        h = md_diff_html("Eins\n\nZwo\n", "Eins ergänzt\n")
+        self.assertIn('<div class="md-weg"', h)
+        self.assertIn("<p>Zwo</p>", h)
+        self.assertNotIn("md-dazu", h)
+        h = md_diff_html("Eins\n", "Eins ergänzt\n\nZwo\n")
+        self.assertIn('<div class="md-dazu"', h)
+        self.assertIn("<p>Zwo</p>", h)
+        self.assertNotIn("md-weg", h)
+
+    def test_md_rendern(self):
+        self.assertIn("<h1", md_rendern("# x\n"))
+        self.assertEqual(md_rendern(""), "")
+
+    def test_vorschau_von_neu_geloescht_zu_gross(self):
+        """diff_html.md_vorschau: neue Datei ganz ohne Markierung (grüner Rand kommt aus dem CSS), gelöschte ganz
+        alte Fassung, Datei über ZU_GROSS nur mit Hinweis (der Quelltext ist dann vorgewählt)."""
+        d = {"binaer": False, "hunks": [{"z": []}], "status": "neu", "alt": "", "neu": "doku.md"}
+        h = md_vorschau(d, "", "# Hey\n")
+        self.assertIn("md-vorschau md-neu", h)
+        self.assertIn("<h1", h)
+        self.assertNotIn("md-dazu", h)
+        d = {"binaer": False, "hunks": [{"z": []}], "status": "gelöscht", "alt": "doku.md", "neu": "doku.md"}
+        h = md_vorschau(d, "# Hey\n", "")
+        self.assertIn("md-geloescht", h)
+        self.assertIn("<h1", h)
+        d = {"binaer": False, "hunks": [{"z": []}], "status": "geändert", "alt": "doku.md", "neu": "doku.md"}
+        h = md_vorschau(d, "x" * (ZU_GROSS + 1), "x" * (ZU_GROSS + 1))
+        self.assertIn("md-zu-gross", h)
+        self.assertIn("zu groß für die Vorschau", h)
 
 
 if __name__ == "__main__":

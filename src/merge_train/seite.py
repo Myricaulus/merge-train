@@ -93,7 +93,8 @@ def mr_html(w, mr, meta, bereit_knopf, dateien, commits, texte, struktur):
     klick = ("nur lesen" if lesen else "Klick auf Zeilennummer (rechts): Kommentar" if ans
              else "Klick auf Zeilennummer: Kommentar")
     hilfe = (f'<div class="hilfe">{klick}<br><kbd>n</kbd> nächster MR · '
-             '<kbd>←</kbd>/<kbd>→</kbd> Datei<br><kbd>i</kbd> inline · <kbd>z</kbd> zu/auf · <kbd>c</kbd> Commits</div>')
+             '<kbd>←</kbd>/<kbd>→</kbd> Datei<br><kbd>i</kbd> inline · <kbd>m</kbd> Vorschau · <kbd>z</kbd> zu/auf · '
+             '<kbd>c</kbd> Commits</div>')
     ah = ansicht_html(w.url, "ganzer MR", ans) if ans else ""
     abw = stand_html(struktur["ordner"], w.branch, meta, struktur["refs"].get("commit_sha") or head)
     titel = f'{mr.projekt}!{mr.iid}'
@@ -316,7 +317,8 @@ def branch_html(w, projekt, kopf, dateien, commits, texte, struktur):
     klick = "nur lesen" if lesen else "Klick auf Zeilennummer: Frage/Kommentar an Claude"
     fertig_kbd = "<kbd>Enter</kbd> fertig · " if kopf["fertig"] else ""
     hilfe = (f'<div class="hilfe">{klick}<br>{fertig_kbd}<kbd>n</kbd> nächstes Projekt<br>'
-             '<kbd>←</kbd>/<kbd>→</kbd> Datei · <kbd>i</kbd> inline<br><kbd>z</kbd> zu/auf · <kbd>c</kbd> Commits</div>')
+             '<kbd>←</kbd>/<kbd>→</kbd> Datei · <kbd>i</kbd> inline · <kbd>m</kbd> Vorschau<br>'
+             '<kbd>z</kbd> zu/auf · <kbd>c</kbd> Commits</div>')
     ah = ansicht_html(w.url, "ganzer Branch", ans) if ans else ""
     mr_knopf = ('<button id="mrerstellen" title="Merge-Request in GitLab für diesen Branch anlegen – fragt vorher nach '
                 'Ziel-Branch und Titel; gibt es schon einen, wird er übernommen">MR erstellen</button>'

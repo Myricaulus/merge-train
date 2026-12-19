@@ -17,17 +17,31 @@ SHEBANG = {"python": "python", "bash": "bash", "sh": "bash", "zsh": "bash", "das
            "fish": "fish", "node": "javascript", "perl": "perl", "ruby": "ruby", "lua": "lua",
            "php": "php", "awk": "awk", "gawk": "awk", "pwsh": "powershell"}
 
+AEHNLICH = 0.5  # Schwelle, ab der zwei Fassungen als ähnlich gelten und zeilen- bzw. wortweise verglichen werden
+
 
 _LEXER = {}
 
 
-def lexer_fuer(pfad, text=None):
-    """Lexer nach Dateiname, ohne passende Endung nach der Shebang-Zeile.
-    Je Endung gemerkt: die Suche über alle Pygments-Plugins kostet sonst ~6 ms pro Datei."""
+def lexer_fuer(pfad, text=None, sprache=None):
+    """Lexer nach Dateiname, ohne passende Endung nach der Shebang-Zeile; oder nach Sprachname
+    (sprache, für Codeblöcke in der Markdown-Vorschau). Je Endung bzw. Sprache gemerkt: die Suche über alle
+    Pygments-Plugins kostet sonst ~6 ms pro Datei."""
     if not PYGMENTS:
         return None
-    ext = os.path.splitext(pfad)[1].lower()
     kw = dict(stripnl=False, ensurenl=False)
+    if sprache:
+        schl = "sprache:" + sprache.lower()
+        if schl in _LEXER:
+            return _LEXER[schl]
+        try:
+            _LEXER[schl] = get_lexer_by_name(sprache, **kw)
+        except ClassNotFound:
+            _LEXER[schl] = None
+        return _LEXER[schl]
+    if not pfad:
+        return None
+    ext = os.path.splitext(pfad)[1].lower()
     schl = ext if ext else os.path.basename(pfad).lower()  # Makefile, Dockerfile …
     if schl in _LEXER and _LEXER[schl] is not None:
         return _LEXER[schl]
@@ -81,12 +95,12 @@ def _klasse(tt):
 _VORAB = {}
 
 
-def zeilen_tokens(text, pfad):
+def zeilen_tokens(text, pfad, sprache=None):
     """Ganze Datei lexen (damit mehrzeilige Kommentare/Strings stimmen),
-    Ergebnis: Liste je Zeile von (klasse, text)."""
+    Ergebnis: Liste je Zeile von (klasse, text). Ohne Dateiname, aber mit sprache: Codeblock nach Sprachname."""
     if text is not None and (pfad, text) in _VORAB:
         return _VORAB.pop((pfad, text))
-    lx = lexer_fuer(pfad, text)
+    lx = lexer_fuer(pfad, text, sprache=sprache)
     if lx is None or text is None or len(text) > 2_000_000:
         return None
     zeilen, akt = [], []
@@ -123,12 +137,18 @@ def darstellen(toks, roh, bereiche, tag):
     return "".join(out)
 
 
+def zeilen_paare(weg, dazu):
+    """Geänderte Zeilen zuordnen: das k-te gelöschte mit dem k-ten neuen (None, wo nichts passt)."""
+    for k in range(max(len(weg), len(dazu))):
+        yield (weg[k] if k < len(weg) else None, dazu[k] if k < len(dazu) else None)
+
+
 def intraline(a, b):
     """Geänderte Bereiche in a und b, nur wenn sich die Zeilen ähneln."""
     if len(a) + len(b) > 4000:
         return [], []
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
-    if sm.ratio() < 0.5:
+    if sm.ratio() < AEHNLICH:
         return [], []
     ra, rb = [], []
     for op, i1, i2, j1, j2 in sm.get_opcodes():

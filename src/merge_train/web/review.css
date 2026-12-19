@@ -201,3 +201,30 @@ dialog.prompt-dialog{width:min(900px,calc(100vw - 32px));max-height:85vh;overflo
 #frachtbrief:not(:empty){padding:10px 16px 0} .frachtbrief{margin:6px 0;padding:6px 10px;border-left:4px solid var(--tf)} .frachtbrief .badge{margin-left:6px}
 .frachtbrief pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px ui-monospace,monospace;max-height:12em;overflow:auto}
 .frachtbrief.leer{border-left-color:var(--tc);color:var(--muted)}
+/* Markdown-Vorschau (md_diff.py in datei_html): gerendertes Dokument neben dem Quelltext-Diff, lesbar wie ein
+   Dokument (max. ~80 Zeichen). del.md rot durchgestrichen, ins.md grün unterlegt, .md-dazu/.md-weg mit Balken und
+   leichtem Hintergrund in denselben Farben wie .dazu/.weg und del/ins des Diffs (Variablen aus basis.css). */
+.md-vorschau{max-width:80ch;margin:8px 0 4px;padding:4px 16px;line-height:1.6;overflow-wrap:anywhere}
+.md-vorschau :is(h1,h2,h3,h4,h5,h6){margin:16px 0 8px;line-height:1.3}
+.md-vorschau p,.md-vorschau ul,.md-vorschau ol,.md-vorschau blockquote,.md-vorschau table,.md-vorschau pre,.md-vorschau hr{margin:8px 0}
+.md-vorschau a{text-decoration:underline}
+.md-vorschau :not(pre)>code{background:var(--kopf);padding:1px 4px;border-radius:4px}
+.md-vorschau pre{background:var(--kopf);border:1px solid var(--rand);border-radius:6px;padding:8px 10px;overflow:auto}
+.md-vorschau pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+.md-vorschau table{width:auto;table-layout:auto;border-collapse:collapse}
+.md-vorschau th,.md-vorschau td{border:1px solid var(--rand);padding:2px 8px}
+.md-vorschau blockquote{margin-left:0;padding:2px 12px;border-left:3px solid var(--rand);color:var(--muted)}
+del.md{color:var(--m);text-decoration:line-through}
+.md-dazu,.md-weg{margin:8px 0;padding:2px 10px;border-radius:0 6px 6px 0}
+.md-dazu{border-left:3px solid var(--p);background:var(--dazu)}
+.md-weg{border-left:3px solid var(--m);background:var(--weg)}
+.md-neu{border-left:3px solid var(--p);padding-left:14px} /* ganze neue Datei: dünner grüner Rand */
+.md-geloescht{border-left:3px solid var(--m);padding-left:14px} /* ganze gelöschte Datei: dünner roter Rand */
+.md-luecke{margin:8px 0;color:var(--muted)} .md-luecke>summary{cursor:pointer}
+.md-zu-gross{color:var(--muted);font-style:italic}
+/* Ansicht je Datei: in der Vorschau (Standard) bleiben die Tabellen versteckt, in md-quelltext die Vorschau. Nur
+   im main – im Popup (geliehene Datei) bleibt der Diff immer sichtbar. Höhere Specificity als die inline-Regeln
+   aus basis.css: im Vorschau-Modus stört „i“ nichts, im Quelltext gelten sie wie sonst. */
+main .datei.md:not(.md-quelltext) .sbs,main .datei.md:not(.md-quelltext) .inl{display:none}
+main .datei.md.md-quelltext .md-vorschau{display:none}
+#popup .md-vorschau{display:none}

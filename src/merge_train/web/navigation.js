@@ -1,8 +1,8 @@
-// Diff-Seiten: Dateien des Diffs und ihre Liste – markieren beim Scrollen, Tasten j/k (Datei), i (inline), z (alle
-// zu/auf), c (Commits), Inline-Tabellen aus den Tabellen nebeneinander bauen, Filter der Liste (abgehakt, Endungen),
-// Einrichtung je Datei (jedeDatei). Braucht von App: el, waggon, zeichnen (review.js, später geladen). Stellt bereit:
-// dateien, dateiLinks, kopfhoeheSetzen, jedeDatei, dateiEinrichten, dateienNeu, dateiFesthalten, dateienFiltern,
-// dateiBegonnen, naechsteOffene.
+// Diff-Seiten: Dateien des Diffs und ihre Liste – markieren beim Scrollen, Tasten j/k (Datei), i (inline), m
+// (Markdown-Vorschau/Quelltext), z (alle zu/auf), c (Commits), Inline-Tabellen aus den Tabellen nebeneinander bauen,
+// Filter der Liste (abgehakt, Endungen), Einrichtung je Datei (jedeDatei). Braucht von App: el, waggon, zeichnen
+// (review.js, später geladen). Stellt bereit: dateien, dateiLinks, kopfhoeheSetzen, jedeDatei, dateiEinrichten,
+// dateienNeu, dateiFesthalten, dateienFiltern, dateiBegonnen, naechsteOffene, mdQuelltext.
 (() => {
   // die Dateien des Diffs (<details class="datei">) und ihre Links in der Liste links. Andere Skripte halten dieselben
   // Arrays: ein neuer Diff ersetzt nur ihren Inhalt (dateienNeu)
@@ -97,6 +97,8 @@
         localStorage.inline = document.body.classList.contains('inline') ? 1 : '';
       } catch (_) {}
       App.zeichnen?.(); // offene Eingabefelder wandern in die sichtbare Tabelle
+    } else if (e.key === 'm') {
+      mdUmschalten(); // Markdown-Vorschau ↔ Quelltext, für alle Markdown-Dateien
     } else if (e.key === 'z') {
       const zu = dateien.some(d => d.open);
       dateien.forEach(d => (d.open = !zu));
@@ -175,6 +177,54 @@
     if (localStorage.inline) document.body.classList.add('inline');
   } catch (_) {}
   jedeDatei(inlineBauen); // zuerst: die Einrichtungen danach sehen beide Tabellen
+
+  // ---- Markdown-Vorschau (md_diff auf dem Server): je Markdown-Datei eine gerenderte Ansicht (.md-vorschau)
+  // neben dem Quelltext-Diff; sichtbar ist je nach Klasse md-quelltext am <details> entweder Tabelle oder Vorschau
+  // (CSS in review.css). Standard ist die Vorschau; die Wahl gilt für alle Markdown-Dateien der Seite und liegt in
+  // localStorage.mdVorschau ('1' = Vorschau, '0' = Quelltext – wie localStorage.inline). Taste m und der Knopf
+  // .md-umschalter im Kopf schalten um. Zu große Dateien (md-zu-gross) hat der Server auf Quelltext vorgewählt:
+  // beim Einrichten wird ihnen die gemerkte Wahl nicht angetan, umgeschaltet wird ihnen nur von Hand.
+  function mdVorschauAn() {
+    try {
+      return localStorage.mdVorschau !== '0';
+    } catch (_) {
+      return true;
+    }
+  }
+  function mdKnopfSetzen(d) {
+    const k = d.querySelector('.md-umschalter');
+    if (k) k.textContent = d.classList.contains('md-quelltext') ? '📄 Vorschau' : '⌨ Quelltext';
+  }
+  function mdAnwenden(vorschau) {
+    dateien.forEach(d => {
+      if (d.classList.contains('md')) {
+        d.classList.toggle('md-quelltext', !vorschau);
+        mdKnopfSetzen(d);
+      }
+    });
+  }
+  /** Alle Markdown-Dateien umschalten (Taste m, Knopf .md-umschalter): Vorschau ↔ Quelltext, die Wahl merken */
+  function mdUmschalten() {
+    const vorschau = !mdVorschauAn();
+    try {
+      localStorage.mdVorschau = vorschau ? '1' : '0';
+    } catch (_) {}
+    mdAnwenden(vorschau);
+  }
+  jedeDatei(d => {
+    // beim Laden und nach Tausch/Nachladen: die gemerkte Wahl anwenden – so bleibt sie auch beim Tausch erhalten
+    if (d.classList.contains('md') && !d.querySelector('.md-zu-gross')) {
+      d.classList.toggle('md-quelltext', !mdVorschauAn());
+      mdKnopfSetzen(d);
+    }
+  });
+  document.querySelector('main').addEventListener('click', e => {
+    const k = e.target.closest('button.md-umschalter');
+    if (k) {
+      e.preventDefault(); // sonst klappt der <details> im Kopf mit zu/auf
+      mdUmschalten();
+    }
+  });
 
   // ---- Filter der Dateiliste: abgehakte Dateien und Endungen ausblenden (in der Liste und im Diff), je Waggon im
   // Browser gemerkt. Im Titel der Liste: Häkchen „abgehakte“ (oft gebraucht, daher außen) und das Klappmenü „Filter ▾“
@@ -326,5 +376,13 @@
     while (dateien[k] && /\b(ausgefiltert|abgehakt)\b/.test(dateien[k].className)) k++;
     if (dateien[k]) zuDatei(k);
     else if (!d.classList.contains('ausgefiltert')) d.scrollIntoView({block: 'start'});
+  };
+  /** Eine Markdown-Datei auf Quelltext stellen (Faden-Sprung: zeileZeigen in diff.js) – der Faden hängt am
+   *  Quelltext, die Vorschau ist nur zum Lesen. Die gemerkte Wahl (localStorage) bleibt, was diese Datei angeht. */
+  App.mdQuelltext = d => {
+    if (d && d.classList.contains('md')) {
+      d.classList.add('md-quelltext');
+      mdKnopfSetzen(d);
+    }
   };
 })();

@@ -1,6 +1,8 @@
-"""HTML eines Datei-Diffs: Tabelle mit Hunks, Lücken zum Aufklappen, große Dateien erst auf Wunsch."""
+"""HTML eines Datei-Diffs: Tabelle mit Hunks, Lücken zum Aufklappen, große Dateien erst auf Wunsch;
+Markdown-Dateien bekommen zusätzlich eine gerenderte Vorschau (md_diff)."""
 import hashlib, html, re
-from .syntax import darstellen, intraline, zeilen_tokens
+from .md_diff import MARKDOWN, ZU_GROSS, ist_markdown, md_diff_html, md_rendern
+from .syntax import darstellen, intraline, zeilen_paare, zeilen_tokens
 
 def hunk_zeilen(h, ta_tok, tb_tok):
     """Zeilen paaren: (typ, nr_a, html_a, nr_b, html_b)."""
@@ -17,9 +19,7 @@ def hunk_zeilen(h, ta_tok, tb_tok):
         weg, dazu = [], []
         while i < len(z) and z[i][0] == "-": weg.append(z[i][1]); i += 1
         while i < len(z) and z[i][0] == "+": dazu.append(z[i][1]); i += 1
-        for k in range(max(len(weg), len(dazu))):
-            ta = weg[k] if k < len(weg) else None
-            tb = dazu[k] if k < len(dazu) else None
+        for ta, tb in zeilen_paare(weg, dazu):
             ba, bb = intraline(ta, tb) if ta is not None and tb is not None else ([], [])
             ha = darstellen(tok(ta_tok, a), ta, ba, "del") if ta is not None else None
             hb = darstellen(tok(tb_tok, b), tb, bb, "ins") if tb is not None else None
@@ -112,16 +112,47 @@ def datei_schluessel(d):
     return hashlib.sha1("\0".join((d["alt"], d["neu"], d["status"], d.get("fassung", ""))).encode()).hexdigest()[:16]
 
 
+def md_datei(d):
+    """Markdown-Datei mit Inhalten: bekommt die Vorschau-Klassen und den Umschalter. Ohne markdown_it (MARKDOWN
+    false, wie PYGMENTS in syntax.py) nie: dann gibt es keine Vorschau und keinen Umschalter, alles läuft wie heute."""
+    return MARKDOWN and not d["binaer"] and bool(d["hunks"]) and ist_markdown(d["neu"])
+
+
+def md_zu_gross(alt_text, neu_text):
+    """Größer als ZU_GROSS Zeichen: keine Vorschau, nur Hinweis – der Quelltext ist dann vorgewählt."""
+    return max(len(alt_text or ""), len(neu_text or "")) > ZU_GROSS
+
+
+def md_vorschau(d, alt_text, neu_text):
+    """Der Vorschau-Block einer Markdown-Datei ("" ohne Vorschau): gerendertes Dokument, gelöschter Text rot
+    durchgestrichen, neuer Text grün unterlegt. Ganz neue Dateien: ganze Fassung mit dünnem grünem Rand, gelöschte:
+    ganze alte Fassung mit dünnem rotem; zu große Dateien: nur der Hinweis."""
+    if not md_datei(d):
+        return ""
+    if md_zu_gross(alt_text, neu_text):
+        return '<div class="md-vorschau md-zu-gross">zu groß für die Vorschau</div>'
+    if d["status"] == "neu":
+        return f'<div class="md-vorschau md-neu">{md_rendern(neu_text)}</div>'
+    if d["status"] == "gelöscht":
+        return f'<div class="md-vorschau md-geloescht">{md_rendern(alt_text)}</div>'
+    return f'<div class="md-vorschau">{md_diff_html(alt_text, neu_text)}</div>'
+
+
 def datei_html(n, d, alt_text, neu_text, luecken=False, spaeter=None):
     name = d["neu"] if d["alt"] == d["neu"] else f'{d["alt"]} → {d["neu"]}'
+    md = md_datei(d)
+    gross = md and md_zu_gross(alt_text, neu_text)
+    schalter = (f' <button class="md-umschalter" title="Vorschau und Quelltext umschalten (Taste m)">'
+                f'{"📄 Vorschau" if gross else "⌨ Quelltext"}</button>') if md else ""
     kopf = (f'<summary><span class="st st-{d["status"]}">{d["status"]}</span> '
             f'<b>{html.escape(name)}</b> <span class="p">+{d["plus"]}</span> '
-            f'<span class="m">−{d["minus"]}</span></summary>')
+            f'<span class="m">−{d["minus"]}</span>{schalter}</summary>')
     # content-visibility (CSS): nur sichtbare Dateien werden gerendert; geschätzte Höhe hält Scrollbalken/Sprünge stabil
     hoehe = 40 if spaeter or not d["hunks"] else 40 + 21 * (sum(len(h["z"]) for h in d["hunks"]) + 2 * len(d["hunks"]))
-    auf = (f'<details open class="datei" id="d{n}" data-pfad="{html.escape(d["neu"])}" '
+    klassen = "datei" + (" md" if md else "") + (" md-quelltext" if gross else "")
+    auf = (f'<details open class="{klassen}" id="d{n}" data-pfad="{html.escape(d["neu"])}" '
            f'data-schluessel="{datei_schluessel(d)}" style="contain-intrinsic-size:auto {hoehe}px">{kopf}')
     if spaeter:
         return (f'{auf}<div class="leer spaet">{html.escape(spaeter)} – '
                 f'<button class="laden">Diff laden</button></div></details>')
-    return f'{auf}{datei_tabelle(d, alt_text, neu_text, luecken)}</details>'
+    return f'{auf}{datei_tabelle(d, alt_text, neu_text, luecken)}{md_vorschau(d, alt_text, neu_text)}</details>'

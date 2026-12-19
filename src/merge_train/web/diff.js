@@ -1,6 +1,6 @@
 // Diff-Seiten (GitLab-MR und lokales Projekt): Kontext und große Dateien nachladen, Zeile zeigen, Popup mit Code bzw.
 // Dateivergleich, Kommentarliste links (sortierbar), Datei abhaken. Braucht von App: waggon, kann, el, aufdecken, dateienFiltern, melden, dateien, jedeDatei, dateiEinrichten,
-// dateiFesthalten, dateiLinks, wagenFuellen, dateiBegonnen, naechsteOffene; aus review.js (später geladen, daher erst beim Aufruf): review, zeichnen, STAENDE, werZeichen,
+// dateiFesthalten, dateiLinks, wagenFuellen, dateiBegonnen, naechsteOffene, mdQuelltext; aus review.js (später geladen, daher erst beim Aufruf): review, zeichnen, STAENDE, werZeichen,
 // direkt, fadenErledigen, kommentarAktion. Stellt bereit: hakenLaden, waggonAbfrage, nurLesen, seitAnsicht, zeileZeigen, ortZeigen,
 // zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe.
 (() => {
@@ -174,6 +174,7 @@
     if (x.datei != null && dateien[x.datei] && z) {
       const d = dateien[x.datei];
       App.aufdecken(d);
+      if (d.classList.contains('md')) App.mdQuelltext(d); // der Faden hängt am Quelltext: die Markdown-Datei auf Quelltext stellen
       if (d.querySelector('.spaet')) return dateiLaden(d).then(ok => (ok ? zeileZeigen(x, ohnePopup) : sonst()));
       const tab = d.querySelector(document.body.classList.contains('inline') ? 'table.inl' : 'table.sbs'),
         r = tab && zeileFinden(tab, x.a, x.b);

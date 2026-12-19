@@ -99,6 +99,11 @@ In bash `'!42'` in Anführungszeichen setzen, sonst greift die History-Expansion
 - **Kontext**: Ausgeblendete Zeilen zwischen den Hunks lassen sich nachladen (▼ 20 / ▲ 20 / alle). Auch dort kann man kommentieren.
   Generierte Dateien (`*.Designer.cs`, `*ModelSnapshot.cs`, Lockfiles …) und sehr große Diffs werden erst auf Klick geladen,
   automatisch, sobald ein Kommentar oder Hinweis darin liegt.
+- **Markdown-Vorschau**: Geänderte Markdown-Dateien (`.md`, `.markdown`) zeigt merge-train nicht als Quelltext-Diff,
+  sondern als gerendertes Dokument: gelöschter Text rot durchgestrichen, neuer Text grün unterlegt, Codeblöcke mit
+  Syntaxhervorhebung. Standard ist die Vorschau; der Knopf im Kopf (⌨ Quelltext / 📄 Vorschau) oder die Taste `m`
+  schaltet für alle Markdown-Dateien um, die Wahl bleibt gemerkt. Der Quelltext-Diff bleibt einen Klick entfernt –
+  Fäden und Kommentare hängen an seinen Zeilen, ein Sprung dorthin schaltet die Datei auf Quelltext.
 - **Neuer Stand ohne Neuladen**: Ändert sich der Stand (lokal: ein Watcher merkt Commits und Änderungen im Repo; neu
   gebaut von der CLI, nach „↻ MR-Daten“ oder „↻ Änderungen“), tauscht die Seite nur die Dateien, die anders aussehen.
   Die übrigen bleiben samt aufgeklapptem Kontext, Haken und Scroll-Lage, das Neue bekommt einen lila Rahmen (bis zur

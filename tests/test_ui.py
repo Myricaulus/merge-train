@@ -549,6 +549,9 @@ def teil_aussen(b, f):
     for klick in ("[...document.querySelectorAll('.ke')].find(x => x.textContent.includes('Faden außen'))",
                   "[...document.querySelectorAll('.sa a')].find(a => a.textContent === 'zum Außenfaden')"):
         seite(b, f)
+        # Der Faden hängt am Quelltext und steht in dessen Tabelle: bei einer Markdown-Datei (Vorschau ist Standard)
+        # vorher auf Quelltext stellen, sonst ist die Tabelle (und der Kasten darin) versteckt
+        b.js(f"App.mdQuelltext(App.dateien.find(d => d.dataset.pfad === {json.dumps(zpfad)}))")
         b.warten_bis(f"{sel} && {sel}.closest('.kunter') && {klick}")
         b.js(f"{klick}.id = 'ui-aussen'")
         b.klicken("#ui-aussen")
@@ -905,13 +908,62 @@ def teil_ortbild(b, f):
     assert b.js("getComputedStyle(document.querySelector('#zug .ort-aus')).fill") != "none"
 
 
+def teil_mdvorschau(b, f):
+    """Markdown-Vorschau (RD1, Abnahmetest A11): README.md (ein Wort geändert) zeigt die gerenderte Vorschau statt
+    der Tabelle, der Umschalter schaltet (ohne den Kopf zuzuklappen), die Wahl bleibt in localStorage.mdVorschau,
+    Taste m schaltet zurück; x.py (kein Markdown) hat keinen Umschalter. Inline-Modus (i) und Vorschau stören sich
+    nicht: in der Vorschau bleibt sie Vorschau, im Quelltext mit „i“ zeigt die Inline-Tabelle."""
+    readme = os.path.join(f.repo, "README.md")
+    geaendert = os.path.exists(readme)
+    if geaendert:
+        # auf den Basis-Stand zurück und dort ein Wort ändern: der Diff zeigt dann genau ein geändertes Wort
+        git(f.repo, "checkout", "-q", f.ziel[0], "--", "README.md")
+        roh = open(readme).read()  # erst lesen, dann schreiben: open(…, "w") kürzt sofort
+        open(readme, "w").write(roh.replace("Vergleichen.", "Vergleich."))
+    else:
+        open(readme, "w").write("# Doku\n\nNur zum Vergleichen.\n")  # hier neu: ganze Vorschau ohne Markierung
+    open(os.path.join(f.repo, "x.py"), "w").write("def x():\n    return 1\n")
+    git(f.repo, "add", "-A")
+    git(f.repo, "commit", "-qm", "Markdown für die Vorschau")
+    seite(b, f)
+    md = ".datei[data-pfad=\"README.md\"]"
+    b.warten_bis(f"document.querySelector('{md} .md-vorschau')")
+    sichtbar = lambda sel: b.js(f"getComputedStyle(document.querySelector('{md} {sel}')).display") != "none"
+    assert sichtbar(".md-vorschau") and not sichtbar("table.sbs"), "Vorschau ist nicht die Standard-Ansicht"
+    assert b.js(f"document.querySelector('{md} .md-umschalter').textContent") == "⌨ Quelltext"
+    if geaendert:
+        assert "Vergleich." in b.js(f"document.querySelector('{md} ins.md').textContent")
+    assert b.js("!document.querySelector('.datei[data-pfad=\"x.py\"] .md-umschalter')"), "x.py hat einen Umschalter"
+    # Klick auf „⌨ Quelltext“: Tabelle sichtbar, Vorschau nicht – und der Kopf klappt nicht zu
+    b.klicken(f"{md} .md-umschalter")
+    b.warten_bis(f"document.querySelector('{md}').classList.contains('md-quelltext')")
+    assert not sichtbar(".md-vorschau") and sichtbar("table.sbs")
+    assert b.js(f"document.querySelector('{md}').open"), "Klick auf den Umschalter hat den Kopf zugeklappt"
+    # Seite neu öffnen: Quelltext bleibt gewählt (localStorage.mdVorschau)
+    b.laden(f.srv.url(f.pfad))
+    b.warten_bis(f"document.querySelector('{md}').classList.contains('md-quelltext')")
+    assert not sichtbar(".md-vorschau") and sichtbar("table.sbs")
+    # Taste m: wieder Vorschau
+    b.taste("m")
+    b.warten_bis(f"!document.querySelector('{md}').classList.contains('md-quelltext')")
+    assert sichtbar(".md-vorschau") and not sichtbar("table.sbs")
+    # Inline-Modus (i) stört die Vorschau nicht
+    b.taste("i")
+    b.warten_bis("document.body.classList.contains('inline')")
+    assert sichtbar(".md-vorschau") and not sichtbar("table.inl")
+    b.klicken(f"{md} .md-umschalter")
+    b.warten_bis(f"document.querySelector('{md}').classList.contains('md-quelltext')")
+    assert sichtbar("table.inl") and not sichtbar(".md-vorschau"), "im Quelltext mit inline zeigt die Inline-Tabelle"
+    b.taste("i")
+
+
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
-         "gleisansicht": teil_gleisansicht, "leistenbalken": teil_leistenbalken}
+         "gleisansicht": teil_gleisansicht, "leistenbalken": teil_leistenbalken, "mdvorschau": teil_mdvorschau}
 
 
 def plugin_faelle():
