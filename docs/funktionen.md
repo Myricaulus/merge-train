@@ -69,7 +69,10 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
   Freie Plätze für eine Quelle in `diff_seite`: `sub_vor`, `nach_sub`, `nach_commits`, `knoepfe_mehr`, `liste_mehr`
   (unter der Dateiliste), `leer`, `hilfe`. Die Markdown-Vorschau hängt `md_vorschau` (`diff_html.py`) an die Tabelle
   und an die nachgeladene Datei; sichtbar ist je nach Klasse `md-quelltext` am `<details>` eins von beiden, die Wahl
-  liegt in `localStorage.mdVorschau` (Taste `m`, Knopf `.md-umschalter`).
+  liegt in `localStorage.mdVorschau` (Taste `m`, Knopf `.md-umschalter`). Relative Links werden im Ordner der
+  verlinkten Datei aufgelöst (Klick-Handler in `web/navigation.js`): liegt das Ziel im Diff, springt die Seite hin
+  (`zuDatei`), sonst öffnet das Popup (`web/diff.js`, `ganz`) die ganze Datei aus dem Head-Stand. Externe Links
+  (http…, mailto…), reine Anker und Klicks mit Modifier-Taste bleiben dem Browser überlassen.
 - Erweitern: Filtergruppen (etwa FE/BE) als weitere Zeilen im Filtermenü.
 
 ### 5. Ansichten eines Waggons
@@ -86,7 +89,8 @@ Grundlage für mitwandernde Fäden, Commit-Ansichten, fremde Diskussionen.
 - Erweitern: jede „gehört diese Zeile noch hierher?“-Frage geht über diese Funktionen.
 
 ### 7. Code-Verweise und Popup
-`pfad:zeile`, Bereiche, Siehe-auch und Vergleiche (⇄) öffnen ein Popup. Steht dort ein Faden außerhalb der
+`pfad:zeile`, Bereiche, Siehe-auch, Vergleiche (⇄) und der Link in der Markdown-Vorschau (F 4, dort die ganze
+Datei) öffnen ein Popup. Steht dort ein Faden außerhalb der
 Änderungen, springen sie zu ihm und klappen den Kontext auf (`ortZeigen`, `springen`, `zeileZeigen` in `web/diff.js`).
 - Achsen: Verweisart, Herkunft (Hinweis, Nachricht, Thread), Stand (`stand_waehlen`, `@ref`), Repo (Hauptrepo, Submodul).
 - Ort: `hinweise.py` (`ort_lesen`, `see_also_aufloesen`, `stand_waehlen`), `code_links` (`gespraech.py`),

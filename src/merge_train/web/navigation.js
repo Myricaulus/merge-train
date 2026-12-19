@@ -1,8 +1,9 @@
 // Diff-Seiten: Dateien des Diffs und ihre Liste – markieren beim Scrollen, Tasten j/k (Datei), i (inline), m
 // (Markdown-Vorschau/Quelltext), z (alle zu/auf), c (Commits), Inline-Tabellen aus den Tabellen nebeneinander bauen,
-// Filter der Liste (abgehakt, Endungen), Einrichtung je Datei (jedeDatei). Braucht von App: el, waggon, zeichnen
-// (review.js, später geladen). Stellt bereit: dateien, dateiLinks, kopfhoeheSetzen, jedeDatei, dateiEinrichten,
-// dateienNeu, dateiFesthalten, dateienFiltern, dateiBegonnen, naechsteOffene, mdQuelltext.
+// Filter der Liste (abgehakt, Endungen), Links der Markdown-Vorschau (im Diff: hinspringen, sonst Popup),
+// Einrichtung je Datei (jedeDatei). Braucht von App: el, waggon, zeichnen, popup, schliessen (später geladen).
+// Stellt bereit: dateien, dateiLinks, kopfhoeheSetzen, jedeDatei, dateiEinrichten, dateienNeu, dateiFesthalten,
+// dateienFiltern, dateiBegonnen, naechsteOffene, mdQuelltext.
 (() => {
   // die Dateien des Diffs (<details class="datei">) und ihre Links in der Liste links. Andere Skripte halten dieselben
   // Arrays: ein neuer Diff ersetzt nur ihren Inhalt (dateienNeu)
@@ -224,6 +225,30 @@
       e.preventDefault(); // sonst klappt der <details> im Kopf mit zu/auf
       mdUmschalten();
     }
+  });
+  // ---- Links in der Markdown-Vorschau: relativ zum Ordner der verlinkten Datei aufgelöst („../" etc.). Liegt die
+  // Datei im Diff, springt die Seite hin; sonst öffnet das Popup (diff.js) die ganze Datei aus dem Head-Stand. Externe
+  // Links (http…, mailto…), reine Anker (#…) und Klicks mit Modifier-Taste bleiben dem Browser überlassen.
+  document.addEventListener('click', e => {
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest('.md-vorschau a[href]');
+    if (!a) return;
+    const href = a.getAttribute('href');
+    if (!href || href.startsWith('#') || href.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
+    const d = a.closest('.datei');
+    if (!d) return;
+    const pfad = href.split('#')[0].split('?')[0],
+      teile = pfad.startsWith('/') ? [] : d.dataset.pfad.split('/').slice(0, -1),
+      ziel = [];
+    teile.concat(pfad.split('/')).forEach(t => (t === '..' ? ziel.pop() : (t && t !== '.' && ziel.push(t))));
+    const z = ziel.join('/');
+    if (!z) return;
+    e.preventDefault();
+    const k = dateien.findIndex(x => x.dataset.pfad === z);
+    if (k >= 0) {
+      App.schliessen?.(); // ein offenes Popup würde den Sprung verdecken
+      zuDatei(k);
+    } else App.popup(z, null, 'aus der Vorschau', null, null, true); // ganze Datei, ohne Zeilenwahl
   });
 
   // ---- Filter der Dateiliste: abgehakte Dateien und Endungen ausblenden (in der Liste und im Diff), je Waggon im

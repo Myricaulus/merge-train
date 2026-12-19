@@ -63,8 +63,8 @@
 | **Stand** (eines Waggons) | Der Commit, der gezeigt wird (`bis`, Quell-Branch oder Stand des Laufs). | | R |
 | **Ansicht** | Sicht auf denselben Vergleich: `alles`, `commit:<sha>` („nur dieser“, nur lesen; auch außerhalb des Review-Bereichs, dann ohne Fäden), `seit:<sha>` („seit diesem“). `merge-train --commit` öffnet eine `commit:`-Ansicht von der Kommandozeile. | nur dieser, seit diesem | F 5, R |
 | **Kontext** | Ausgeblendete Zeilen zwischen den Hunks, nachladbar (▼ 20 / ▲ 20 / alle) und kommentierbar. | | R |
-| **Vorschau** (einer Markdown-Datei) | Gerenderte Ansicht einer geänderten `.md`-Datei statt des Quelltext-Diffs: gelöschter Text rot durchgestrichen, neuer grün unterlegt. Umschalter im Kopf, Taste `m`; die Wahl gilt für alle Markdown-Dateien und bleibt gemerkt. `md_diff.py`, `md_vorschau` | ⌨ Quelltext, 📄 Vorschau | F 4, R |
-| **Popup** | Code an einem Verweis (`pfad:zeile`, Siehe-auch, Vergleich): Diff der Datei, sonst ihr Inhalt. | | R, F 7 |
+| **Vorschau** (einer Markdown-Datei) | Gerenderte Ansicht einer geänderten `.md`-Datei statt des Quelltext-Diffs: gelöschter Text rot durchgestrichen, neuer grün unterlegt. Umschalter im Kopf, Taste `m`; die Wahl gilt für alle Markdown-Dateien und bleibt gemerkt. Relative Links springen ins Diff, sonst öffnet das Popup die ganze Datei. `md_diff.py`, `md_vorschau` | ⌨ Quelltext, 📄 Vorschau | F 4, R |
+| **Popup** | Code an einem Verweis (`pfad:zeile`, Siehe-auch, Vergleich): Diff der Datei, sonst ihr Inhalt. Der Link in der Markdown-Vorschau (F 4) öffnet immer die ganze Datei. | | R, F 7 |
 | **Siehe-auch** | Verweis in einem Hinweis oder Thread auf eine weitere Stelle. Gehört nie zum GitLab-Kommentar. `see_also`, `--siehe` | Siehe auch | R, H |
 | **Vergleich** (⇄) | Zwei Stellen nebeneinander, auch aus verschiedenen Ständen (`@ref`). `--vergleich A B` | ⇄ | F 7 |
 | **Mitwandern** | Fäden und Hinweise folgen ihrer Zeile über neue Commits. Wurde die Zeile selbst geändert, stehen sie unter dem Dateinamen. `zeilen.py` | | R, F 6 |

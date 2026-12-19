@@ -145,6 +145,7 @@ def fall_mr(t, port, agent=True, lokal=False):
     git(repo, "init", "-q", "-b", "main"); git(repo, "config", "user.email", "t@t"); git(repo, "config", "user.name", "t")
     git(repo, "remote", "add", "origin", "git@gitlab.example.com:gruppe/demo.git")
     open(os.path.join(repo, "App.cs"), "w").write("".join(f"// Zeile {i}\n" for i in range(1, 31)))
+    open(os.path.join(repo, "bleibt.txt"), "w").write("".join(f"zeile {i}\n" for i in range(1, 41)))  # unverändert: liegt nie im Diff (Popup-Test der md-Links)
     git(repo, "add", "-A"); git(repo, "commit", "-qm", "Start"); git(repo, "checkout", "-qb", "feature")
     open(os.path.join(repo, "App.cs"), "w").write("".join(f"// Zeile {i}{' neu' if i == 10 else ''}\n" for i in range(1, 31)))
     git(repo, "add", "App.cs"); git(repo, "commit", "-qm", "Neu")
@@ -912,16 +913,19 @@ def teil_mdvorschau(b, f):
     """Markdown-Vorschau (RD1, Abnahmetest A11): README.md (ein Wort geändert) zeigt die gerenderte Vorschau statt
     der Tabelle, der Umschalter schaltet (ohne den Kopf zuzuklappen), die Wahl bleibt in localStorage.mdVorschau,
     Taste m schaltet zurück; x.py (kein Markdown) hat keinen Umschalter. Inline-Modus (i) und Vorschau stören sich
-    nicht: in der Vorschau bleibt sie Vorschau, im Quelltext mit „i“ zeigt die Inline-Tabelle."""
+    nicht: in der Vorschau bleibt sie Vorschau, im Quelltext mit „i“ zeigt die Inline-Tabelle. Links in der Vorschau
+    (relativ zum Ordner der Datei): x.py liegt im Diff – der Klick springt dorthin; bleibt.txt liegt außerhalb – der
+    Klick öffnet das Popup mit der ganzen Datei."""
     readme = os.path.join(f.repo, "README.md")
     geaendert = os.path.exists(readme)
+    links = "\n[sie auch x.py](x.py) und [bleibt.txt](bleibt.txt).\n"  # relative Links: einer im, einer außerhalb des Diff
     if geaendert:
         # auf den Basis-Stand zurück und dort ein Wort ändern: der Diff zeigt dann genau ein geändertes Wort
         git(f.repo, "checkout", "-q", f.ziel[0], "--", "README.md")
         roh = open(readme).read()  # erst lesen, dann schreiben: open(…, "w") kürzt sofort
-        open(readme, "w").write(roh.replace("Vergleichen.", "Vergleich."))
+        open(readme, "w").write(roh.replace("Vergleichen.", "Vergleich.") + links)
     else:
-        open(readme, "w").write("# Doku\n\nNur zum Vergleichen.\n")  # hier neu: ganze Vorschau ohne Markierung
+        open(readme, "w").write("# Doku\n\nNur zum Vergleichen.\n" + links)  # hier neu: ganze Vorschau ohne Markierung
     open(os.path.join(f.repo, "x.py"), "w").write("def x():\n    return 1\n")
     git(f.repo, "add", "-A")
     git(f.repo, "commit", "-qm", "Markdown für die Vorschau")
@@ -955,6 +959,21 @@ def teil_mdvorschau(b, f):
     b.warten_bis(f"document.querySelector('{md}').classList.contains('md-quelltext')")
     assert sichtbar("table.inl") and not sichtbar(".md-vorschau"), "im Quelltext mit inline zeigt die Inline-Tabelle"
     b.taste("i")
+    # Links in der Vorschau: die Inline-Runde endete im Quelltext, also zurück in die Vorschau. x.py liegt im Diff –
+    # der Klick springt dorthin (zuDatei: macht die Datei auf) statt in ein neues Fenster zu zeigen; bleibt.txt liegt
+    # außerhalb des Diff – der Klick öffnet das Popup mit der ganzen Datei aus dem Head-Stand.
+    b.taste("m")
+    b.warten_bis(f"!document.querySelector('{md}').classList.contains('md-quelltext')")
+    b.js(f"document.querySelector('.datei[data-pfad=\"x.py\"]').open = false")  # zu: der Sprung macht sie wieder auf
+    b.klicken(f"{md} .md-vorschau a[href='x.py']")
+    b.warten_bis(f"document.querySelector('.datei[data-pfad=\"x.py\"]').open")
+    assert not b.js("document.getElementById('popup')"), "Sprung in den Diff hat ein Popup geöffnet"
+    b.klicken(f"{md} .md-vorschau a[href='bleibt.txt']")
+    b.warten_bis("document.getElementById('popup')")
+    b.warten_bis("document.getElementById('popup').textContent.includes('zeile 40')")
+    assert b.js("document.querySelector('#popup .pk b').textContent") == "aus der Vorschau – bleibt.txt"
+    b.taste("Escape")
+    b.warten_bis("!document.getElementById('popup')")
 
 
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,

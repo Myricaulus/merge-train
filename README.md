@@ -106,7 +106,9 @@ In bash `'!42'` in Anführungszeichen setzen, sonst greift die History-Expansion
   sondern als gerendertes Dokument: gelöschter Text rot durchgestrichen, neuer Text grün unterlegt, Codeblöcke mit
   Syntaxhervorhebung. Standard ist die Vorschau; der Knopf im Kopf (⌨ Quelltext / 📄 Vorschau) oder die Taste `m`
   schaltet für alle Markdown-Dateien um, die Wahl bleibt gemerkt. Der Quelltext-Diff bleibt einen Klick entfernt –
-  Fäden und Kommentare hängen an seinen Zeilen, ein Sprung dorthin schaltet die Datei auf Quelltext.
+  Fäden und Kommentare hängen an seinen Zeilen, ein Sprung dorthin schaltet die Datei auf Quelltext. Relative Links
+  folgen dem Diff: liegt das Ziel im Diff, springt die Seite hin, sonst zeigt ein Popup die ganze Datei; externe
+  Links (http…) öffnen sich wie bisher in einem neuen Fenster.
 - **Neuer Stand ohne Neuladen**: Ändert sich der Stand (lokal: ein Watcher merkt Commits und Änderungen im Repo; neu
   gebaut von der CLI, nach „↻ MR-Daten“ oder „↻ Änderungen“), tauscht die Seite nur die Dateien, die anders aussehen.
   Die übrigen bleiben samt aufgeklapptem Kontext, Haken und Scroll-Lage, das Neue bekommt einen lila Rahmen (bis zur

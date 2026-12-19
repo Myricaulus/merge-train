@@ -2,7 +2,7 @@
 // Dateivergleich, Kommentarliste links (sortierbar), Datei abhaken. Braucht von App: waggon, kann, el, aufdecken, dateienFiltern, melden, dateien, jedeDatei, dateiEinrichten,
 // dateiFesthalten, dateiLinks, wagenFuellen, dateiBegonnen, naechsteOffene, mdQuelltext; aus review.js (später geladen, daher erst beim Aufruf): review, zeichnen, STAENDE, werZeichen,
 // direkt, fadenErledigen, kommentarAktion. Stellt bereit: hakenLaden, waggonAbfrage, nurLesen, seitAnsicht, zeileZeigen, ortZeigen,
-// zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe.
+// zeileFinden, popup, schliessen, sieheAuch, ortLink, dateiLaden, kommentarListe.
 (() => {
   const {el, waggon, dateien} = App;
   // Commit-Ansicht (waggon.ansicht = 'commit:<sha>' nur lesen, 'seit:<sha>' rechts = MR-Stand): Server rechnet die
@@ -585,8 +585,9 @@
       (zeile ? '#L' + zeile + (bisZ ? '-' + bisZ : '') : '');
     return el('a', {class: 'gl-link', target: '_blank', rel: 'noopener', href}, 'GitLab ↗');
   }
-  /** Popup mit Code im MR-Stand; liegt die Datei im Diff: deren Diff (aufklappbar). stand {sha, ref}: Code von dort. */
-  function popup(pfad, zeile, label, bisZ, stand) {
+  /** Popup mit Code im MR-Stand; liegt die Datei im Diff: deren Diff (aufklappbar). stand {sha, ref}: Code von dort.
+   *  ganz: die ganze Datei laden statt eines Bereichs (Link aus der Markdown-Vorschau). */
+  function popup(pfad, zeile, label, bisZ, stand, ganz) {
     schliessen();
     const di = dateien.findIndex(d => d.dataset.pfad === pfad),
       p = {
@@ -597,6 +598,7 @@
         pb: el('div', {class: 'pb'}),
         knoepfe: el('span', {class: 'knoepfe'}),
         stand,
+        ganz,
         gitlab: gitlabLink(pfad, zeile, bisZ, stand && stand.sha),
         zu: el('button', {title: 'schließen (Esc)', onclick: schliessen}, '✕')
       },
@@ -673,7 +675,7 @@
   /** Popup: Zeilen um die Stelle aus dem MR-Stand, nach oben/unten oder ganz nachladbar. */
   function popupMitCode(p) {
     const {pfad, zeile, ende, info, pb} = p,
-      bereich = {von: Math.max(1, (zeile || 1) - 12), bis: (ende || 1) + 12},
+      bereich = p.ganz ? {von: 1, bis: 1e6} : {von: Math.max(1, (zeile || 1) - 12), bis: (ende || 1) + 12},
       tb = el('tbody');
     const knopf = (text, titel, aendern, wie) =>
       el(
@@ -803,6 +805,7 @@
     ortZeigen,
     zeileFinden,
     popup,
+    schliessen,
     sieheAuch,
     ortLink,
     dateiLaden,
