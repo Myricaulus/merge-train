@@ -395,6 +395,14 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
     # Nicht sofort gerendert (ERSTE_DATEIEN, s. dateien_html): die Seite lädt den Rest nach, sobald sie gerendert ist
     rest = len(dateien) - len(texte)
     hinweis = f'<div id="rest-hinweis" class="leer">{rest} weitere Datei(en) werden nachgeladen …</div>' if rest > 0 else ""
+    # Fortschritts-Balken der Dateiliste: wie viel vom Diff schon im DOM ist, während der Rest nachlädt
+    # (web/diff.js färbt ihn pro Charge und nimmt ihn am Ende weg, der Tausch nimmt ihn einfach mit weg).
+    balken = ""
+    if rest > 0:
+        geladen = len(texte)
+        balken = (f'<div id="liste-fortschritt" data-gesamt="{len(dateien)}" data-geladen="{geladen}" '
+                  f'title="{geladen} von {len(dateien)} Datei(en) geladen">'
+                  f'<i style="width:{round(100 * geladen / len(dateien))}%"></i></div>')
     # Wie der Diff startet: die Einstellung (KONF „darstellung“) gibt den Default vor (body-Klasse, kein Flackern);
     # wer per Taste i schon einmal umgeschaltet hat, gilt für diesen Browser (localStorage.inline, web/navigation.js).
     klassen = "diffseite" + (" inline" if KONF["darstellung"] == "inline" else "")
@@ -422,7 +430,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
 <details id="commits"><summary>{commits_titel}</summary>{teil("commits", f'<div class="liste">{commits_liste}</div>{unter_commits}')}</details><div id="nachcommits">{teil("nach_commits", nach_commits)}</div></header>
 <div id="frachtbrief">{teil("frachtbrief", frachtbrief_html(frachtbriefe(waggon)))}</div>
 <div class="rahmen"><aside class="seite"><div class="box">{hilfe}<details id="kliste" class="kliste" open hidden><summary>GitLab-Kommentare</summary><div></div></details><details id="kliste-gl" class="kliste" open hidden><summary>GitLab-Diskussionen</summary><div></div></details><details id="kliste-ki" class="kliste" open hidden><summary>KI-Threads</summary><div></div></details></div>
-<nav id="liste"><h2>Dateien ({len(dateien)})</h2>{teil("liste", "".join(dateiliste_html(dateien)) + liste_mehr)}</nav></aside>
+<nav id="liste"><h2>Dateien ({len(dateien)})</h2>{balken}{teil("liste", "".join(dateiliste_html(dateien)) + liste_mehr)}</nav></aside>
 <main>{teil("leer", leer)}{teil("dateien", dateien_html(dateien, texte))}{hinweis}</main></div>
 <script>const MR={daten};{web_dateien.JS}</script></body></html>"""
 

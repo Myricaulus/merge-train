@@ -13,7 +13,7 @@ from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, rest_daten, seiten_teile, startseite
-from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
+from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, ZUG_FORTSCHRITT, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, mrs_nachholen, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
@@ -281,12 +281,14 @@ def zug_im_hintergrund(akt):
         if not _ZUG_FERTIG.is_set():
             return
         _ZUG_FERTIG.clear()
+    ZUG_FORTSCHRITT.update(laeuft=True, phase="holt Quellen", done=0, total=1)  # die Seite fragt api/zug?fortschritt=1
 
     def bauen():
         try:
             vorher_holen()
             zug_bauen(akt)
         finally:  # ein Fehler steht im Server-Log (threading), der nächste Aufruf baut neu
+            ZUG_FORTSCHRITT.update(laeuft=False, done=ZUG_FORTSCHRITT["total"])
             _ZUG_FERTIG.set()
     threading.Thread(target=bauen, daemon=True).start()
 
@@ -296,7 +298,10 @@ def zug_im_hintergrund(akt):
 def zug(anfrage):
     """Der gemischte Zug aller eingeschalteten Quellen. zug.js (Laden einer Seite): der zuletzt gebaute sofort, neu gebaut
     im Hintergrund (nachladen: die Seite fragt dann api/zug?warten=1, das auf ihn wartet und ihn liefert). api/zug:
-    frisch gebaut (nach einer Aktion), mit dem, was die Quellen zuletzt geholt haben."""
+    frisch gebaut (nach einer Aktion), mit dem, was die Quellen zuletzt geholt haben. ?fortschritt=1: der Bau-Fortschritt
+    (ZUG_FORTSCHRITT), den das Lade-Icon der Seite pollt, solange sie auf den frischen Zug wartet."""
+    if anfrage.daten.get("fortschritt"):
+        return json_antwort(200, dict(ZUG_FORTSCHRITT))
     akt = anfrage.daten.get("akt")
     nachladen = False
     if anfrage.pfad == "zug.js":

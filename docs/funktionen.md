@@ -60,7 +60,9 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
 - Ort: `seite.py`, `diff_html.py`, `md_diff.py` (Markdown-Vorschau: `md_diff_html`, `md_vorschau`), `syntax.py`,
   `web/diff.js`, `web/navigation.js` (`dateienFiltern`, Sprung zu einer Datei `zuDatei`, nach dem Abhaken
   `naechsteOffene`, Vorschau `mdUmschalten`/`App.mdQuelltext`); abhaken: `abhaken.py`, `App.wagenFuellen`; Boxen:
-  `einfuegen` (`web/review.js`); Routen `api/zeilen`, `api/datei`, `api/rest`, `api/abgehakt`.
+  `einfuegen` (`web/review.js`); Routen `api/zeilen`, `api/datei`, `api/rest`, `api/abgehakt`. Solange der Rest
+  nachlädt, steht unter der Dateiliste ein Fortschritts-Balken: `#liste-fortschritt` (Geschwister-Kind des h2 in
+  `diff_seite`, `web/diff.js` färbt ihn pro Charge und nimmt ihn mit dem Rest weg, bei Fehler `.fehl`).
 - Bausteine: Jede Seite nennt den Schlüssel ihrer Struktur (`MR.seite`, `seiten_schluessel`); der Server rechnet
   gegen genau diese (`seiten_struktur`, `struktur_der_seite`), die CLI gegen die zuletzt gebaute (`akte.struktur`).
   Ob eine Seite noch aktuell ist: `seite_veraltet` (`beobachter.py`), je Quelle `Quelle.veraltet` (Standard `repo_bewegt`).
@@ -159,11 +161,16 @@ Abgleich des Klons mit dem GitLab-Stand.
 - Erweitern: neue GitLab-Daten an einen bestehenden Holen-Knopf hängen, keinen Abruf beim Laden der Seite.
 
 ### 14. Zug und Güterbahnhof
-- Achsen: Quelle, Marke am Wagen, Knopf im Leitstand.
+- Achsen: Quelle, Marke am Wagen, Knopf im Leitstand, Ladezustand (Lade-Icon, Hereinfahren, „wird aktualisiert“).
 - Ort: `quellen.py` (`alle_wagen`, `wagen_eintrag`, `faeden_marke`), `seite.py`, `web/zug.js`, `web/bahnhof.js`,
   `web/zeichnungen.js`; Spec: `docs/gueterbahnhof.md`.
 - Bausteine: Zug aus dem letzten Bau, neu gebaut im Hintergrund (`zug`, `zug_im_hintergrund` in `server.py`; die Seite
-  holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Neue Wagen ohne
+  holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Solange dieser
+  Bau läuft (`nachladen`), steht am Eingang ein Lade-Icon (Sprechblase, Mini-Lok, Torte nach `ZUG_FORTSCHRITT` und
+  `api/zug?fortschritt=1`: `zugLadeZeichnen`/`fortschrittFragen` in `web/zug.js`); der frische Zug fährt von links
+  herein (`zugAnkommen`), schlägt das Nachladen fehl steht der alte Zug (`App.zugLadeFehler`); solange ein
+  Leitstand-Knopf fragt, trägt jeder Waggon „wird aktualisiert“ (`App.zugMarkieren`, auslösen und wegnehmen in
+  `web/bahnhof.js`; die Neuzeichnung nimmt es mit weg). Neue Wagen ohne
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);
   neu angemeldeter Wagen nach vorn: Feld `fassung` (`wagen_eintrag`), `neuAngemeldet`/`nachVorn` (`web/zug.js`).
   MR gemergt/geschlossen: `MR_ENDE`, `mr_offen` (nur geholtes `state` „opened“ ist offen), `mrs_nachholen` (holt „↻ MRs“

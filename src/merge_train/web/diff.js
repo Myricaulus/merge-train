@@ -803,8 +803,22 @@
   // auf Klick – oder automatisch, wenn ein Kommentar oder Hinweis darin liegt (review.js autoLaden nach reviewLaden).
   const REST_CHARGE = 100;
   let restLaeuft = false;
+  // Fortschritts-Balken der Dateiliste (seite.py): wie viel vom Diff schon im DOM ist, solange der Rest nachlädt.
+  // Der Tausch nimmt ihn einfach mit weg (liste.replaceChildren behält nur das h2) – dann ist isConnected false.
+  const balken = document.getElementById('liste-fortschritt');
+  const balkenAnfang = balken ? +balken.dataset.geladen || 0 : 0;
+  function balkenSetzen(geladen) {
+    if (!balken || !balken.isConnected) return;
+    const gesamt = +balken.dataset.gesamt || 1;
+    balken.querySelector('i').style.width = Math.max(0, Math.min(100, Math.round((100 * geladen) / gesamt))) + '%';
+    balken.title = `${geladen} von ${gesamt} Datei(en) geladen`;
+  }
+  function balkenWeg() {
+    if (balken && balken.isConnected) balken.remove();
+  }
   function restWiederholen() {
     restLaeuft = false;
+    if (balken) balken.classList.add('fehl');
     const h = document.getElementById('rest-hinweis');
     if (h) {
       h.textContent = 'Nachladen fehlgeschlagen – hier klicken für erneut';
@@ -815,6 +829,7 @@
   function restLaden() {
     if (restLaeuft || !document.getElementById('rest-hinweis')) return;
     restLaeuft = true;
+    if (balken) balken.classList.remove('fehl');
     fetch('/api/rest?' + waggonAbfrage())
       .then(r => r.json())
       .then(r => {
@@ -838,6 +853,7 @@
             neu.push(t.content.firstElementChild);
           }
           hinweis.before(...neu);
+          balkenSetzen(balkenAnfang + i);
           neuAlle.push(...neu);
           App.dateienNeu();
           neu.forEach(App.dateiEinrichten);
@@ -854,6 +870,7 @@
           Promise.resolve(App.reviewLaden?.()).then(() => {
             const h = document.getElementById('rest-hinweis');
             if (h) h.remove();
+            balkenWeg();
           });
         };
         chargede();

@@ -415,12 +415,18 @@ def branch_wagen(akt=None):
     except Fehler:
         akt = None
     projekte = {}
+    f = ZUG_FORTSCHRITT  # Fortschritt für das Lade-Icon der Seite (unten bei vorher_holen), zählt nur, wenn ein Build läuft
     if KONF["lokal"]:
-        for wurzel in finde_repos(alle=True):
+        wurzeln = list(finde_repos(alle=True))
+        if f["laeuft"]:
+            f.update(phase="liest Repos", done=0, total=max(1, len(wurzeln)))
+        for i, wurzel in enumerate(wurzeln):
             zweige_aufraeumen(wurzel)
             w = projekt_waggon(wurzel)
             if w not in projekte or haupt_klon(w.repo) == os.path.realpath(wurzel):
                 projekte[w] = wurzel
+            if f["laeuft"]:
+                f["done"] = i + 1
     runde = runde_laden() if projekte else {}
     mrs, ohne = {}, []
     if KONF["gitlab"]:
@@ -460,8 +466,18 @@ def branch_wagen(akt=None):
         abgabe = runde.get(projektname(wurzel), {}) if wurzel else {}
         return branch_wagen_fuer(w, akte_lesen(w), wurzel, abgabe, mrs.get(w, ("", 0, ())))
 
+    autos = list(dict.fromkeys((*projekte, *mrs)))
+    if f["laeuft"]:
+        f.update(phase="baut Waggons", done=0, total=max(1, len(autos)))
+
+    def bauen_mit_fortschritt(w):
+        r = bauen(w)
+        if f["laeuft"]:
+            f["done"] += 1  # mehrere Fasern zählen mit: die Torte darf eine Stufe überspringen
+        return r
+
     with ThreadPoolExecutor(8) as ex:
-        wagen = [x for x in ex.map(bauen, dict.fromkeys((*projekte, *mrs))) if x]
+        wagen = [x for x in ex.map(bauen_mit_fortschritt, autos) if x]
     for q, sha, w in ohne:
         if q and q not in projekte and q not in mrs:
             w.update(quell_branch=q.id, fingerabdruck=liste_fingerabdruck(sha))
@@ -759,11 +775,23 @@ def schluessel_von(sid):
     return waggon
 
 
+# Fortschritt des Zugbaus für das Lade-Icon der Seite (web/zug.js, Tortenstück am Zug-Eingang): "laeuft" setzt
+# zug_im_hintergrund (server.py), vorher_holen und branch_wagen zählen mit (nur solange "laeuft"), liest
+# api/zug?fortschritt=1. Läuft gleich ein zweiter Build mit, schreibt derselbe Dict – die Torte darf dabei eine
+# Stufe überspringen, sie ist nur eine Anzeige.
+ZUG_FORTSCHRITT = {"laeuft": False, "phase": "", "done": 0, "total": 1}
+
+
 def vorher_holen():
     """Hook vorher_holen aller eingeschalteten Quellen (im Hintergrund vor dem Zugbau)."""
-    for q in QUELLEN:
-        if q.an():
-            q.vorher_holen()
+    f = ZUG_FORTSCHRITT
+    aktiv = [q for q in QUELLEN if q.an()]
+    if f["laeuft"]:
+        f.update(phase="holt Quellen", done=0, total=max(1, len(aktiv)))
+    for q in aktiv:
+        q.vorher_holen()
+        if f["laeuft"]:
+            f["done"] += 1
 
 
 def zug_nr():

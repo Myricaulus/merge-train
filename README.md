@@ -39,7 +39,9 @@ alle eingeschalteten fahren im selben Zug):
   (siehe [Fragen an einen Agenten](#fragen-an-einen-agenten-gitlab-modus)), die nur antworten, nichts ändern.
 
 Es gibt nur eine Seite: Kopf mit Güterbahnhof (Leitstand-Knöpfe aller eingeschalteten Quellen) und Zug, Diff aus dem
-lokalen Git (Kontext nachladen, große Dateien auf Klick, Commit-Ansichten), Gespräch an den Zeilen. Was ein Waggon
+lokalen Git (Kontext nachladen, große Dateien auf Klick, Commit-Ansichten), Gespräch an den Zeilen. Lädt die Seite neu,
+während der Server den Zug im Hintergrund neu baut, steht am Eingang ein Lade-Icon; der frische Zug fährt von links
+herein, und solange ein Knopf im Leitstand fragt, trägt jeder Waggon das Zeichen „wird aktualisiert“. Was ein Waggon
 zusätzlich kann (Review, „fertig“), bestimmt seine Quelle. GitLab wird nur auf Anforderung gefragt
 (siehe [GitLab nur auf Knopfdruck](#gitlab-nur-auf-knopfdruck)). GitHub-PRs kämen als weitere Schicht auf die
 Branches (`Branch` in `src/merge_train/quellen.py`), eine andere Art Waggon als weitere `Quelle`.

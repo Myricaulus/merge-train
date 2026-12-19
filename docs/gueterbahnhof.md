@@ -260,6 +260,20 @@ der **Rahmen**, der Zustand die **Hintergrundfarbe** des Bildchens. So kommt kei
   Ticket-Plugin (Felder `ticket_system`, `ticket_zustand`, `ticket_url`, `ticket_titel` am Wagen); bis dahin unbekannt.
 - Tooltip: Nummer · System · Zustand · Titel (was bekannt ist). Klick öffnet `ticket_url`, wenn es eine gibt.
 
+## Schritt 8: Zug nachlädt
+
+Lädt die Seite, während der Server den Zug im Hintergrund neu baut (`nachladen` von `/zug.js`), steht am Eingang
+nicht der alte Zug, sondern ein **Lade-Icon**: eine Sprechblase mit **Mini-Lok** (Seitenansicht, nach rechts),
+deren runder Hintergrund sich **tortenstück artig** nach dem Bau-Fortschritt füllt (Sektor von 12 Uhr; Phase und
+Prozent als Text darunter, Tooltip dasselbe). Gezeichnet `zugLadeZeichnen` in `web/zug.js`, gefragt wird der
+Fortschritt alle 300 ms (`api/zug?fortschritt=1`, `ZUG_FORTSCHRITT` in `quellen.py`).
+
+- **Ankunft:** Ist der frische Zug da, fährt er von links herein (1,5 s, ease-out) statt hineinzuploppen; nicht
+  erreichbar ist der Server, steht der alte Zug ohne Spektakel da (`App.zugLadeFehler`).
+- **„wird aktualisiert“:** Fragt jemand einen Leitstand-Knopf (`data-g`), trägt jeder Waggon oben rechts ein
+  Zeichen: weißen Grund, drehendes gestricheltes Kreissegment. Der frische Zug nimmt es beim Zeichnen mit weg;
+  scheitert die Anfrage, nimmt `web/bahnhof.js` es auf Zuruf weg (`App.zugMarkieren`).
+
 ## Bewusst nicht
 
 - Kein Ton (Pfiff, Negativ-Ton): Dafür bräuchte es echte Samples, erst später.

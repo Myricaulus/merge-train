@@ -31,6 +31,9 @@ display:flex;flex-direction:column;gap:10px;min-width:0}
 #liste a{display:block;padding:3px 10px;border-left:3px solid transparent}
 #liste a:hover{background:var(--kopf)} #liste a.akt{background:var(--akt);border-left-color:var(--tn)}
 #liste .ord{color:var(--muted)} #liste .zahl{float:right;margin-left:6px;font-size:12px}
+#liste-fortschritt{height:5px;background:var(--rand)} /* Lade-Fortschritt der Dateiliste, solange der Rest nachlädt (web/diff.js); fertig ist er weg */
+#liste-fortschritt i{display:block;height:100%;background:var(--tn);transition:width .3s ease-out}
+#liste-fortschritt.fehl i{background:var(--m)}
 main{min-width:0}
 .datei{border:1px solid var(--rand);border-radius:6px;margin-bottom:16px;scroll-margin-top:calc(var(--kopfh,60px) + 8px);content-visibility:auto}
 .datei summary{position:sticky;top:var(--kopfh,60px);z-index:2;background:var(--kopf);padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--rand);border-radius:6px 6px 0 0}
@@ -86,6 +89,18 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-gitea{stroke:#609926} :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-git-bug{stroke:#8b5a2b} :is(#zug,#abstell,#gleisansicht) .tkrahmen.sys-unbekannt{stroke-dasharray:3 2}
 :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-offen{fill:var(--tzo)} :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-in_arbeit{fill:var(--tza)} :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-review{fill:var(--tzr)} :is(#zug,#abstell,#gleisansicht) .tkrahmen.zu-zu{fill:var(--tzz)} :is(#zug,#abstell,#gleisansicht) .n{font-size:11px;font-weight:600} :is(#zug,#abstell,#gleisansicht) .bt{font-size:9px;font-weight:700;fill:#fff;pointer-events:none}
 :is(#zug,#abstell,#gleisansicht) .marke{font-size:11px;font-weight:600} :is(#zug,#abstell,#gleisansicht) .mo{fill:var(--tb)} :is(#zug,#abstell,#gleisansicht) .mf{fill:var(--p)}
+/* Zug nachlädt (web/zug.js): Lade-Icon am Eingang – Sprechblase, Mini-Lok, Torte füllt sich nach dem Server-Fortschritt;
+   der frische Zug fährt herein (Animation in zug.js). „wird aktualisiert“: Zeichen je Waggon, solange ein
+   Leitstand-Knopf fragt. */
+.zug-lade .lade-blase{fill:var(--kopf);stroke:var(--rand);stroke-width:1.5}
+.zug-lade .lade-torte-bg{fill:var(--rand);opacity:.4}
+.zug-lade .lade-torte{fill:var(--tn);opacity:.85}
+.zug-lade .ld{fill:var(--to)} .zug-lade .lf{fill:var(--bg)} .zug-lade .ls{stroke:var(--muted);stroke-width:1.4}
+.zug-lade .lade-titel{fill:var(--fg);font:600 12.5px system-ui,sans-serif} .zug-lade .lade-phase{fill:var(--muted);font:11px system-ui,sans-serif}
+:is(#zug,#abstell,#gleisansicht) .aktualisierung .akgrund{fill:var(--bg);stroke:var(--tn);stroke-width:1.2}
+:is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{fill:none;stroke:var(--tn);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:13 8.4;
+  transform-box:fill-box;transform-origin:center;animation:drehen .9s linear infinite}
+@keyframes drehen{to{transform:rotate(360deg)}}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fertig,#abschliessen{margin-left:auto;font:600 14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer}
 #fertig:disabled,#abschliessen:disabled{opacity:.6;cursor:wait} #fertig.erledigt{background:transparent;color:var(--p);cursor:default}

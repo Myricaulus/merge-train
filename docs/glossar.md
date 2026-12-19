@@ -22,6 +22,8 @@
 |---|---|---|---|
 | **merge-train** | Code-Review im Browser aus dem lokalen Klon: ein Python-Skript ohne Abhängigkeiten, gebaut aus `src/`, mit kleinem Server auf `127.0.0.1:8771`. | | R |
 | **Zug** | Alle Waggons aller eingeschalteten Quellen, im Kopf jeder Seite. Zeigt auf einen Blick, was ansteht. | | R, F 14 |
+| **Lade-Icon** | Sprechblase mit Mini-Lok am Zug-Eingang, solange der Server den Zug im Hintergrund neu baut: der runde Hintergrund füllt sich tortenstück artig nach dem Bau-Fortschritt (Phase und Prozent als Text). Ist der frische Zug da, fährt er von links herein. `zugLadeZeichnen`, `ZUG_FORTSCHRITT` | „Zug lädt …“ | F 14, G 8 |
+| **wird aktualisiert** | Zeichen an jedem Waggon (drehendes Kreissegment), solange ein Knopf im Leitstand eine Quelle fragt; die Zeichnung des frischen Zugs nimmt es mit weg. `App.zugMarkieren` | Tooltip am Waggon | F 14, G 8 |
 | **Waggon** | Ein Branch eines Repos (Kennung `repo@branch`, mit oder ohne MR) oder ein Waggon einer Plugin-Art (etwa ein Lauf des Myrlings), verglichen mit seinem Ziel. Schlüssel für alles andere (Seite, Akte, Fäden). `Waggon` | | F, `docs/branch-waggon.md` |
 | **Repo-Kennung** | Wer ein Repo ist: der Projektpfad aus origin, klein geschrieben, ohne Host (`gruppe/projekt`); ohne origin der Name des Ordners. Alle Klone und Worktrees mit diesem origin sind dasselbe Repo. `repo_kennung` | | `docs/branch-waggon.md` |
 | **Haupt-Klon** | Der eine Klon eines Repos, aus dem der Arbeitsstand kommt: der Eintrag in `[repos]`, sonst das Repo unter `projekte`, das kein Worktree ist, sonst der erste gefundene. Andere Klone zeigen den Commit-Stand. `haupt_klon` | | `docs/branch-waggon.md` |

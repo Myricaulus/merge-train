@@ -293,6 +293,8 @@ def lokal_test():
         mr25 = json.JSONDecoder().raw_decode(s25.split("const MR=", 1)[1])[0]
         pruefe(s25.count('<details open class="datei') == 20 and "25 Datei(en)" in s25 and "5 weitere Datei(en)" in s25
                and 'id="rest-hinweis"' in s25, "lokal: Riesiger Diff – die ersten 20 sofort, Hinweis auf den Rest")
+        pruefe('id="liste-fortschritt" data-gesamt="25" data-geladen="20"' in s25 and "20 von 25 Datei(en) geladen" in s25
+               and 'width:80%' in s25, "lokal: Dateiliste hat den Fortschritts-Balken (20 von 25, 80 %)")
         r25 = json.loads(hol(f"/api/rest?mr=projekt:proj25&k={k}&seite={urllib.parse.quote(mr25['seite'])}"))
         pruefe(r25["ok"] and r25["von"] == 20 and len(r25["dateien"]) == 5
                and all(h for _, h in r25["dateien"]) and 'id="d20"' in r25["dateien"][0][1],
@@ -353,6 +355,11 @@ def gespraech_test(proj, env, k, hol, g):
     pruefe(f1["status"] == "antwort" and f1["nachrichten"][-1]["von"] == "claude", "Gespräch: Antwort auf der Seite")
     zug = hol("/zug.js")
     pruefe('"gs_neu": 1' in zug, "Gespräch: Zug zeigt neue Antwort")
+    zug2 = hol("/zug.js")  # hier war /zug.js noch nie: der erste Ruf baut synchronous, der zweite liefert den Cache
+    pruefe('"nachladen": true' in zug2, "Zug: gecachter Zug vorhanden → nachladen (Bau läuft im Hintergrund)")
+    f = json.loads(hol("/api/zug?fortschritt=1"))
+    pruefe(set(f) == {"laeuft", "phase", "done", "total"} and f["total"] >= 1 and isinstance(f["done"], int),
+           "api/zug?fortschritt=1: Form des Bau-Fortschritts (laeuft, phase, done, total)")
     r = subprocess.run([sys.executable, SKRIPT, "status"], cwd=proj, env=env, capture_output=True, text=True)
     allg = next(x["id"] for x in rv["faeden"] if not x["path"])
     pruefe(r.returncode == 0 and "Branch claude" in r.stdout and "gegen reviewed" in r.stdout and f"[{fid}] a.py:20 · offen" in r.stdout

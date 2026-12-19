@@ -4,7 +4,8 @@
 // nach der Liste; die Details der MRs kommen im Hintergrund nach (zug_nr), das Ergebnis als Meldung (api/stand). Lokal (data-l):
 // zug.js liefert den zuletzt gebauten Zug; baut der Server ihn im Hintergrund neu (nachladen), fragt die Seite ihn
 // noch einmal, sobald er fertig ist. „MR erstellen“ (lokale Waggons): Rückfrage im Dialog, dann zum MR.
-// Braucht von App: waggon, kann, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten), knoepfeEinrichten. Stellt bereit: zugHolen, zugNrPruefen.
+// Braucht von App: waggon, kann, el, serverWeg, melden, zugSetzen, neuHolen, reviewLaden (nur Diff-Seiten),
+// knoepfeEinrichten, zugMarkieren/zugLadeFehler (web/zug.js). Stellt bereit: zugHolen, zugNrPruefen.
 (() => {
   const {waggon} = App;
   const mitGitlab = !!document.querySelector('#bahnhof button[data-g]');
@@ -20,7 +21,7 @@
         App.zugSetzen(z.wagen || [], vorholen);
         mrZeitZeigen(z.zeit, z.details);
       })
-      .catch(() => {});
+      .catch(() => App.zugLadeFehler?.()); // stands am Lade-Icon: der alte Zug darf ohne Spektakel da stehen
   }
   mrZeitZeigen((window.MR_ZUG || {}).zeit, (window.MR_ZUG || {}).details);
   if ((window.MR_ZUG || {}).nachladen) zugHolen(true);
@@ -49,6 +50,7 @@
     b.disabled = true;
     App.melden(b.dataset.meldung || 'frage GitLab …');
     bh.classList.add('laedt'); // Schüttgut rieselt, solange GitLab antwortet
+    App.zugMarkieren?.(true); // jeder Waggon zeigt „wird aktualisiert“, bis der frische Zug zeichnet
     gitlabPost({aktion: b.dataset.g})
       .then(d => {
         b.disabled = false;
@@ -58,13 +60,17 @@
           return App.neuHolen(d.text);
         }
         App.melden(d.text || '');
-        if (!d.ok) return;
+        if (!d.ok) {
+          App.zugMarkieren?.(false); // kein frischer Zug kommt: die Zeichen wieder weg
+          return;
+        }
         if (b.dataset.g === 'mrdaten') App.reviewLaden(); // Seite unverändert: nur Kommentare/Entwürfe auffrischen
         zugHolen();
       })
       .catch(() => {
         b.disabled = false;
         bh.classList.remove('laedt');
+        App.zugMarkieren?.(false);
         App.melden('merge-train-Server nicht erreichbar');
       });
   });

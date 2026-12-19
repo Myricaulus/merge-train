@@ -5,7 +5,8 @@
 // Teil abgehakt, heißt der Knopf „abgeben“ (Teilstand <von>-wip, zählt wie fertig für die Abfahrt).
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
 // Diff-Seiten), serverWeg, neuHolen, gleisNeu und gleisWaehlen (gleisansicht.js, optional). Stellt bereit: zugSetzen,
-// wagenFuellen, gleis (Bausteine für die große Ansicht des Abstellgleises).
+// wagenFuellen, gleis (Bausteine für die große Ansicht des Abstellgleises), zugLadeFehler und zugMarkieren
+// (bahnhof.js).
 // Kopfhörer auf dem Waggondach: wer an dem Waggon zuhört (api/zuhoerer, alle 5 s) und was er gerade tut.
 // Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
 // Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
@@ -15,11 +16,18 @@
 // kuppelt der Server ihn an (Feld angekuppelt) und er kommt von links wieder herein. In der Leiste stehen auch die
 // Wagen der Projekte ohne Änderungen (status „leer“, blass, ohne ankuppeln, Klick öffnet die Karte) und nach der Abfahrt
 // die abgegebenen (der Server stellt sie ab, Bildchen „abgegeben“).
+// Lädt der Server den Zug im Hintergrund neu (Feld nachladen von /zug.js), zeigt die Seite statt des alten Zugs ein
+// Lade-Icon am Eingang: Sprechblase mit Mini-Lok, deren Hintergrund sich tortenstück artig nach dem Bau-Fortschritt
+// füllt (api/zug?fortschritt=1). Ist der frische Zug da, fährt er von links herein; nicht erreichbar ist der Server,
+// steht der alte Zug da. Fragt jemand einen Leitstand-Knopf, trägt jeder Waggon ein „wird aktualisiert“-Zeichen,
+// bis der frische Zug zeichnet.
 (() => {
   const {waggon, el} = App;
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
   let vornWagen = null; // p des neu angemeldeten Wagens, der blinkt (nachVorn)
   let abfahrend = false; // der Zug fährt gerade hinaus (abfahrtFeiern)
+  let zugLaedt = !!((window.MR_ZUG || {}).nachladen); // baut der Server neu: Lade-Icon am Eingang statt des alten Zugs
+  let ladeTimer = null; // Takt der Fortschritts-Frage (fortschrittFragen)
   let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',
@@ -330,7 +338,8 @@
   }
   function zugZeichnen() {
     const box = document.getElementById('zug');
-    if (!box || abfahrend) return; // während der Ausfahrt nicht neu zeichnen (der Zug stünde wieder in der Mitte)
+    if (!box || abfahrend || zugLaedt) return; // während der Ausfahrt nicht neu zeichnen (der Zug stünde wieder in der
+                                              // Mitte); solange der frische Zug nachlädt, steht das Lade-Icon da
     box.innerHTML = '';
     augeSetzen();
     const zeigen = zugWagen.map((w, i) => [w, i]).filter(([w]) => !imGleis(w));
@@ -514,6 +523,108 @@
         });
     });
   }
+  // ---- Zug nachlädt: Lade-Icon am Eingang, Ankunft von links, „wird aktualisiert“ an den Waggons
+  // Die Seite hat schon einen Zug (/zug.js lieferte den zuletzt gebauten sofort) und der baut im Hintergrund neu
+  // (nachladen). Bis der frisch ist, steht statt des alten Zugs ein Lade-Icon am Eingang: Sprechblase mit Mini-Lok,
+  // deren Hintergrund sich als Torte nach dem Fortschritt des Server-Baus füllt (alle 300 s gefragt). Ist der Zug da
+  // (zugSetzen), fährt er von links herein; schlägt das Nachladen fehl, steht der alte Zug da.
+  const LADE_H = 92; // so hoch das Zug-SVG (Waggons + Schiene): der Kopf springt zwischen Icon und Zug nicht
+  /** Mini-Lok (Seitenansicht, nach rechts), um (0,0) zentriert – für die Torte (r = 15) in ladeInhalt. */
+  function miniLok() {
+    return '<g class="lade-lok">' +
+      '<rect x="-10.5" y="-10" width="4" height="5.5" rx="1" class="ld"/>' + // Schornstein
+      '<rect x="-12.5" y="-4.5" width="15" height="8.5" rx="3" class="ld"/>' + // Kessel
+      '<rect x="2.5" y="-9" width="9.5" height="13" rx="2" class="ld"/>' + // Führerhaus
+      '<rect x="4.3" y="-7.2" width="5.9" height="5.4" rx="1" class="lf"/>' + // Fenster
+      [-7.5, 0.5, 8].map(x =>
+        `<circle cx="${x}" cy="6" r="2.7" class="ld"/><circle cx="${x}" cy="6" r="1" class="lf"/>`).join('') +
+      '<line x1="-9" y1="10" x2="9" y2="10" class="ls"/>' + // Schiene
+      '</g>';
+  }
+  /** Die Torte: Füllung als Sektor von 12 Uhr im Uhrzeigersinn, p = 0 … 1 (0: nichts, 1: ganze Scheibe). */
+  function torte(cx, cy, r, p) {
+    if (p <= 0) return '';
+    if (p >= 1) return `<circle cx="${cx}" cy="${cy}" r="${r}" class="lade-torte"/>`;
+    const a = p * 2 * Math.PI - Math.PI / 2,
+      x = (cx + r * Math.cos(a)).toFixed(1),
+      y = (cy + r * Math.sin(a)).toFixed(1);
+    return `<path class="lade-torte" d="M${cx} ${cy} L${cx} ${cy - r} A${r} ${r} 0 ${p > 0.5 ? 1 : 0} 1 ${x} ${y} Z"/>`;
+  }
+  /** Inhalt des Lade-Icons (Sprechblase, Torte, Mini-Lok, Text); f: {phase, done, total} von api/zug?fortschritt=1. */
+  function ladeInhalt(f) {
+    const p = f && f.total > 0 ? Math.max(0, Math.min(1, f.done / f.total)) : 0,
+      phase = (f && f.phase) || 'legt los',
+      prozent = Math.round(p * 100);
+    return `<title>Zug wird neu geladen: ${esc(phase)} (${prozent} %)</title>` +
+      '<path class="lade-blase" d="M16 22 H166 A10 10 0 0 1 176 32 V56 A10 10 0 0 1 166 66 H34 L15 79 L22 66 ' +
+      'H16 A10 10 0 0 1 6 56 V32 A10 10 0 0 1 16 22 Z"/>' +
+      '<circle cx="34" cy="44" r="15" class="lade-torte-bg"/>' +
+      torte(34, 44, 15, p) +
+      `<g transform="translate(34 43)">${miniLok()}</g>` +
+      '<text x="58" y="40" class="lade-titel">Zug lädt …</text>' +
+      `<text x="58" y="56" class="lade-phase">${esc(phase)} · ${prozent} %</text>`;
+  }
+  function zugLadeZeichnen() {
+    const box = document.getElementById('zug');
+    if (!box || abfahrend) return;
+    box.innerHTML = '';
+    augeSetzen(); // das Abstellgleis gibt es auch, während der Zug nachlädt (Zahl aus dem alten Zug)
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'zug-lade');
+    svg.setAttribute('width', 240);
+    svg.setAttribute('height', LADE_H);
+    svg.innerHTML = ladeInhalt(null);
+    box.appendChild(svg);
+    fortschrittFragen();
+  }
+  /** Den Bau-Fortschritt fragen (Torte und Text), solange das Icon steht. */
+  function fortschrittFragen() {
+    clearTimeout(ladeTimer);
+    ladeTimer = setTimeout(() => {
+      fetch('/api/zug?fortschritt=1')
+        .then(r => r.json())
+        .then(d => {
+          if (!zugLaedt) return;
+          const svg = document.querySelector('#zug svg.zug-lade');
+          if (svg) svg.innerHTML = ladeInhalt(d);
+        })
+        .catch(() => {})
+        .then(() => {
+          if (zugLaedt) fortschrittFragen();
+        });
+    }, 300);
+  }
+  /** Der frische Zug ist gezeichnet: er fährt von links herein – vom Eingang, wo das Lade-Icon stand. */
+  function zugAnkommen(svg) {
+    if (!svg) return;
+    const box = svg.parentElement,
+      versatz = svg.getBoundingClientRect().left - box.getBoundingClientRect().left,
+      breit = svg.getBoundingClientRect().width;
+    svg.animate([{transform: `translateX(${-(breit + versatz + 20)}px)`}, {transform: 'none'}],
+      {duration: 1500, easing: 'ease-out'});
+  }
+  /** Nachladen nicht erreichbar: nicht länger am Eingang warten – den alten Zug zeichnen (ohne Spektakel). */
+  App.zugLadeFehler = () => {
+    if (!zugLaedt) return;
+    zugLaedt = false;
+    clearTimeout(ladeTimer);
+    zugZeichnen();
+  };
+  /** „wird aktualisiert“: fragt jemand einen Leitstand-Knopf (bahnhof.js), trägt jeder Waggon im Zug ein Zeichen
+   * (drehender Wirbel), bis der frische Zug zeichnet – die Neuzeichnung nimmt es einfach mit sich weg. */
+  function zugMarkieren(an) {
+    document.querySelectorAll('#zug .wg').forEach(g => {
+      const alt = g.querySelector('.aktualisierung');
+      if (an && !alt) {
+        const k = g.querySelector('.kasten');
+        if (!k) return;
+        g.insertAdjacentHTML('beforeend',
+          `<g class="aktualisierung" transform="translate(${+k.getAttribute('x') + W - 3} ${+k.getAttribute('y') + 3})">` +
+          '<title>wird aktualisiert …</title><circle r="6.5" class="akgrund"/><circle r="3.4" class="akwirbel"/></g>');
+      } else if (!an && alt) alt.remove();
+    });
+  }
+  App.zugMarkieren = zugMarkieren;
   // Waggon-Karte (aufgeklappter lokaler Waggon): Projektinfos, von/bis wählen (gespeichert in der Akte des Projekts),
   // „↺ Standard“ = wie in der Einstellung
   let karte = null;
@@ -636,11 +747,13 @@
       })
       .catch(() => App.melden(App.serverWeg));
   }
-  zugZeichnen();
+  if (zugLaedt) zugLadeZeichnen();
+  else zugZeichnen();
   App.kopfhoeheSetzen?.();
   addEventListener('resize', () => {
     karteZu();
-    zugZeichnen();
+    if (zugLaedt) zugLadeZeichnen();
+    else zugZeichnen();
   });
   /** Offener Wagen mit fassung, der neu im Zug ist oder dessen fassung sich geändert hat (nicht der eigene). */
   function neuAngemeldet(alt, neu) {
@@ -667,11 +780,16 @@
     App.melden('→ neu angemeldet: ' + name);
     setTimeout(() => (location.href = w.datei), 600);
   }
-  /** Neue Waggons (vom Server) zeigen; vorholen (neue Nummer des Zugs): ein neu angemeldeter kommt nach vorn. */
+  /** Neue Waggons (vom Server) zeigen; vorholen (neue Nummer des Zugs): ein neu angemeldeter kommt nach vorn.
+   * Stand der Seite am Lade-Icon (zugLaedt): der frische Zug fährt herein (zugAnkommen). */
   function zugSetzen(wagen, vorholen) {
-    const neu = vorholen && neuAngemeldet(zugWagen, wagen);
+    const neu = vorholen && neuAngemeldet(zugWagen, wagen),
+      ankam = zugLaedt;
+    zugLaedt = false;
+    clearTimeout(ladeTimer);
     zugWagen = wagen;
     zugZeichnen();
+    if (ankam) zugAnkommen(document.querySelector('#zug svg'));
     App.kopfhoeheSetzen?.();
     if (neu) nachVorn(neu);
   }

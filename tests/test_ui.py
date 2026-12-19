@@ -564,7 +564,10 @@ def teil_rest(b, f):
     b.warten_bis("App.waggon", timeout=10)
     if not b.js("App.waggon.dateien > 20"):
         return  # weniger Dateien als ERSTE_DATEIEN: nichts nachzuladen
+    assert b.js("!!document.getElementById('liste-fortschritt')"), \
+        "kein Fortschritts-Balken in der Dateiliste, solange der Rest nachlädt"
     b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)
+    assert b.js("!document.getElementById('liste-fortschritt')"), "der Balken ist nicht mit dem Rest weg"
     ges = "document.querySelectorAll('main .datei').length"
     assert b.js(f"{ges} === App.dateien.length && {ges} === document.querySelectorAll('#liste a').length"), \
         "nach dem Nachladen nicht alle Dateien im DOM bzw. in der Liste"
@@ -573,6 +576,60 @@ def teil_rest(b, f):
     assert b.js(f"!!({gross}) && !!({gross}.querySelector('.spaet button'))"), "große Datei im Rest ist nicht zugeklappt"
     b.klicken('.datei[data-pfad="viele_gross.txt"] .spaet button')
     b.warten_bis(f"{gross} && {gross}.querySelector('table.sbs, table.inl')", timeout=10)
+
+
+def blockiere(b, muster):
+    """Hält den ersten Fetch, dessen URL `muster` enthält (alle folgenden laufen echt). Löst die Blockade, indem der
+    gehaltenen Anfrage der echte Fetch nachgereicht wird; gibt die Skript-Kennung zurück, die der Aufrufer wieder
+    entfernt, sobald die Blockade nicht mehr gebraucht wird (spätere Seiten laden dann ohne Blockade)."""
+    skript = ("(() => { const echt = window.fetch; let geblockt = 0; const loose = [];"
+              " window.fetch = (u, ...r) => { const p = String((u && u.url) || u);"
+              f"  if (!geblockt && p.includes({json.dumps(muster)})) {{ geblockt = 1;"
+              "    return new Promise(res => loose.push(() => res(echt(u, ...r)))); }"
+              "  return echt(u, ...r); };"
+              " window.blockadeLoesen = () => loose.splice(0).forEach(lose => lose()); })()")
+    return b.c.rufen("Page.addScriptToEvaluateOnNewDocument", {"source": skript}, sitzung=b.s)["identifier"]
+
+
+def teil_zug_lade(b, f):
+    """Zug nachlädt: Baut der Server den Zug im Hintergrund neu (nachladen von /zug.js), steht am Eingang ein
+    Lade-Icon statt des alten Zugs – Sprechblase mit Mini-Lok, deren Hintergrund sich tortenstück artig nach dem
+    Bau-Fortschritt füllt (api/zug?fortschritt=1, Phase und Prozent im Text). Ist der frische Zug da, fährt er von
+    links herein. Fragt ein Leitstand-Knopf („↻ MRs“, nur mit GitLab), trägt jeder Waggon solange ein
+    „wird aktualisiert“-Zeichen, bis der frische Zug gezeichnet hat."""
+    b.laden(f.srv.url(f.pfad))
+    b.warten_bis("App.waggon && document.querySelector('#zug .wg')", timeout=15)  # den Zug einmal bauen (synchronous)
+    # Den ersten Fang des frischen Zugs festhalten: die Seite bleibt am Lade-Icon, bis die Blockade gelöst wird
+    ident = blockiere(b, "warten=1")
+    try:
+        b.laden(f.srv.url(f.pfad))
+        b.warten_bis("document.querySelector('#zug svg.zug-lade')", timeout=15)
+        b.warten_bis("(document.querySelector('#zug .lade-phase') || {}).textContent", timeout=5)
+        phase = b.js("document.querySelector('#zug .lade-phase').textContent")
+        assert phase and " · " in phase and phase.endswith(" %"), f"das Lade-Icon zeigt keinen Fortschritt: {phase!r}"
+        assert b.js("!!document.querySelector('#zug .lade-torte-bg')"), "im Lade-Icon fehlt die Torte (Hintergrund)"
+        assert b.js("!!document.getElementById('auge')"), "während des Nachladens fehlt das Auge"
+    finally:
+        b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+    b.js("App.zugHolen(true)")  # der Blocker hält nur den ersten Fang: jetzt darf der frische Zug ankommen
+    b.warten_bis("document.querySelector('#zug .wg') && !document.querySelector('#zug svg.zug-lade')", timeout=15)
+    assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") >= 1, \
+        "der frische Zug ist nicht von links hereingefahren (keine Ankunfts-Animation)"
+    if not b.js("!!document.querySelector('#bahnhof button[data-g=\"mrliste\"]')"):
+        return  # ohne GitLab (lokaler Fall) gibt es keinen Knopf, der die Markierung auslösen könnte
+    # „↻ MRs“: solange GitLab antwortet, trägt jeder Waggon das „wird aktualisiert“-Zeichen; der frische Zug
+    # nimmt es beim Zeichnen einfach mit weg
+    ident = blockiere(b, "/api/gitlab")
+    try:
+        b.klicken('#bahnhof button[data-g="mrliste"]')
+        b.warten_bis("document.querySelectorAll('#zug .wg').length > 0 && document.querySelectorAll('#zug .wg .aktualisierung')"
+                     ".length === document.querySelectorAll('#zug .wg').length", timeout=10)
+        assert b.js("getComputedStyle(document.querySelector('#zug .aktualisierung .akwirbel')).animationName") == "drehen", \
+            "der Wirbel „wird aktualisiert“ dreht sich nicht"
+    finally:
+        b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+    b.js("window.blockadeLoesen()")
+    b.warten_bis("!document.querySelector('#zug .aktualisierung')", timeout=20)
 
 
 def teil_aussen(b, f):
@@ -1020,7 +1077,7 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "darstellung": teil_darstellung,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
-         "rest": teil_rest,
+         "rest": teil_rest, "zug_lade": teil_zug_lade,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
