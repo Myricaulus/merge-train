@@ -270,7 +270,9 @@ Abgleich des Klons mit dem GitLab-Stand.
 `./testen` wählt nach den geänderten Dateien aus; Einzelheiten oben in `testen`.
 - Achsen: Auswahl (`--seit`, `--voll`, `--liste`, `--push`), Teil.
 - Ort: `testen` (`MODUL_TEILE`, `plugin_tests`, `wache`), `TEILE` in `tests/test_gitlab.py` und `tests/test_ui.py`;
-  Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`.
+  Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`; der Flüssigkeits-Vergleich
+  `perf/vergleich.py` (docs/performance.md, „Messskripte“): `tests/test_vergleich.py` – ein Busy-Loop in
+  `diff.js` muss ⚠ bei load und Exit 1 bringen, nur mit `--voll` wie `tests/test_ui.py`.
 - Hänger: `Pipe.FRIST` (CDP-Aufruf ohne Antwort, `perf/cdp_messung.py`) und `TEIL_FRIST` je UI-Teil (`MT_UI_FRIST`)
   werden ein ✗ mit Stack; `tests/test_ui.py` meldet „▶ fall:teil“ vor und „✓ fall:teil (n s)“ nach jedem Teil und
   schreibt die Dauern nach `.git/merge-train-ui-dauer`, `./testen --liste` zeigt sie.

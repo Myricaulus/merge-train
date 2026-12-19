@@ -3,8 +3,8 @@
 
   ./testen              Änderungen gegen HEAD (Index, Arbeitsverzeichnis, neue Dateien)
   ./testen --seit REF   Änderungen seit REF (z. B. origin/main)
-  ./testen --voll       alles: ./pruefen, alle Einzeltests, alle Teile von tests/test_gitlab.py, die UI-Tests
-                        (tests/test_ui.py, echter Browser – nur hier, also im pre-push, nie im pre-commit)
+  ./testen --voll       alles: ./pruefen, alle Einzeltests, alle Teile von tests/test_gitlab.py, die Browser-Tests
+                        (tests/test_ui.py, tests/test_vergleich.py – nur hier, also im pre-push, nie im pre-commit)
   ./testen --liste      nur zeigen, was laufen würde, dazu die zuletzt gemessene Dauer je UI-Teil (aus
                         .git/merge-train-ui-dauer, geschrieben von tests/test_ui.py) – für Fristen, die nicht geraten sind
   ./testen --push       pre-push (Zeilen von git auf stdin): jeder gepushte Commit, dessen Baum noch nicht voll getestet
@@ -28,8 +28,8 @@ Auswahl:
   • src/merge_train/plugins/<name>/ → Smoke (importiert auch die Plugins) + plugins/<name>/tests/test_*.py
                                     (--voll: die aller Plugins); plugins/<name>/tests/ui.py (Browser) läuft nur mit
                                     --voll in tests/test_ui.py; der Lader plugins/__init__.py wie ein Modul „plugins“
-  • tests/…                       → die geänderte Testdatei ganz (tests/test_ui.py: nichts, läuft nur mit --voll;
-                                    tests/plugin_beispiel/: Teil „plugin“, der Vertragstest der Schnittstelle)
+  • tests/…                       → die geänderte Testdatei ganz (tests/test_ui.py, tests/test_vergleich.py: nichts,
+                                    laufen nur mit --voll; tests/plugin_beispiel/: Teil „plugin“, der Vertragstest der Schnittstelle)
   • docs/, *.md, skill/ …         → nichts
   • alles andere                  → --voll
 Ausgabe nur bei Fehlern ausführlich, sonst eine Zeile je Schritt. Exit 1 beim ersten Fehler.
@@ -190,6 +190,8 @@ def auswahl(pfade, voll):
             continue
         if p == "tests/test_ui.py":
             continue  # nur mit --voll (pre-push)
+        if p == "tests/test_vergleich.py":
+            continue  # nur mit --voll (pre-push), wie tests/test_ui.py
         if p in ("tests/test_gitlab.py", "tests/fake-glab", "bauen"):
             smoke = True; teile |= set(ALLE_TEILE)
             continue
@@ -438,6 +440,7 @@ def main():
                     schritt(f"Plugin {name}: {os.path.basename(t)}", [sys.executable, t], env)
             if voll:
                 schritt("UI-Tests (Browser)", [sys.executable, "tests/test_ui.py"])
+                schritt("Vergleich (perf/vergleich.py)", [sys.executable, "tests/test_vergleich.py"])
             if baum:
                 eintragen(baum)
         finally:

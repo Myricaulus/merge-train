@@ -41,9 +41,9 @@ def test_repo(t):
     return repo
 
 
-def bauen(t, ref):
-    """REF bzw. Arbeitsstand (ref None) nach t/<name>/merge-train bauen."""
-    ziel = os.path.join(t, ref or "arbeitsstand")
+def bauen(t, ref, name=None):
+    """REF bzw. Arbeitsstand (ref None) nach t/<name>/merge-train bauen; name: Ordnername (Standard: ref)."""
+    ziel = os.path.join(t, name or ref or "arbeitsstand")
     os.makedirs(ziel)
     if ref:
         archiv = subprocess.run(["git", "-C", HIER, "archive", ref, "src", "bauen"], capture_output=True, check=True).stdout
