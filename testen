@@ -21,7 +21,7 @@ derselbe Inhalt gilt dann als getestet, egal unter welchem Commit oder Branch.
 
 Auswahl:
   • web/*.js|css, web.py, pruefen, biome.json, werkzeug/  → ./pruefen (werkzeug/*.py: auch die Einzeltest-Klassen,
-                                    die das Skript importieren – automatisch aus den Imports ermittelt, QR8)
+                                    die das Skript importieren oder das Skript der Klasse importiert – QR8/QR9)
   • Python in src/                → Bau nach tests/bau/ und Import aller Module (Smoke)
                                     + die Klassen von tests/test_einheiten.py, deren Module (samt allem, was diese aus
                                       src/ importieren) sich geändert haben – automatisch aus den Imports ermittelt
@@ -158,6 +158,30 @@ def einheiten_klassen(module, huelle):
     return klassen
 
 
+def erweckte_werkzeuge(geaendert):
+    """Die geänderten werkzeug-Skripte plus alle, die (auch transitiv) eines davon importieren –
+    ändert commit_diff.py, müssen die Tests von tot_finden/app_pruefen/dubletten mitlaufen."""
+    abhaengt = {}  # Werkzeug-Modul → Skripte, die es importieren
+    for f in sorted(os.listdir(os.path.join(HIER, "werkzeug"))):
+        if not f.endswith(".py"):
+            continue
+        ziel = "werkzeug/" + f
+        baum = ast.parse(open(os.path.join(HIER, "werkzeug", f), encoding="utf-8").read())
+        for k in ast.walk(baum):
+            namen = ([a.name for a in k.names] if isinstance(k, ast.Import)
+                     else [k.module] if isinstance(k, ast.ImportFrom) and not k.level else [])
+            for n in namen:
+                if os.path.exists(os.path.join(HIER, "werkzeug", n + ".py")):
+                    abhaengt.setdefault("werkzeug/" + n + ".py", set()).add(ziel)
+    erweitere, offen = set(geaendert), list(geaendert)
+    while offen:
+        for s in abhaengt.get(offen.pop(), ()):
+            if s not in erweitere:
+                erweitere.add(s)
+                offen.append(s)
+    return erweitere
+
+
 def auswahl(pfade, voll):
     """(pruefen?, smoke?, Einzeltest-Klassen oder 'alle', Teile, Plugins, deren Tests laufen, Gründe)."""
     module, huelle = modul_graph()
@@ -223,7 +247,7 @@ def auswahl(pfade, voll):
         klassen = "alle"
     else:
         alle = einheiten_klassen(module, huelle)
-        beruehrt = geaenderte_module | geaenderte_werkzeuge
+        beruehrt = geaenderte_module | (erweckte_werkzeuge(geaenderte_werkzeuge) if geaenderte_werkzeuge else set())
         klassen = sorted(k for k, mods in alle.items()
                          if (mods and mods & beruehrt) or (mods is None and geaenderte_module)) if beruehrt else []
         if len(klassen) == len(alle):

@@ -40,7 +40,7 @@ from merge_train.gespraech import gespraech_aktion
 from merge_train.server import Anfrage, bearbeiten
 from merge_train import review
 from merge_train import frachtbrief
-import app_pruefen, tot_finden  # noqa: E402  (QR8: Toter-Code-Prüfungen, laufen gegen einen Temp-Baum)
+import app_pruefen, tot_finden, dubletten  # noqa: E402  (QR8/QR9: Prüf-Skripte, laufen gegen einen Temp-Baum)
 
 
 def git(*a):
@@ -1919,6 +1919,79 @@ class TotFindenTest(unittest.TestCase):
             gefunden = {(rel, name) for rel, _z, name, _m in tot_finden.finden(tmp, diff="HEAD")}
             self.assertIn(("src/merge_train/plugins/eig/__init__.py", "toter_plugin_helfer"), gefunden)
             self.assertNotIn(("src/merge_train/modul.py", "tote_python_funktion"), gefunden)
+
+
+class DublettenTest(unittest.TestCase):
+    """QR9: Dubletten finden – eine kopierte Funktion (andere Variablennamen) wird gefunden, eine andere nicht;
+    --diff meldet nur Paare, deren eine Seite in den Commit-Zeilen liegt."""
+
+    KOPIE = """\
+def kopiert_{name}(erpis, balg):
+    erpis = erpis + balg * 2
+    balg = balg - erpis
+    if erpis > balg:
+        for i in range(erpis):
+            balg = balg + i * 3
+        erpis = erpis - 1
+    else:
+        while balg > 0:
+            balg = balg // 2
+            erpis = erpis + balg
+    return erpis, balg
+"""
+    ANDERS = """\
+def anders(zorn, grombeut):
+    ergebnis = []
+    for schritt in range(zorn):
+        if schritt % 2 == 0:
+            ergebnis.append(schritt * grombeut)
+        else:
+            ergebnis = ergebnis + [schritt]
+    try:
+        return sum(ergebnis)
+    except TypeError:
+        return 0
+"""
+
+    def baum(self, ort):
+        """a.py: kopiert_eins und anders; b.py: kopiert_zwei – dieselbe Funktion mit anderen Variablen."""
+        os.makedirs(f"{ort}/src/merge_train", exist_ok=True)
+        open(f"{ort}/src/merge_train/a.py", "w", encoding="utf-8").write(
+            self.KOPIE.format(name="eins") + "\n\n" + self.ANDERS)
+        open(f"{ort}/src/merge_train/b.py", "w", encoding="utf-8").write(
+            self.KOPIE.format(name="zwei").replace("erpis", "zorn").replace("balg", "grombeut"))
+
+    def test_kopiert_und_anders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.baum(tmp)
+            paar = dubletten.finden(tmp)
+            self.assertEqual(len(paar), 1)  # nur eins ↔ zwei; anders passt in keiner Richtung
+            rel_a, z_a, e_a, rel_b, z_b, e_b, n = paar[0]
+            self.assertEqual((rel_a, rel_b), ("src/merge_train/a.py", "src/merge_train/b.py"))
+            self.assertGreaterEqual(n, 40)  # die ganze Funktion, nicht nur ein Fenster
+            self.assertEqual((z_a, e_a), (1, 12))  # die Zeilen der Funktion in a.py
+            self.assertEqual((z_b, e_b), (1, 12))
+
+    def test_diff_nur_commit_zeilen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.baum(tmp)
+            g = lambda *a: subprocess.run(["git", "-C", tmp, "-c", "user.email=t@t", "-c", "user.name=t", *a],
+                                          capture_output=True, text=True, check=True)
+            g("init", "-q", "-b", "main"); g("add", "-A"); g("commit", "-qm", "A")
+            # B: Kommentarzeile mitten in kopiert_zwei → das Paar hat eine Seite in den Commit-Zeilen
+            pfad = f"{tmp}/src/merge_train/b.py"
+            text = open(pfad, encoding="utf-8").read()
+            open(pfad, "w", encoding="utf-8").write(
+                text.replace("    if zorn > grombeut:", "    # geaendert\n    if zorn > grombeut:"))
+            g("add", "-A"); g("commit", "-qm", "B")
+            self.assertEqual(len(dubletten.finden(tmp, diff="HEAD")), 1)
+            # C: Änderung weit draussen in anders → keine Seite des Paares liegt in den Commit-Zeilen
+            pfad_a = f"{tmp}/src/merge_train/a.py"
+            text = open(pfad_a, encoding="utf-8").read()
+            open(pfad_a, "w", encoding="utf-8").write(text.replace("    try:", "    meldung = 1\n    try:"))
+            g("add", "-A"); g("commit", "-qm", "C")
+            self.assertEqual(dubletten.finden(tmp, diff="HEAD"), [])
+            self.assertEqual(len(dubletten.finden(tmp)), 1)  # ohne --diff bleibt das Paar bestehen
 
 
 if __name__ == "__main__":

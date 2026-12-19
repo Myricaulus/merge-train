@@ -280,6 +280,10 @@ Abgleich des Klons mit dem GitLab-Stand.
   die der Commit berührt; in `./pruefen` sind Toter-Code-Funde Hinweise (Exit 0, `TOT_HINT`), bis die
   Grundlast abgearbeitet ist. `testen` zieht Änderungen an `werkzeug/*.py` zu den Einzeltest-Klassen dazu,
   die das Skript importieren (`TotFindenTest` in `tests/test_einheiten.py`).
+- Dubletten (QR9): `werkzeug/dubletten.py` meldet ähnliche Code-Blöcke in src/merge_train (Python per
+  `tokenize`, JS per einfachem Tokenizer; Namen und Literale normalisiert, Importzeilen zählen nicht,
+  Fenster à `--min` Token). `--diff REV` filtert auf Paare mit Commit-Zeilen, `--funktionen` ordnet Paaren
+  die Bausteine aus dem Abschnitt „Querschnitt" zu. Einzeltests: `DublettenTest`.
 - Hänger: `Pipe.FRIST` (CDP-Aufruf ohne Antwort, `perf/cdp_messung.py`) und `TEIL_FRIST` je UI-Teil (`MT_UI_FRIST`)
   werden ein ✗ mit Stack; `tests/test_ui.py` meldet „▶ fall:teil“ vor und „✓ fall:teil (n s)“ nach jedem Teil und
   schreibt die Dauern nach `.git/merge-train-ui-dauer`, `./testen --liste` zeigt sie.

@@ -39,6 +39,9 @@ Baustein schon gibt. Wenn ja, diesen erweitern statt daneben etwas Neues zu baue
 geplanten Änderung schon bestehende Duplikation im Code auf, sie gleich mit beseitigen, sofern sie zur geplanten
 Änderung passt (gleiche Stelle, gleicher Baustein). Sonst nur benennen. Die Datei beim Ändern mitpflegen: neue
 Funktion = neuer Eintrag, neue Variante = ein Wort in ihrer Achse.
+Duplikate messen statt raten: `python3 werkzeug/dubletten.py [--diff REV] [--min N] [--funktionen]` meldet
+ähnliche Code-Blöcke (siehe `werkzeug/dubletten.py`); `--funktionen` zeigt an, wenn eine Seite des Paares in
+einem Baustein aus docs/funktionen.md („Querschnitt") liegt.
 
 ## Code
 
