@@ -770,6 +770,50 @@ def teil_bewegung(b, f):
         b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
 
 
+def teil_schmal(b, f):
+    """Schmales Fenster (QR5): ist die Szene zu schmal für die Stellwerk-Kabine, sind HUD und Gerüst fort –
+    das hidden-Attribut darf nicht von einer display-Regel überstimmt werden (#hud{display:flex}), und beim
+    svg-Gerüst setzt hud.js das Attribut direkt (SVGElement hat kein hidden-IDL). Über dem Ersatz-⚙ in der
+    Leitstand-Reihe liegt nichts: elementFromPoint über seiner Mitte trifft den Knopf, ein echter Mausklick
+    (Input.dispatchMouseEvent) öffnet die Optionen-Tafel. Bei breiter Fensterbreite steht das HUD wieder."""
+    b.c.rufen("Emulation.setDeviceMetricsOverride",
+              {"width": 520, "height": 700, "deviceScaleFactor": 1, "mobile": False}, sitzung=b.s)
+    try:
+        b.laden(f.srv.url(f.pfad))
+        b.warten_bis("document.querySelector('#zug svg')", timeout=15)
+        assert b.js("document.getElementById('hud').hasAttribute('hidden') && document.body.classList"
+                    ".contains('mit-hud') === false"), "Bei 520 px sollte das HUD verborgen sein"
+        assert b.js("getComputedStyle(document.getElementById('hud')).display") == "none", \
+            "Das verborgene HUD steht ungestylt oben links (display: flex schlägt das hidden-Attribut)"
+        assert b.js("document.getElementById('hud-bau').hasAttribute('hidden')"), \
+            "Am HUD-Gerüst fehlt das hidden-Attribut (svg hat kein hidden-IDL-Attribut, hud.js setzt es direkt)"
+        assert b.js("getComputedStyle(document.getElementById('hud-bau')).display") == "none", \
+            "Das verborgene HUD-Gerüst zeichnet weiter über die Szene"
+        r = b.js("(() => { const e = document.getElementById('optionen-notfall'), q = e.getBoundingClientRect();"
+                 "const t = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);"
+                 "return [e.contains(t), t && (t.id || t.tagName)]; })()")
+        assert r[0], f"Über dem Ersatz-⚙ liegt etwas anderes ({r[1]}) – ein Klick fehlt daneben"
+        b.klicken('#optionen-notfall')  # echter Mausklick, nicht element.click()
+        b.warten_bis("!document.getElementById('optionen-tafel').hidden", timeout=5)
+        assert b.js("!document.getElementById('optionen-tafel').hidden"), \
+            "Ein echter Klick auf das Ersatz-⚙ öffnet die Optionen-Tafel nicht"
+        b.js("document.getElementById('optionen-tafel').hidden = true")
+        # Audit desselben Musters: .split trägt display:inline-flex – verborgen muss der Rahmen ganz verschwinden
+        if b.js("!!document.querySelector('.split')"):
+            war = b.js("document.querySelector('.split').hidden")
+            b.js("document.querySelector('.split').hidden = true")
+            assert b.js("getComputedStyle(document.querySelector('.split')).display") == "none", \
+                "Der verborgene Abschluss-Rahmen (.split) steht weiter (display:inline-flex schlägt hidden)"
+            b.js(f"document.querySelector('.split').hidden = {str(war).lower()}")
+        # Breite zurück: das HUD kommt, die Tafel sitzt unter der Kabine
+        b.c.rufen("Emulation.clearDeviceMetricsOverride", sitzung=b.s)
+        b.warten_bis("document.body.classList.contains('mit-hud')", timeout=10)
+        assert b.js("getComputedStyle(document.getElementById('hud')).display") == "flex", \
+            "Breit genug: das HUD steht wieder"
+    finally:
+        b.c.rufen("Emulation.clearDeviceMetricsOverride", sitzung=b.s)
+
+
 def teil_zugbleibt(b, f):
     """Site-Reload oder Waggon-Wechsel (QR1): Hereinfahren – Lade-Icon am Eingang und Zufahrt von links – gibt es nur
     beim Site-Reload (der erste Aufruf im Tab zählt wie ein Reload, auch die Navigation auf die eigene Seite). Beim
@@ -1382,6 +1426,7 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "darstellung": teil_darstellung,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
          "rest": teil_rest, "zug_lade": teil_zug_lade, "zugbleibt": teil_zugbleibt, "bewegung": teil_bewegung,
+         "schmal": teil_schmal,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,

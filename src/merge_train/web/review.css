@@ -141,6 +141,9 @@ details.kliste>summary .stfilter button.sortknopf{margin-right:3px;border-color:
 #hud-bau{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 #hud{position:absolute;z-index:4;box-sizing:border-box;padding:3px 6px 3px 9px;display:flex;align-items:center;gap:8px;
  font:11px system-ui,sans-serif;color:#e8e2d0;overflow:hidden;white-space:nowrap}
+/* Das hidden-Attribut darf nicht von einer display-Regel überstimmt werden (wie #auge[hidden]); beim svg-Gerüst
+   setzt hud.js das Attribut direkt, denn SVGElement hat kein hidden-IDL-Attribut. */
+#hud[hidden],#hud-bau[hidden]{display:none}
 .hud-kabine{fill:#2b3138;stroke:#15181c;stroke-width:1.5} .hud-dach{fill:#6c655c} .hud-boden{fill:#4b5157}
 .hud-stelze{stroke:#4b5157;stroke-width:2.2;fill:none} .hud-strebe{stroke:#4b5157;stroke-width:1;fill:none}
 .hud-antenne{stroke:#4b5157;stroke-width:1.5} .hud-funk{fill:#e5534b;animation:funk 2s steps(2) infinite}
@@ -209,7 +212,7 @@ tr.neu-anfang>td{border-top:3px solid var(--tf)} tr.neu-ende>td{border-bottom:3p
 tr.neu-rahmen>td{transition:border-color .6s,box-shadow .6s}
 #titel{display:contents} .wartet-marke{margin-left:8px;color:var(--tf);border-color:var(--tf)}
 .kbox.gl{border-left-style:dashed} .gs .msg.andere{border-left-color:var(--tn)}
-.split{position:relative;display:inline-flex} .split #abschliessen{border-radius:6px 0 0 6px}
+.split{position:relative;display:inline-flex} .split[hidden]{display:none} .split #abschliessen{border-radius:6px 0 0 6px}
 .split .urteilauf{font:600 14px system-ui;padding:6px 8px;border:1px solid var(--p);border-left-color:rgba(255,255,255,.4);border-radius:0 6px 6px 0;background:var(--p);color:#fff;cursor:pointer}
 .split.u-aendern #abschliessen,.split.u-aendern .urteilauf{background:var(--tb);border-color:var(--tb);color:#1b1b1b}
 .urteilmenue{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;min-width:160px;padding:4px;background:var(--bg);border:1px solid var(--rand);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18)}

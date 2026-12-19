@@ -104,7 +104,10 @@
       x = B - W - 10,
       y = 98,
       h = 42;
-    /* ganz rechts, aber nie über der Schurre */ hudTeile.h.hidden = hudTeile.bau.hidden = W < 230;
+    /* ganz rechts, aber nie über der Schurre */ hudTeile.h.hidden = W < 230;
+    // Das Gerüst ist ein svg: es hat kein hidden-IDL-Attribut, .hidden wäre nur eine JS-Eigenschaft – das
+    // Attribut direkt setzen, damit #hud-bau[hidden] in review.css greift
+    W < 230 ? hudTeile.bau.setAttribute('hidden', '') : hudTeile.bau.removeAttribute('hidden');
     document.body.classList.toggle('mit-hud', W >= 230);
     if (!hudTeile.t.hidden) {
       // Tafel unter der Kabine (breit genug), sonst oben links unter der Leitstand-Reihe
