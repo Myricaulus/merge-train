@@ -29,9 +29,15 @@
   let zugLaedt = !!((window.MR_ZUG || {}).nachladen); // baut der Server neu: Lade-Icon am Eingang statt des alten Zugs
   let ladeTimer = null; // Takt der Fortschritts-Frage (fortschrittFragen)
   // Der Browser darf weniger Bewegung verlangen (Einstellung am Gerät): dann fährt nichts herein und hinaus, der
-  // Daumen-Regen bleibt aus. Kurze Signale (Blinken neuer Kommentare) und die Torte des Lade-Icons bleiben: sie
-  // melden etwas, sie unterhalten nicht.
-  const bewegt = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Daumen-Regen bleibt aus. Die Optionen-Tafel kann es zusätzlich vorschreiben (localStorage.bewegung). Kurze
+  // Signale (Blinken neuer Kommentare) und die Torte des Lade-Icons bleiben: sie melden etwas, sie unterhalten
+  // nicht.
+  const bewegt = () => {
+    try {
+      if (localStorage.bewegung === '1') return false;
+    } catch (_) {}
+    return !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
   let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',

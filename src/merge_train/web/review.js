@@ -2,9 +2,11 @@
 // Abschließen; fragt alle 4 s den Stand ab (neue Daten, neuer Stand: neuHolen, neue Nummer des Zugs: zugNrPruefen,
 // neuer Server). Braucht von App: waggon, kann,
 // el, uhrzeit, melden, meldung, serverWeg, dateien, dateiLinks, kopfhoeheSetzen, aus diff.js waggonAbfrage, nurLesen,
-// seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe; später geladen:
-// hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar (hud.js), zugHolen, zugNrPruefen (bahnhof.js), neuHolen (tausch.js). Stellt bereit: review (Daten der Seite),
-// zeichnen, STAENDE, werZeichen, direkt, fadenErledigen, kommentarAktion, reviewLaden.
+// seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe; später
+// geladen: hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar (hud.js), zugHolen, zugNrPruefen (bahnhof.js),
+// neuHolen (tausch.js), komfortGezeichnet (hud.js). Stellt bereit: review (Daten der Seite),
+// zeichnen, STAENDE, werZeichen, direkt, fadenErledigen, kommentarAktion, reviewLaden, komfortLesen, komfortSetzen,
+// komfortFragen.
 (() => {
   const {
     el,
@@ -148,23 +150,105 @@
   }
   function sofort(w) {
     try {
-      if (w !== undefined) localStorage.sofort = w ? 1 : '';
-      return !!localStorage.sofort;
+      if (w !== undefined) localStorage.sofort = w ? '1' : '0';
+      return localStorage.sofort === '1';
     } catch (_) {
       return false;
     }
-  } // „sofort senden“, bleibt gespeichert
+  } // „sofort senden“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
   function direkt(w) {
     try {
-      if (w !== undefined) localStorage.direkt = w ? 1 : 0;
-      return localStorage.direkt !== '0';
+      if (w !== undefined) localStorage.direkt = w ? '1' : '0';
+      return localStorage.direkt === '1';
     } catch (_) {
-      return true;
+      return false;
     }
-  } // „direkt veröffentlichen“ (Standard an), bleibt gespeichert
-  const DIREKT_TITEL =
-    '„Review abschließen“ veröffentlicht die Kommentare gleich in GitLab (eine Benachrichtigung wie „Submit review“, ' +
-    'auch für deine übrigen Entwürfe in diesem MR); aus: nur als Entwürfe übertragen, abschicken in GitLab';
+  } // „direkt veröffentlichen“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
+  // Komfort-Einstellungen (Schema: Default unbekannt, „aus“ = defensive, sichere Einstellung, „ein“ = mehr Komfort,
+  // aber mehr Vertrauen in die Software). Unbekannt zeigt sich als aus. Angenommen wird der Wert nur durch das
+  // einmalige Komfort-Popup (okay) oder einen expliziten Klick auf ein Häkchen (Dialog, Optionen-Tafel).
+  const komfortOffen = () => {
+    const o = [];
+    try {
+      if (localStorage.sofort === undefined) o.push('sofort');
+      if (localStorage.direkt === undefined) o.push('direkt');
+    } catch (_) {}
+    return o;
+  };
+  const KOMFORT_NAME = {sofort: 'sofort senden', direkt: 'direkt veröffentlichen'};
+  const KOMFORT_ERKLAERUNG = {
+    sofort: 'ein: Fragen an den Agenten ohne Klick rausschicken, Antworten auf GitLab-Diskussionen ohne Entwurf ' +
+      'gleich veröffentlichen. aus: alles erst auf Knopfdruck, als Entwürfe.',
+    direkt: 'ein: „Review abschließen“ veröffentlicht die Kommentare gleich in GitLab (eine Benachrichtigung wie ' +
+      '„Submit review“). aus: nur als Entwürfe übertragen, in GitLab selbst abschicken.'
+  };
+  /** Das Komfort-Popup: einmal pro Sitzung (sessionStorage), beim ersten GitLab-Versand mit noch offenen
+   * Einstellungen. Zeigt die Offenen mit Erklärung, Komfort vorausgewählt; „okay“ übernimmt die angezeigten
+   * Werte, „abbrechen“ lässt sie offen (unbekannt). Der Versand wartet auf das Popup. */
+  function komfortPopup(danach) {
+    let offen;
+    try {
+      if (sessionStorage.komfortPopup) return danach();
+      offen = komfortOffen();
+      if (!offen.length) return danach();
+      sessionStorage.komfortPopup = '1';
+    } catch (_) {
+      return danach();
+    }
+    const wahl = {};
+    const karte = el(
+      'div',
+      {class: 'komfort-karte', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Komfort-Einstellungen'},
+      el('h2', {}, 'Komfort oder defensiv?'),
+      el('p', {}, 'Bevor etwas nach GitLab raus geht, entscheidet sich hier, was merge-train allein darf: „ein“ ist ' +
+        'komfortabler, „aus“ defensiv – solange offen, bleibt defensiv.'),
+      ...offen.map(n => {
+        const c = el('input', {type: 'checkbox', class: 'komfort-haken'});
+        c.checked = true; // Komfort vorausgewählt: hier wird der Komfort-Weg angeboten
+        wahl[n] = c;
+        return el('label', {class: 'komfort-zeile'}, c, el('b', {}, KOMFORT_NAME[n]), el('span', {}, KOMFORT_ERKLAERUNG[n]));
+      })
+    );
+    const ueber = an => {
+      document.removeEventListener('keydown', esc);
+      overlay.remove();
+      if (an) offen.forEach(n => (n === 'sofort' ? sofort : direkt)(wahl[n].checked));
+      App.komfortGezeichnet?.();
+      danach();
+    };
+    const esc = e => {
+      if (e.key === 'Escape') ueber(false);
+    };
+    karte.appendChild(
+      el(
+        'div',
+        {class: 'komfort-knoepfe'},
+        el('button', {onclick: () => ueber(false)}, 'abbrechen (bleibt offen)'),
+        el('button', {class: 'haupt', onclick: () => ueber(true)}, 'okay (übernehmen)')
+      )
+    );
+    const overlay = el('div', {class: 'komfort'}, karte);
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', esc);
+    karte.querySelector('input').focus();
+  }
+  /** Ein GitLab-Versand wartet auf die Entscheidung, dann geht er. */
+  function komfortWarten(gehen) {
+    return new Promise(res => komfortPopup(res)).then(gehen);
+  }
+  // Für die Optionen-Tafel (web/hud.js): Komfort-Einstellungen lesen und setzen, das Häkchen im Dialog
+  // mitziehen, die Tafel nach Änderungen neu zeichnen und die Entscheidung jederzeit einholen lassen.
+  App.komfortLesen = () => ({sofort: sofort(), direkt: direkt(), offen: komfortOffen()});
+  App.komfortSetzen = (name, w) => {
+    (name === 'sofort' ? sofort : direkt)(w);
+    document.querySelectorAll('.sofort-haken').forEach(x => (x.checked = sofort()));
+    if (name === 'direkt') {
+      abschliessenStand();
+      kommentarListe(); // Filter „Entwurf in GitLab“ nur ohne direkt
+    }
+    App.komfortGezeichnet?.();
+  };
+  App.komfortFragen = () => komfortPopup(() => App.komfortGezeichnet?.());
   function zeigFremde(w) {
     try {
       if (w !== undefined) localStorage.fremdeFaeden = w ? 1 : '';
@@ -184,6 +268,7 @@
     c.addEventListener('change', () => {
       sofort(c.checked);
       document.querySelectorAll('.sofort-haken').forEach(x => (x.checked = c.checked)); // alle Häkchen gleich
+      App.komfortGezeichnet?.(); // die Optionen-Tafel zeigt mit
     });
     return c;
   }
@@ -268,10 +353,13 @@
     App.hudZeichnen(); // ✎ im HUD
   }
   function kommentarAktion(d) {
-    return post('/api/kommentar', d).then(r => {
+    const gehen = () => post('/api/kommentar', d).then(r => {
       const x = antwort(r);
       return x;
     });
+    // Versand nach GitLab mit Komfort-Wirkung (neu, antworten, ändern): erst die Entscheidung, dann senden.
+    // fadenAktion schickt Fragen an den Agenten (gespraech) – dort zählt der Komfort nicht, dort läuft es durch.
+    return !d.gespraech && ['neu', 'antworten', 'aendern'].includes(d.aktion) ? komfortWarten(gehen) : gehen();
   }
   function autoLaden() {
     [...review.kommentare, ...review.hinweise].forEach(x => {
@@ -987,8 +1075,6 @@
     } else gsStand();
   }
   if (feedbackKnopf) {
-    if (!mitReview)
-      feedbackKnopf.before(el('label', {class: 'sofort', title: SOFORT_TITEL}, sofortHaken(), ' sofort senden'));
     feedbackKnopf.addEventListener('click', senden);
     promptKnopf.addEventListener('click', () =>
       post('/api/gespraech', {aktion: 'prompt'}).then(d =>
@@ -1239,17 +1325,6 @@
     abschliessenKnopf.replaceWith(split);
     split.append(abschliessenKnopf, auf, menue);
     if (abschliessenKnopf.hidden) split.hidden = true;
-    const d = el('input', {type: 'checkbox'});
-    d.checked = direkt();
-    d.addEventListener('change', () => {
-      direkt(d.checked);
-      abschliessenStand();
-      kommentarListe(); // Filter „Entwurf in GitLab“ nur ohne direkt
-    });
-    split.after(
-      el('label', {class: 'sofort', title: DIREKT_TITEL}, d, ' direkt veröffentlichen'),
-      el('label', {class: 'sofort', title: SOFORT_TITEL}, sofortHaken(), ' sofort senden')
-    );
   }
   /** „Review abschließen“ nur, wenn es lokale Entwürfe (staged) gibt – mit Urteil (genehmigen …) immer. */
   function abschliessenStand() {
@@ -1269,7 +1344,8 @@
         : 'keine lokalen Entwürfe – nichts zu übertragen';
   }
   if (abschliessenKnopf)
-    abschliessenKnopf.addEventListener('click', () => {
+    // Veröffentlichungs-Entscheidung (Komfort): solange offen, kommt das Popup zuerst – der Versand wartet
+    abschliessenKnopf.addEventListener('click', () => komfortPopup(() => {
       abschliessenKnopf.dataset.laeuft = 1;
       abschliessenKnopf.disabled = true;
       App.melden(
@@ -1291,7 +1367,7 @@
         }
         App.zugHolen();
       });
-    });
+      }));
   // auch im Hintergrund: Lebenszeichen der Seite (horchen hört auf, wenn keins mehr kommt). Neuer Server (neu gebaut
   // oder Einstellung geändert): Seite neu laden, sobald kein Eingabefeld offen ist. veraltet = die Seite zeigt nicht
   // mehr den neuesten Stand (neu gebaut: CLI, MR-Daten; lokal: im Repo hat sich etwas geändert) → je Datei tauschen

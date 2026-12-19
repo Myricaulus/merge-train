@@ -137,6 +137,14 @@ Kommentare schreiben, „Review abschließen“, Urteil.
   verlorene Entwürfe: `entwuerfe_abgleichen` mit `gerade_veroeffentlicht`), Routen `api/kommentar`,
   `api/abschliessen`; `glab`/`ich` (`gitlab.py`).
 - Erweitern: neue Art der Übertragung als weiterer `Schritt`.
+- Komfort (browserseitig, `localStorage`; Schema: Default **unbekannt**, „aus“ = defensive, sichere Einstellung,
+  „ein“ = mehr Komfort, aber mehr Vertrauen in die Software): „sofort senden“ (`sofort`) und „direkt
+  veröffentlichen“ (`direkt`). Unbekannt zeigt sich als aus; den Wert nehmen nur das Komfort-Popup oder ein
+  expliziter Klick auf ein Häkchen an (Dialog-Häkchen, Optionen-Schalttafel). Das Popup kommt einmal pro Sitzung,
+  wenn Komfort zählt (erster GitLab-Versand mit offener Entscheidung: `kommentarAktion` für neu/antworten/ändern
+  und „Review abschließen“; `komfortPopup`): es zeigt die Offenen mit Erklärung, Komfort vorausgewählt, „okay“
+  übernimmt, „abbrechen“ lässt offen – der Versand wartet darauf. Im Header steht kein Häkchen mehr, das im Dialog
+  bleibt („immer sehen, was Senden tut“).
 
 ### 11. Agent-Hinweise (drafts)
 Review-JSON eines Agenten, an ihrer Zeile übernehmen oder verwerfen.
@@ -210,6 +218,10 @@ Abgleich des Klons mit dem GitLab-Stand.
 
 ### 17. Stellwerk (HUD) und Meldungen
 - Ort: `web/hud.js`, `web/toasts.js`, Route `api/hud`.
+- Bausteine: Optionen-Schalttafel: ⚙ unter der HUD-Kabine, ist das HUD zu schmal zum Zeigen (`body.mit-hud`) ein
+  zweites ⚙ in der Leitstand-Reihe; die Tafel `#optionen-tafel` nennt die Komfort-Einstellungen (über
+  `App.komfortLesen`/`komfortSetzen`/`komfortFragen` aus `web/review.js`, „Entscheidung jetzt einholen“ holt das
+  Popup) und die Bewegung (`localStorage.bewegung`, liest `bewegt()` in `web/zug.js`).
 - Erweitern: neue Anzeigen ins HUD, Meldungen über `App.melden`, keine eigenen Banner.
 
 ### 18. Server und Prozess

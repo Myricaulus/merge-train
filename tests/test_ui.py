@@ -155,9 +155,11 @@ def fall_mr(t, port, agent=True, lokal=False):
     json.dump({"key": "DEMO-1", "branch": "feature", "agent": "Claude",
                "markers": [{"path": "App.cs", "needle": "Zeile 10 neu", "text": "Hinweis"}]}, open(hw, "w"))
     os.makedirs(os.path.join(t, "glab"))
+    # mr_liste_minuten = 0: kein automatischer Listentakt – fake-glab filtert die Rollen nicht heraus und würde !1
+    # als reviewer UND autor merken, damit wäre eigener_mr für alle späteren Teile false (anker, bereit)
     konfig = ((f'lokal = true\nprojekte = ["{repo}"]\n' if lokal else 'lokal = false\n') +
               f'glab = "{sys.executable} {HIER}/tests/fake-glab"\nport = {port}\nleerlauf = 300\ndarstellung = "nebeneinander"\n'
-              f'browser = "true"\nhinweise = ["{repo}/tasks/*-review-markers.json"]\n' + ('[agenten]\nClaude = "true"\n' if agent else "")
+              f'browser = "true"\nhinweise = ["{repo}/tasks/*-review-markers.json"]\nmr_liste_minuten = 0\n' + ('[agenten]\nClaude = "true"\n' if agent else "")
               + ('[zweige."mr-repo"]\nvon = "main"\nbis = "arbeitsstand"\n' if lokal else ""))
     srv = Server(ordner, repo, port, konfig, {"FAKE_GLAB_REPO": repo, "FAKE_GLAB_STATE": os.path.join(t, "glab")})
     subprocess.run([sys.executable, os.path.join(ordner, "merge-train"), "agent", "zeigen", hw, "--nicht-oeffnen"],
@@ -179,7 +181,10 @@ NUR_TEILE = {"gemischt": ["mrerstellen"]}  # ohne Angabe laufen nur diese (die �
 
 def seite(b, f, vorher=False, sofort=False):
     b.laden(f.srv.url(f.pfad))
-    b.js(f"localStorage.promptVorher = {'1' if vorher else chr(39) * 2}; localStorage.sofort = {'1' if sofort else chr(39) * 2}")
+    # Both comfort settings are set to known values (sofort as parameter, direkt on): the unknown state is only
+    # exercised in the "optionen" part, there it is cleared explicitly.
+    b.js(f"localStorage.promptVorher = {'1' if vorher else chr(39) * 2}; localStorage.sofort = {'1' if sofort else chr(39) * 2};"
+         f" localStorage.direkt = '1'")
     b.laden(f.srv.url(f.pfad))
     b.warten_bis("typeof App.zeichnen === 'function' || document.getElementById('feedback')")
     b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)  # Riesiger Diff: den Rest abgewartet
@@ -201,7 +206,8 @@ def teil_senden(b, f):
     vorher = len(f.gesendet())
     f.entwurf("Warum mal zwei?")
     seite(b, f)
-    assert b.js("[...document.querySelectorAll('label.sofort')].some(l => !l.closest('.kbox'))"), "kein „sofort senden“ im Kopf"
+    assert b.js("[...document.querySelectorAll('label.sofort')].every(l => l.closest('#ui-box'))"), \
+        "Header ist entschlackt: kein „sofort senden“-Häkchen mehr (nur noch im Dialog)"
     b.warten_bis("!document.getElementById('feedback').disabled")
     b.klicken("#feedback")
     f.gesendet_warten(vorher + 1)
@@ -617,7 +623,7 @@ def teil_zug_lade(b, f):
         "der frische Zug ist nicht von links hereingefahren (keine Ankunfts-Animation)"
     if not b.js("!!document.querySelector('#bahnhof button[data-g=\"mrliste\"]')"):
         return  # ohne GitLab (lokaler Fall) gibt es keinen Knopf, der die Markierung auslösen könnte
-    # „↻ MRs“: solange GitLab antwortet, trägt jeder Waggon das „wird aktualisiert“-Zeichen; der frische Zug
+    # „↻ MRs”: solange GitLab antwortet, trägt jeder Waggon das „wird aktualisiert“-Zeichen; der frische Zug
     # nimmt es beim Zeichnen einfach mit weg
     ident = blockiere(b, "/api/gitlab")
     try:
@@ -639,6 +645,64 @@ def teil_zug_lade(b, f):
             "bei vorgeschriebener reduzierter Bewegung fährt der Zug trotzdem herein"
     finally:
         b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
+
+
+def teil_optionen(b, f):
+    """Optionen-Schalttafel (⚙) und Komfort-Entscheidung: der Header trägt kein „sofort senden“-Häkchen mehr;
+    das Zahnrad öffnet die Tafel unter der HUD-Kabine (ist sie zu schmal, in der Leitstand-Reihe), die Schalter
+    schreiben localStorage (Komfort über review.js, Bewegung über bewegt in zug.js). Das Komfort-Popup kommt beim
+    ersten GitLab-Versand mit offener Entscheidung einmal pro Sitzung – okay übernimmt die angezeigten Werte,
+    abbrechen lässt sie offen – und der Versand wartet darauf. Läuft zuletzt: der GitLab-Entwurf am Ende bleibt
+    als Nebenwirkung stehen und stört keine Teile mehr."""
+    seite(b, f)
+    assert b.js("[...document.querySelectorAll('label.sofort')].every(l => l.closest('#ui-box'))"), \
+        "Header ist entschlackt: kein „sofort senden“-Häkchen mehr"
+    b.warten_bis("document.getElementById('optionen')", timeout=10)
+    b.js("document.getElementById('optionen').click()")
+    b.warten_bis("!document.getElementById('optionen-tafel').hidden", timeout=5)
+    schalte = lambda name, an: b.js(
+        f"(() => {{ const c = document.querySelector('#optionen-tafel .tafel-haken.{name}');"
+        f" c.checked = {str(an).lower()}; c.dispatchEvent(new Event('change')); }})()"
+    )
+    schalte('sofort', True)
+    assert b.js("localStorage.sofort") == "1", "Schalter „sofort senden“ schreibt nicht"
+    assert b.js("[...document.querySelectorAll('.sofort-haken')].every(c => c.checked)"), "Dialog-Häkchen zieht nicht mit"
+    schalte('sofort', False)
+    assert b.js("localStorage.sofort") == "0"
+    schalte('bewegung', True)
+    assert b.js("localStorage.bewegung") == "1"
+    schalte('bewegung', False)
+    assert b.js("localStorage.bewegung") == "0"
+    # Das Popup: Sitzung frisch, Entscheidungen offen – „Entscheidung jetzt einholen“ fragt, okay übernimmt
+    b.js("sessionStorage.removeItem('komfortPopup'); localStorage.removeItem('sofort'); localStorage.removeItem('direkt');"
+         " App.komfortGezeichnet?.()")
+    b.js("[...document.querySelectorAll('#optionen-tafel button')].find(x => x.textContent.includes('einholen')).click()")
+    b.warten_bis("document.querySelector('.komfort')", timeout=5)
+    assert b.js("document.querySelectorAll('.komfort .komfort-haken').length") == 2, "Popup zeigt nicht beide offenen Einstellungen"
+    assert b.js("[...document.querySelectorAll('.komfort .komfort-haken')].every(c => c.checked)"), "Komfort nicht vorausgewählt"
+    b.klicken(".komfort-knoepfe .haupt")
+    b.warten_bis("!document.querySelector('.komfort')", timeout=5)
+    assert b.js("localStorage.sofort") == "1" and b.js("localStorage.direkt") == "1", "okay hat nicht übernommen"
+    # Abbrechen lässt offen – und das Popup kommt in derselben Sitzung nicht wieder
+    b.js("sessionStorage.removeItem('komfortPopup'); localStorage.removeItem('sofort'); localStorage.removeItem('direkt');")
+    b.js("App.komfortFragen(() => {})")
+    b.warten_bis("document.querySelector('.komfort')", timeout=5)
+    b.klicken(".komfort-knoepfe button:not(.haupt)")
+    b.warten_bis("!document.querySelector('.komfort')", timeout=5)
+    assert b.js("localStorage.sofort === undefined && localStorage.direkt === undefined"), "abbrechen hat entschieden"
+    b.js("App.komfortFragen(() => {})")
+    assert b.js("!document.querySelector('.komfort')"), "das Popup kam in derselben Sitzung wieder"
+    # Der Versand wartet auf die Entscheidung: „Review abschließen“ holt das Popup, ehe er sendet (nur GitLab)
+    if f.mr.startswith("/mr/"):
+        d = f.srv.post("/api/kommentar", {"aktion": "neu", "text": "Entwurf fürs Popup"})
+        assert d.get("ok"), d
+        seite(b, f)
+        b.warten_bis("document.getElementById('abschliessen') && !document.getElementById('abschliessen').disabled", timeout=10)
+        b.js("sessionStorage.removeItem('komfortPopup'); localStorage.removeItem('sofort'); localStorage.removeItem('direkt')")
+        b.klicken("#abschliessen")
+        b.warten_bis("document.querySelector('.komfort')", timeout=5)
+        b.klicken(".komfort-knoepfe button:not(.haupt)")  # abbrechen: der Versand geht defensiv weiter
+        b.warten_bis("!document.querySelector('.komfort') && !document.getElementById('abschliessen').disabled", timeout=20)
 
 
 def teil_aussen(b, f):
@@ -665,11 +729,20 @@ def teil_aussen(b, f):
         b.warten_bis(an_zeile)
 
 
+def mr_liste_vergessen(f):
+    """Die gemerkte MR-Liste löschen. fake-glab filtert die Rollen nicht heraus: ein „↻ MRs“ (oder der Listentakt)
+    merkt !1 als reviewer UND autor, damit wäre eigener_mr false. Wer einen eigenen MR spielt (anker, bereit),
+    beginnt ohne Liste – wie in einem frischen Fall, wo die Rollenfallback-Akte greift."""
+    pfad = os.path.join(f.srv.ordner, "cache", "merge-train", "mrliste.json")
+    os.path.exists(pfad) and os.remove(pfad)
+
+
 def teil_anker(b, f):
     """Eigener MR, Quell-Branch ausgecheckt (Arbeitsstand): eine GitLab-Diskussion an einer lokal geänderten Zeile steht
     markiert „lokal geändert“ an ihrer Stelle; „passt hier“ macht den Ort zum Anker, die Marke verschwindet. Nur MR."""
     if f.mr.startswith("projekt:"):
         return
+    mr_liste_vergessen(f)
     zustand = f.srv.umgebung["FAKE_GLAB_STATE"]
     ap = os.path.join(f.srv.ordner, "data", "merge-train", "zweige", "gruppe%2Fdemo", "feature.json")
     json.dump([{"id": 960, "body": "Warum hier?", "author": {"id": 2, "name": "Reviewerin"}, "system": False, "resolvable": True,
@@ -780,6 +853,7 @@ def teil_bereit(b, f):
     Präfix aus dem Titel, und der Kopf kommt ohne Badge und Knopf per Tausch. Nur MR."""
     if not f.pfad.startswith("/mr/"):
         return
+    mr_liste_vergessen(f)
     mr1 = os.path.join(f.srv.umgebung["FAKE_GLAB_STATE"], "mr1.json")
     json.dump({"title": "Draft: Fertig bald", "author": {"id": 1, "name": "Test Er"}}, open(mr1, "w"))  # fake-glab: ich
     try:
@@ -818,6 +892,9 @@ def teil_abkuppeln(b, f):
     seite(b, f)
     try:
         b.warten_bis("document.querySelector('#zug .wg.akt .kupplung') && document.getElementById('auge').hidden")
+        # erst abwarten, bis der Zug angekommen ist (zugAnkommen, 1,5 s): während der Einfahrt steht die Kupplung
+        # außerhalb des Fensters, ein Mausklick würde daneben gehen
+        b.warten_bis("[...document.querySelectorAll('#zug svg')].every(s => s.getAnimations().every(a => a.playState !== 'running'))")
         b.klicken("#zug .wg.akt .kupplung")
         b.warten_bis("!document.querySelector('#zug .wg.akt') && !document.getElementById('auge').hidden"
                      " && document.getElementById('auge').textContent.includes('1')")
@@ -1090,7 +1167,8 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
-         "gleisansicht": teil_gleisansicht, "leistenbalken": teil_leistenbalken, "mdvorschau": teil_mdvorschau}
+         "gleisansicht": teil_gleisansicht, "leistenbalken": teil_leistenbalken, "mdvorschau": teil_mdvorschau,
+         "optionen": teil_optionen}
 
 
 def plugin_faelle():

@@ -2,7 +2,8 @@
 // Kontext-Füllstand der Agenten-Session. Auch auf der Startseite (Güterbahnhof, auch mit Fehler wie „kein lokaler
 // Klon“): ohne review.js fragt es selbst alle 4 s api/hud (Server, wer zuhört, Nummer des Zugs) und zeigt keine Zähler.
 // Braucht von App: el, aufdecken, kann, waggon, melden, serverWeg, review (nur Diff-Seiten), zugNrPruefen (nur
-// Startseite). Stellt bereit: hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar.
+// Startseite), komfortLesen, komfortSetzen, komfortFragen (review.js, nur wo es ein Review gibt). Stellt bereit:
+// hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar, komfortGezeichnet.
 (() => {
   const {el} = App;
   const ohneReview = {kommentare: [], hinweise: [], faeden: [], horcht: null, kontext: null};
@@ -22,10 +23,75 @@
     const bau = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     bau.id = 'hud-bau';
     const h = el('div', {id: 'hud'});
-    sz.append(bau, h);
+    const t = el('div', {id: 'optionen-tafel', hidden: true, role: 'dialog', 'aria-label': 'Optionen'});
+    sz.append(bau, h); // die Tafel nicht in die Scene: deren overflow schneidet sie unter dem Kopf weg
+    (document.getElementById('kopf') || sz).append(t);
     addEventListener('resize', () => hudLage());
-    return {sz, bau, h};
+    return {sz, bau, h, t};
   })();
+  /** Optionen-Schalttafel (⚙ unter der HUD-Kabine; ist das HUD zu schmal zum Zeigen, öffnet das zweite ⚙ in
+   * der Leitstand-Reihe sie oben links). Inhalt: Komfort-Einstellungen (web/review.js: komfortLesen, komfortSetzen, komfortFragen) und
+   * Bewegung (web/zug.js liest dieselbe Taste in bewegt()). */
+  function tafelZu(an) {
+    if (!hudTeile) return;
+    hudTeile.t.hidden = an ? false : !hudTeile.t.hidden;
+    if (!hudTeile.t.hidden) {
+      hudLage();
+      tafelZeichnen();
+    }
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && hudTeile && !hudTeile.t.hidden) hudTeile.t.hidden = true;
+  });
+  if (hudTeile) {
+    const reihe = document.querySelector('.bh-knoepfe');
+    if (reihe) reihe.appendChild(el('button', {id: 'optionen-notfall', title: 'Optionen', onclick: () => tafelZu(false)}, '⚙'));
+  }
+  function tafelZeichnen() {
+    const t = hudTeile && hudTeile.t;
+    if (!t || t.hidden) return;
+    const haken = (name, an, titel, text) => {
+      const c = el('input', {type: 'checkbox', class: 'tafel-haken ' + name, title: titel});
+      c.checked = an;
+      c.addEventListener('change', () => {
+        if (name === 'bewegung') {
+          try {
+            localStorage.bewegung = c.checked ? '1' : '0';
+          } catch (_) {}
+        } else App.komfortSetzen?.(name, c.checked);
+      });
+      return el('label', {class: 'tafel-zeile'}, c, el('span', {}, text));
+    };
+    const k = App.komfortLesen ? App.komfortLesen() : null;
+    let bew = false;
+    try {
+      bew = localStorage.bewegung === '1';
+    } catch (_) {}
+    const zeilen = [
+      el('h2', {}, 'Optionen'),
+      k &&
+      haken(
+        'sofort',
+        k.sofort,
+        'soll merge-train Fragen an den Agenten und Antworten nach GitLab allein rausschicken?',
+        'sofort senden' + (k.offen.includes('sofort') ? ' · noch offen' : '')
+      ),
+      k &&
+      haken(
+        'direkt',
+        k.direkt,
+        'soll „Review abschließen“ die Kommentare gleich in GitLab veröffentlichen?',
+        'direkt veröffentlichen' + (k.offen.includes('direkt') ? ' · noch offen' : '')
+      )
+    ].filter(Boolean);
+    zeilen.push(
+      haken('bewegung', bew, 'aus: wie der Browser es vorgibt (Geräte-Einstellung); ein: immer ohne Fahrten und Wirbel', 'weniger Bewegung')
+    );
+    if (k && k.offen.length)
+      zeilen.push(el('button', {class: 'tafel-fragen', onclick: () => App.komfortFragen?.()}, 'Entscheidung jetzt einholen'));
+    t.replaceChildren(...zeilen, el('button', {class: 'tafel-zu', title: 'schließen', onclick: () => (t.hidden = true)}, '×'));
+  }
+  App.komfortGezeichnet = () => tafelZeichnen();
   function hudLage() {
     if (!hudTeile) return;
     const B = hudTeile.sz.clientWidth,
@@ -38,6 +104,15 @@
       h = 42;
     /* ganz rechts, aber nie über der Schurre */ hudTeile.h.hidden = hudTeile.bau.hidden = W < 230;
     document.body.classList.toggle('mit-hud', W >= 230);
+    if (!hudTeile.t.hidden) {
+      // Tafel unter der Kabine (breit genug), sonst oben links unter der Leitstand-Reihe
+      const TW = Math.min(340, B - 20);
+      Object.assign(hudTeile.t.style, {
+        left: (B - TW - 10) + 'px',
+        top: (W >= 230 ? y + h + 10 : 52) + 'px',
+        width: TW + 'px'
+      });
+    }
     if (W < 230) return;
     Object.assign(hudTeile.h.style, {left: x + 'px', top: y + 'px', width: W + 'px', height: h + 'px'});
     const turm = xl => {
@@ -78,7 +153,11 @@
           : [el('span', {}, 'keine Kommentare')])
       )
     ];
-    hudTeile.h.replaceChildren(el('div', {class: 'hud-links'}, ...zeilen.filter(Boolean)), hudAgent(R().kontext));
+    hudTeile.h.replaceChildren(
+      el('div', {class: 'hud-links'}, ...zeilen.filter(Boolean)),
+      hudAgent(R().kontext),
+      el('button', {id: 'optionen', title: 'Optionen', onclick: () => tafelZu(false)}, '⚙')
+    );
   }
   /** ✎, solange ein Eingabefeld offen ist (es hält Neuladen und Neuzeichnen seiner Box auf): Klick springt hin. */
   function hudFeld() {
