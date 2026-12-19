@@ -37,12 +37,14 @@ class Pipe:
         os.write(self.lesen_w, json.dumps(m).encode() + b"\0")
         return self.n
 
-    def lesen(self, wofuer="CDP", frist=None):
-        ende = time.time() + (self.FRIST if frist is None else frist)
+    def lesen(self, wofuer="CDP", ende=None, frist=None):
+        """Nächste Nachricht; ende = Zeitpunkt, bis zu dem gewartet wird, frist = die ganze Frist (für die Meldung)."""
+        frist = self.FRIST if frist is None else frist
+        ende = time.time() + frist if ende is None else ende
         while b"\0" not in self.puffer:
             rest = ende - time.time()
             if rest <= 0 or not select.select([self.schr_r], [], [], rest)[0]:
-                raise TimeoutError(f"{wofuer}: keine Antwort von Chromium nach {self.FRIST if frist is None else frist:.0f} s")
+                raise TimeoutError(f"{wofuer}: keine Antwort von Chromium nach {frist:.0f} s")
             teil = os.read(self.schr_r, 1 << 20)
             if not teil:
                 raise EOFError("Chromium beendet")
@@ -54,7 +56,7 @@ class Pipe:
         i = self.senden(methode, params, sitzung)
         ende = time.time() + self.FRIST
         while True:
-            m = self.lesen(methode, max(0, ende - time.time()))
+            m = self.lesen(methode, ende, self.FRIST)
             if m.get("id") == i:
                 if "error" in m:
                     raise RuntimeError(f"{methode}: {m['error']}")
@@ -68,7 +70,7 @@ class Pipe:
                 return self.events.pop(i)
         while time.time() < ende:
             try:
-                m = self.lesen(f"warten auf {methode}", max(0, ende - time.time()))
+                m = self.lesen(f"warten auf {methode}", ende, timeout)
             except TimeoutError:
                 break
             if m.get("method") == methode and (not sitzung or m.get("sessionId") == sitzung):
