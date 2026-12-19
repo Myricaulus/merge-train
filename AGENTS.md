@@ -45,6 +45,12 @@ Funktion = neuer Eintrag, neue Variante = ein Wort in ihrer Achse.
 Änderungen nur in `src/` (Python-Module in `src/merge_train/`, `src/merge_train/web/*.css|js`), danach `./bauen`. `merge-train` ist das gebaute
 Ergebnis: nicht eingecheckt, nie direkt bearbeiten. Die Tests bauen zuerst.
 
+**Hooks bauen automatisch nach:** `post-checkout`, `post-merge` und `post-rewrite` (aus `install.idem.sh`) führen `./bauen`
+aus. Ein `git checkout <branch>` stellt also nicht nur den Quelltext um, sondern auch die (gitignored) `merge-train` auf den
+ausgecheckten Stand — der mtime-Watcher startet den Server dabei mit der neuen Version neu (docs/funktionen.md 18). Ein
+manuelles `./bauen` nach einem Checkout ist entbehrlich; um eine alte Version zu testen, genügt es, ihren Branch
+aus/zuchecken. Umgekehrt bleibt die gebaute Datei nie auf einem alten Branch stehen.
+
 **Nie die ganze Seite neu laden** (`location.reload()`), außer wenn sich die Version von merge-train geändert hat.
 Alles andere (neuer Stand, Knöpfe, Kopf, Ergebnis einer Aktion) kommt dynamisch: per Tausch (`App.neuHolen`,
 `tausch.js`, Teile über `teil()` in `seite.py`) oder durch gezieltes Ändern im DOM. Ein neuer Knopf, der sich mit dem
