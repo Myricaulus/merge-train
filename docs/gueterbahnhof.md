@@ -262,17 +262,26 @@ der **Rahmen**, der Zustand die **Hintergrundfarbe** des Bildchens. So kommt kei
 
 ## Schritt 8: Zug nachlädt
 
-Lädt die Seite, während der Server den Zug im Hintergrund neu baut (`nachladen` von `/zug.js`), steht am Eingang
-nicht der alte Zug, sondern ein **Lade-Icon**: eine Sprechblase mit **Mini-Lok** (Seitenansicht, nach rechts),
-deren runder Hintergrund sich **tortenstück artig** nach dem Bau-Fortschritt füllt (Sektor von 12 Uhr; Phase und
-Prozent als Text darunter, Tooltip dasselbe). Gezeichnet `zugLadeZeichnen` in `web/zug.js`, gefragt wird der
-Fortschritt alle 300 ms (`api/zug?fortschritt=1`, `ZUG_FORTSCHRITT` in `quellen.py`).
+Lädt die Seite, während der Server den Zug im Hintergrund neu baut (`nachladen` von `/zug.js`), steht am Eingang –
+**nur beim Site-Reload** (der erste Aufruf in einem Tab zählt wie ein Reload; auch die Navigation auf die eigene
+Seite ist ein Site-Reload, Glossar „Site-Reload“) – nicht der alte Zug, sondern ein **Lade-Icon**: eine Sprechblase
+mit **Mini-Lok** (Seitenansicht, nach rechts), deren runder Hintergrund sich **tortenstück artig** nach dem
+Bau-Fortschritt füllt (Sektor von 12 Uhr; Phase und Prozent als Text darunter, Tooltip dasselbe). Gezeichnet
+`zugLadeZeichnen` in `web/zug.js`, gefragt wird der Fortschritt alle 300 ms (`api/zug?fortschritt=1`,
+`ZUG_FORTSCHRITT` in `quellen.py`).
 
-- **Ankunft:** Ist der frische Zug da, fährt er von links herein (1,5 s, ease-out) statt hineinzuploppen; nicht
-  erreichbar ist der Server, steht der alte Zug ohne Spektakel da (`App.zugLadeFehler`).
-- **„wird aktualisiert“:** Fragt jemand einen Leitstand-Knopf (`data-g`), trägt jeder Waggon oben rechts ein
-  Zeichen: weißen Grund, drehendes gestricheltes Kreissegment. Der frische Zug nimmt es beim Zeichnen mit weg;
-  scheitert die Anfrage, nimmt `web/bahnhof.js` es auf Zuruf weg (`App.zugMarkieren`).
+- **Ankunft:** Nur beim Site-Reload: Ist der frische Zug da, fährt er von links herein (1,5 s, ease-out) statt
+  hineinzuploppen; nicht erreichbar ist der Server, steht der alte Zug ohne Spektakel da (`App.zugLadeFehler`).
+- **Waggon-Wechsel:** Wechselt die Seite zu einem anderen Waggon (Klick, „n“, `nachVorn`, Sprünge aus dem HUD),
+  bleibt der Zug stehen: Er trägt bis zum frischen Zug „wird aktualisiert“, und er fährt zügig zum
+  **Ladepunkt** (`zugFahrtZumLadepunkt`): translateX auf `#zug svg`, der Weg ist der Unterschied der
+  Scrollstände (`zugZeichnen` setzt `box.scrollLeft` auf den aktiven Waggon), 350–700 ms nach dem Weg,
+  ease-in-out. Bei `pagehide` merkt sich `sessionStorage` den vorherigen Waggon, den Pfad und den Scrollstand.
+  Kommt der frische Zug während der Fahrt, zeichnet `zugSetzen` erst nach ihr neu (sonst würde der Zug springen).
+- **„wird aktualisiert“:** Fragt jemand einen Leitstand-Knopf (`data-g`), oder wartet der Zug beim Waggon-Wechsel
+  auf den frischen, trägt jeder Waggon oben rechts ein Zeichen: weißen Grund, drehendes gestricheltes
+  Kreissegment. Der frische Zug nimmt es beim Zeichnen mit weg; scheitert die Anfrage, nimmt `web/bahnhof.js` es
+  auf Zuruf weg (`App.zugMarkieren`).
 - **Reduzierte Bewegung:** Verlangt der Browser weniger Bewegung (Einstellung am Gerät), dann fährt nichts herein
   und hinaus, der Daumen-Regen bleibt aus, der Wirbel steht still und das Band des Güterbahnhofs rieselt nicht
   (`bewegt()` in `web/zug.js`, Media-Queries in `basis.css` und `review.css`). Kurze Signale bleiben: das Blinken

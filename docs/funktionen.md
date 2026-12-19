@@ -169,15 +169,19 @@ Abgleich des Klons mit dem GitLab-Stand.
 - Erweitern: neue GitLab-Daten an einen bestehenden Holen-Knopf hängen, keinen Abruf beim Laden der Seite.
 
 ### 14. Zug und Güterbahnhof
-- Achsen: Quelle, Marke am Wagen, Knopf im Leitstand, Ladezustand (Lade-Icon, Hereinfahren, „wird aktualisiert“).
+- Achsen: Quelle, Marke am Wagen, Knopf im Leitstand, Ladezustand (Lade-Icon, Hereinfahren, Waggon-Wechsel-Fahrt, „wird aktualisiert“).
 - Ort: `quellen.py` (`alle_wagen`, `wagen_eintrag`, `faeden_marke`), `seite.py`, `web/zug.js`, `web/bahnhof.js`,
   `web/zeichnungen.js`; Spec: `docs/gueterbahnhof.md`.
 - Bausteine: Zug aus dem letzten Bau, neu gebaut im Hintergrund (`zug`, `zug_im_hintergrund` in `server.py`; die Seite
   holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Solange dieser
   Bau läuft (`nachladen`), steht am Eingang ein Lade-Icon (Sprechblase, Mini-Lok, Torte nach `ZUG_FORTSCHRITT` und
-  `api/zug?fortschritt=1`: `zugLadeZeichnen`/`fortschrittFragen` in `web/zug.js`); der frische Zug fährt von links
-  herein (`zugAnkommen`; verlangt der Browser reduzierte Bewegung, fährt er sofort: `bewegt()`), schlägt das
-  Nachladen fehl steht der alte Zug (`App.zugLadeFehler`); solange ein
+  `api/zug?fortschritt=1`: `zugLadeZeichnen`/`fortschrittFragen` in `web/zug.js`); Lade-Icon und Hereinfahren des
+  frischen Zugs von links (`zugAnkommen`) gibt es **nur beim Site-Reload** (`siteReload`: erster Aufruf im Tab zählt
+  wie ein Reload, auch die Navigation auf die eigene Seite; verlangt der Browser reduzierte Bewegung, fährt er sofort:
+  `bewegt()`), schlägt das Nachladen fehl steht der alte Zug (`App.zugLadeFehler`). Beim Waggon-Wechsel bleibt der Zug
+  stehen: bis zum frischen Zug trägt er „wird aktualisiert“, und er fährt zügig zum Ladepunkt
+  (`zugFahrtZumLadepunkt`: bei `pagehide` merkt sich `sessionStorage` den vorherigen Waggon, den Pfad und den
+  Scrollstand; der frische Zug kommt erst nach der Fahrt (`zugSetzen`, sonst springt der Zug)). solange ein
   Leitstand-Knopf fragt, trägt jeder Waggon „wird aktualisiert“ (`App.zugMarkieren`, auslösen und wegnehmen in
   `web/bahnhof.js`; die Neuzeichnung nimmt es mit weg). Neue Wagen ohne
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);

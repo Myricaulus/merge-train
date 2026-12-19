@@ -16,9 +16,12 @@
 // kuppelt der Server ihn an (Feld angekuppelt) und er kommt von links wieder herein. In der Leiste stehen auch die
 // Wagen der Projekte ohne Änderungen (status „leer“, blass, ohne ankuppeln, Klick öffnet die Karte) und nach der Abfahrt
 // die abgegebenen (der Server stellt sie ab, Bildchen „abgegeben“).
-// Lädt der Server den Zug im Hintergrund neu (Feld nachladen von /zug.js), zeigt die Seite statt des alten Zugs ein
-// Lade-Icon am Eingang: Sprechblase mit Mini-Lok, deren Hintergrund sich tortenstück artig nach dem Bau-Fortschritt
-// füllt (api/zug?fortschritt=1). Ist der frische Zug da, fährt er von links herein; nicht erreichbar ist der Server,
+// Lädt der Server den Zug im Hintergrund neu (Feld nachladen von /zug.js), kommt das nur beim Site-Reload vor
+// (erster Aufruf im Tab zählt wie ein Reload): dann zeigt die Seite statt des alten Zugs ein Lade-Icon am Eingang:
+// Sprechblase mit Mini-Lok, deren Hintergrund sich tortenstück artig nach dem Bau-Fortschritt füllt
+// (api/zug?fortschritt=1); ist der frische Zug da, fährt er von links herein. Beim Waggon-Wechsel bleibt der Zug
+// stehen: er trägt bis zum frischen Zug „wird aktualisiert“ und fährt zügig (höchstens ~700 ms) zum Ladepunkt,
+// bis der neue aktive Waggon unter der Schurre steht (Nutzer-Entscheidung, QR1). Nicht erreichbar ist der Server:
 // steht der alte Zug da. Fragt jemand einen Leitstand-Knopf, trägt jeder Waggon ein „wird aktualisiert“-Zeichen,
 // bis der frische Zug zeichnet.
 (() => {
@@ -26,8 +29,38 @@
   let zugWagen = (window.MR_ZUG || {wagen: []}).wagen; // die Waggons des Zugs (/zug.js bzw. /api/zug)
   let vornWagen = null; // p des neu angemeldeten Wagens, der blinkt (nachVorn)
   let abfahrend = false; // der Zug fährt gerade hinaus (abfahrtFeiern)
-  let zugLaedt = !!((window.MR_ZUG || {}).nachladen); // baut der Server neu: Lade-Icon am Eingang statt des alten Zugs
+  // Site-Reload oder Waggon-Wechsel (Nutzer-Entscheidung, QR1): Hereinfahren (Lade-Icon am Eingang, Zufahrt von
+  // links) nur beim Site-Reload – der erste Aufruf in diesem Tab zählt wie ein Reload, auch die Navigation auf die
+  // eigene Seite (Glossar „Site-Reload“). Beim Waggon-Wechsel bleibt der Zug stehen und fährt zügig zum Ladepunkt
+  // (zugFahrtZumLadepunkt), bis der neue aktive Waggon unter der Schurre steht.
+  const siteReload = (() => {
+    try {
+      const neu = !sessionStorage.zugDa,
+        nav = performance.getEntriesByType('navigation')[0],
+        gleicheSeite = sessionStorage.zugPfad === location.pathname + location.search;
+      sessionStorage.zugDa = '1';
+      return neu || gleicheSeite || (nav ? nav.type === 'reload' : false);
+    } catch (_) {
+      return true; // kein sessionStorage: sich wie ein Reload verhalten (wie bisher)
+    }
+  })();
+  let zugLaedt = !!((window.MR_ZUG || {}).nachladen) && siteReload; // baut der Server neu (und es ist ein Site-Reload): Lade-Icon am Eingang statt des alten Zugs
+  let ladepunkt = !!((window.MR_ZUG || {}).nachladen) && !siteReload; // Waggon-Wechsel: der Zug bleibt stehen, fährt zum Ladepunkt
+  let ladepunktFahrt = null; // die Fahrt zum Ladepunkt läuft (zugSetzen zeichnet erst nach ihr neu)
   let ladeTimer = null; // Takt der Fortschritts-Frage (fortschrittFragen)
+  // Vor dem Wechsel war dieser Waggon aktiv (sessionStorage): pagehide deckt alle Sprünge ab (Waggon-Klick, „n“,
+  // nachVorn, HUD). Auf der neuen Seite steht zuerst er unter der Schurre, dann fährt der Zug zu dem neuen.
+  // Mitgemerkt werden außerdem der Pfad (war die alte Seite dieselbe? – Glossar „Site-Reload“) und der Scrollstand
+  // des Zug-Kastens: der Seitensprung kommt von dort (zugZeichnen setzt box.scrollLeft auf den aktiven Waggon),
+  // nicht von den Waggon-Positionen im SVG.
+  addEventListener('pagehide', () => {
+    try {
+      if (waggon && waggon.projekt) sessionStorage.zugVorher = waggon.projekt;
+      sessionStorage.zugPfad = location.pathname + location.search;
+      const box = document.getElementById('zug');
+      if (box) sessionStorage.zugScroll = String(box.scrollLeft);
+    } catch (_) {}
+  });
   // Der Browser darf weniger Bewegung verlangen (Einstellung am Gerät): dann fährt nichts herein und hinaus, der
   // Daumen-Regen bleibt aus. Die Optionen-Tafel kann es zusätzlich vorschreiben (localStorage.bewegung). Kurze
   // Signale (Blinken neuer Kommentare) und die Torte des Lade-Icons bleiben: sie melden etwas, sie unterhalten
@@ -537,9 +570,11 @@
   }
   // ---- Zug nachlädt: Lade-Icon am Eingang, Ankunft von links, „wird aktualisiert“ an den Waggons
   // Die Seite hat schon einen Zug (/zug.js lieferte den zuletzt gebauten sofort) und der baut im Hintergrund neu
-  // (nachladen). Bis der frisch ist, steht statt des alten Zugs ein Lade-Icon am Eingang: Sprechblase mit Mini-Lok,
-  // deren Hintergrund sich als Torte nach dem Fortschritt des Server-Baus füllt (alle 300 s gefragt). Ist der Zug da
-  // (zugSetzen), fährt er von links herein; schlägt das Nachladen fehl, steht der alte Zug da.
+  // (nachladen). Bei einem Site-Reload steht, bis der frisch ist, ein Lade-Icon am Eingang: Sprechblase mit Mini-Lok,
+  // deren Hintergrund sich als Torte nach dem Fortschritt des Server-Baus füllt (alle 300 s gefragt); ist der Zug
+  // da (zugSetzen), fährt er von links herein. Beim Waggon-Wechsel bleibt der Zug stehen (alter Zug + Marke
+  // „wird aktualisiert“) und fährt zum Ladepunkt (zugFahrtZumLadepunkt). Schlägt das Nachladen fehl, steht der
+  // alte Zug da.
   const LADE_H = 92; // so hoch das Zug-SVG (Waggons + Schiene): der Kopf springt zwischen Icon und Zug nicht
   /** Mini-Lok (Seitenansicht, nach rechts), um (0,0) zentriert – für die Torte (r = 15) in ladeInhalt. */
   function miniLok() {
@@ -615,11 +650,38 @@
     svg.animate([{transform: `translateX(${-(breit + versatz + 20)}px)`}, {transform: 'none'}],
       {duration: 1500, easing: 'ease-out'});
   }
-  /** Nachladen nicht erreichbar: nicht länger am Eingang warten – den alten Zug zeichnen (ohne Spektakel). */
+  /** Waggon-Wechsel (kein Site-Reload): der Zug bleibt stehen. Er trägt bis zum frischen Zug „wird aktualisiert“
+   * und fährt – falls der vorher aktive Waggon (sessionStorage.zugVorher, bei pagehide gemerkt) noch im Zug steht –
+   * zügig weiter, bis der neue aktive Waggon unter der Schurre steht (höchstens ~700 ms, ease-in-out; ohne Bewegung
+   * sofort in die Endstellung). Der Weg ist der Unterschied der Scrollstände (zugZeichnen setzt box.scrollLeft auf
+   * den aktiven Waggon; bei angeklemmtem Scrollstand springt visuell nichts, dann gibt es keine Fahrt). Fehlt der
+   * vorherige Waggon, wird ohne Fahrt gezeichnet. */
+  function zugFahrtZumLadepunkt() {
+    zugMarkieren(true);
+    let vorher = null,
+      scrollAlt = null;
+    try {
+      vorher = sessionStorage.zugVorher;
+      scrollAlt = sessionStorage.zugScroll;
+    } catch (_) {}
+    if (!vorher || scrollAlt == null || !bewegt()) return;
+    const svg = document.querySelector('#zug svg'),
+      box = document.getElementById('zug'),
+      iAlt = zugWagen.findIndex(w => w.p === vorher);
+    if (!svg || !box || iAlt < 0 || !svg.querySelector(`.wg[data-i="${iAlt}"]`)) return; // ohne den alten Waggon nicht
+    const delta = box.scrollLeft - +scrollAlt;
+    if (!delta) return; // visuell unverändert: keine Fahrt
+    ladepunktFahrt = svg.animate([{transform: `translateX(${delta}px)`}, {transform: 'none'}],
+      {duration: Math.max(350, Math.min(700, Math.abs(delta))), easing: 'ease-in-out'});
+    ladepunktFahrt.finished.catch(() => {}).then(() => (ladepunktFahrt = null));
+  }
+  /** Nachladen nicht erreichbar: nicht länger warten – den alten Zug zeichnen, die Marke „wird aktualisiert“ ab. */
   App.zugLadeFehler = () => {
-    if (!zugLaedt) return;
+    if (!zugLaedt && !ladepunkt) return;
     zugLaedt = false;
+    ladepunkt = false;
     clearTimeout(ladeTimer);
+    zugMarkieren(false);
     zugZeichnen();
   };
   /** „wird aktualisiert“: fragt jemand einen Leitstand-Knopf (bahnhof.js), trägt jeder Waggon im Zug ein Zeichen
@@ -760,7 +822,10 @@
       .catch(() => App.melden(App.serverWeg));
   }
   if (zugLaedt) zugLadeZeichnen();
-  else zugZeichnen();
+  else {
+    zugZeichnen();
+    if (ladepunkt) zugFahrtZumLadepunkt(); // Waggon-Wechsel: Zug steht, fährt zum Ladepunkt
+  }
   App.kopfhoeheSetzen?.();
   addEventListener('resize', () => {
     karteZu();
@@ -793,13 +858,27 @@
     setTimeout(() => (location.href = w.datei), 600);
   }
   /** Neue Waggons (vom Server) zeigen; vorholen (neue Nummer des Zugs): ein neu angemeldeter kommt nach vorn.
-   * Stand der Seite am Lade-Icon (zugLaedt): der frische Zug fährt herein (zugAnkommen). */
+   * Stand der Seite am Lade-Icon (zugLaedt, Site-Reload): der frische Zug fährt herein (zugAnkommen). Läuft noch
+   * die Fahrt zum Ladepunkt (Waggon-Wechsel), erst nach ihr neu zeichnen – sonst spränge der Zug. */
   function zugSetzen(wagen, vorholen) {
     const neu = vorholen && neuAngemeldet(zugWagen, wagen),
-      ankam = zugLaedt;
+      ankam = zugLaedt,
+      fahrt = ladepunktFahrt;
     zugLaedt = false;
+    ladepunkt = false;
     clearTimeout(ladeTimer);
     zugWagen = wagen;
+    if (fahrt) {
+      ladepunktFahrt = null;
+      fahrt.finished
+        .catch(() => {})
+        .then(() => {
+          zugZeichnen();
+          App.kopfhoeheSetzen?.();
+          if (neu) nachVorn(neu);
+        });
+      return;
+    }
     zugZeichnen();
     if (ankam) zugAnkommen(document.querySelector('#zug svg'));
     App.kopfhoeheSetzen?.();

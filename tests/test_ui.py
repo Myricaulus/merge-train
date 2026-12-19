@@ -647,6 +647,101 @@ def teil_zug_lade(b, f):
         b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
 
 
+def teil_zugbleibt(b, f):
+    """Site-Reload oder Waggon-Wechsel (QR1): Hereinfahren – Lade-Icon am Eingang und Zufahrt von links – gibt es nur
+    beim Site-Reload (der erste Aufruf im Tab zählt wie ein Reload, auch die Navigation auf die eigene Seite). Beim
+    Waggon-Wechsel bleibt der Zug stehen: bis zum
+    frischen Zug trägt jeder Waggon „wird aktualisiert“, und er fährt zügig (translateX auf #zug svg, höchstens ~700 ms)
+    zum Ladepunkt, bis der neue aktive Waggon unter der Schurre steht. Den zweiten Waggon (!2 am Branch „zwei“) stellt
+    der Teil selbst her – Eintrag in der gemerkten MR-Liste, MR-Daten für fake-glab (erstellt.json), Branch – und räumt
+    danach auf. Nur im mr-Fall (GitLab + fake-glab)."""
+    if not f.pfad.startswith("/mr/"):
+        return
+    zustand = f.srv.umgebung["FAKE_GLAB_STATE"]
+    liste_pfad = os.path.join(f.srv.ordner, "cache", "merge-train", "mrliste.json")
+    akte_zwei = os.path.join(f.srv.ordner, "data", "merge-train", "zweige", "gruppe%2Fdemo", "zwei.json")
+    url1 = "https://gitlab.example.com/gruppe/demo/-/merge_requests/1"
+    url2 = "https://gitlab.example.com/gruppe/demo/-/merge_requests/2"
+    liste_da = os.path.exists(liste_pfad)
+    liste_alt = open(liste_pfad).read() if liste_da else None
+    try:
+        # Schmales Fenster: mit zwei Waggons ist der Zug scrollbar, der Wechsel springt visuell (scrollLeft steht auf dem aktiven Waggon)
+        b.c.rufen("Emulation.setDeviceMetricsOverride",
+                  {"width": 600, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sitzung=b.s)
+        if not liste_da:  # Alleinelau: die Liste, die „↻ MRs“ gebracht hätte (!1 mit beiden Rollen – fake-glab filtert nicht)
+            json.dump({"items": [{"web_url": url1, "title": "Demo-Änderung <b>fett</b>", "changes_count": "3",
+                                  "rollen": ["reviewer", "author"], "updated_at": "2026-12-19T00:00:00.000000Z"}],
+                       "zeit": "19.12. 00:00"}, open(liste_pfad, "w"))
+        git(f.repo, "branch", "-f", "zwei", "main")
+        json.dump([{"iid": 2, "source_branch": "zwei", "target_branch": "main", "title": "Zweiter Schritt",
+                    "web_url": url2}], open(os.path.join(zustand, "erstellt.json"), "w"))
+        liste = json.load(open(liste_pfad))
+        liste["items"].append({"web_url": url2, "title": "Zweiter Schritt", "changes_count": "1", "rollen": ["reviewer"],
+                               "source_branch": "zwei", "sha": git(f.repo, "rev-parse", "zwei").strip(),
+                               "updated_at": "2026-12-19T00:00:00.000000Z"})
+        json.dump(liste, open(liste_pfad, "w"))
+        # Seite mit !1: der Hintergrundbau (mit der erweiterten Liste) bringt den zweiten Waggon, die Seite holt ihn
+        b.laden(f.srv.url(f.pfad))
+        b.warten_bis("document.querySelectorAll('#zug .wg').length === 2", timeout=20)
+        # Kam die Seite wie ein Site-Reload hierher (gleiche URL), fährt der frische Zug herein: dessen Fahrt abwarten,
+        # ein Mausklick während der Zug fährt, geht daneben
+        b.warten_bis("[...document.querySelectorAll('#zug svg')].every(s => s.getAnimations()"
+                     ".every(a => a.playState !== 'running'))", timeout=15)
+        # Fang des frischen Zugs festhalten: die Seite bleibt beim alten Zug mit den „wird aktualisiert“-Zeichen
+        ident = blockiere(b, "warten=1")
+        try:
+            zi = b.js("(() => { const g = [...document.querySelectorAll('#zug .wg')].find(x => !x.classList.contains('akt'));"
+                      " return g ? g.dataset.i : null; })()")
+            assert zi is not None, "kein zweiter Waggon im Zug, zu dem gewechselt werden könnte"
+            b.klicken(f'#zug .wg[data-i="{zi}"] .kasten')
+            # Sofort nach dem Wechsel die Fahrt prüfen, sie läuft noch (höchstens ~700 ms)
+            b.warten_bis(f"location.pathname !== {json.dumps(f.pfad)} && document.querySelector('#zug svg')", timeout=15)
+            try:
+                b.c.warten("Page.loadEventFired", b.s)  # das Laden des Wechsels verbrauchen, sonst poppt der nächste b.laden diesen alten Fang
+            except TimeoutError:
+                raise AssertionError("Der Klick auf den Waggon hat die Seite nicht neu geladen")
+            fahrt = b.js("(() => { const svg = document.querySelector('#zug svg');"
+                         " const a = svg.getAnimations().find(x => x.effect &&"
+                         " x.effect.getKeyframes().some(k => (k.transform || '').includes('translateX')));"
+                         " return a && [a.effect.getComputedTiming().duration, a.playState]; })()")
+            assert fahrt, "Beim Waggon-Wechsel fährt der Zug nicht zum Ladepunkt (keine translateX-Animation auf #zug svg)"
+            assert fahrt[0] is not None and fahrt[0] <= 700, \
+                f"Die Fahrt zum Ladepunkt dauert {fahrt[0]} ms – höchstens ~700 ms, kein Hereinfahren von links"
+            assert b.js("!document.querySelector('#zug svg.zug-lade')"), \
+                "Beim Waggon-Wechsel steht das Lade-Icon – das gibt es nur beim Site-Reload"
+            b.warten_bis("document.querySelectorAll('#zug .wg').length === 2 && document.querySelectorAll('#zug .wg .aktualisierung')"
+                         ".length === 2", timeout=10)
+            b.js("window.blockadeLoesen()")
+            # Frischer Zug: die Neuzeichnung kommt erst nach der Fahrt (sonst würde der Zug springen), das Zeichen verschwindet
+            b.warten_bis("!document.querySelector('#zug .aktualisierung')", timeout=20)
+        finally:
+            b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+        # Site-Reload: Lade-Icon am Eingang, dann fährt der frische Zug von links herein
+        ident = blockiere(b, "warten=1")
+        try:
+            b.c.rufen("Page.reload", sitzung=b.s)
+            try:
+                b.c.warten("Page.loadEventFired", b.s)
+            except TimeoutError:
+                raise AssertionError("Der Site-Reload hat die Seite nicht neu geladen")
+            b.warten_bis("document.querySelector('#zug svg.zug-lade')", timeout=15)
+            b.js("window.blockadeLoesen()")
+            b.warten_bis("document.querySelector('#zug .wg') && !document.querySelector('#zug svg.zug-lade')", timeout=20)
+            assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") >= 1, \
+                "Nach dem Site-Reload ist der frische Zug nicht von links hereingefahren"
+        finally:
+            b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+    finally:
+        b.c.rufen("Emulation.clearDeviceMetricsOverride", sitzung=b.s)
+        git(f.repo, "branch", "-qD", "zwei")
+        for p in (os.path.join(zustand, "erstellt.json"), akte_zwei):
+            os.path.exists(p) and os.remove(p)
+        if liste_da:
+            open(liste_pfad, "w").write(liste_alt)
+        else:
+            os.path.exists(liste_pfad) and os.remove(liste_pfad)
+
+
 def teil_optionen(b, f):
     """Optionen-Schalttafel (⚙) und Komfort-Entscheidung: der Header trägt kein „sofort senden“-Häkchen mehr;
     das Zahnrad öffnet die Tafel unter der HUD-Kabine (ist sie zu schmal, in der Leitstand-Reihe), die Schalter
@@ -1163,7 +1258,7 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "darstellung": teil_darstellung,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
-         "rest": teil_rest, "zug_lade": teil_zug_lade,
+         "rest": teil_rest, "zug_lade": teil_zug_lade, "zugbleibt": teil_zugbleibt,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
