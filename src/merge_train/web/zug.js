@@ -28,6 +28,10 @@
   let abfahrend = false; // der Zug fährt gerade hinaus (abfahrtFeiern)
   let zugLaedt = !!((window.MR_ZUG || {}).nachladen); // baut der Server neu: Lade-Icon am Eingang statt des alten Zugs
   let ladeTimer = null; // Takt der Fortschritts-Frage (fortschrittFragen)
+  // Der Browser darf weniger Bewegung verlangen (Einstellung am Gerät): dann fährt nichts herein und hinaus, der
+  // Daumen-Regen bleibt aus. Kurze Signale (Blinken neuer Kommentare) und die Torte des Lade-Icons bleiben: sie
+  // melden etwas, sie unterhalten nicht.
+  const bewegt = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',
@@ -476,11 +480,13 @@
   /** Wagen abkuppeln: er fährt nach links weg (ins Gebäude), dann fehlt er im Zug. */
   function abstellen(w, g) {
     g.style.pointerEvents = 'none';
-    const weg = g.animate([{transform: 'none', opacity: 1}, {transform: 'translateX(-90px)', opacity: 0}], {
-      duration: 450,
-      easing: 'ease-in',
-      fill: 'forwards'
-    });
+    const weg = bewegt()
+      ? g.animate([{transform: 'none', opacity: 1}, {transform: 'translateX(-90px)', opacity: 0}], {
+        duration: 450,
+        easing: 'ease-in',
+        fill: 'forwards'
+      })
+      : {finished: Promise.resolve()}; // ohne Bewegung: der Waggon fehlt erst beim Neuzeichnen
     Promise.all([abstellenSenden(w, true), weg.finished]).then(([ok]) => {
       if (ok) Object.assign(w, {abgestellt: ok.zeit, repo: ok.repo, branch: ok.branch});
       zugZeichnen();
@@ -516,7 +522,7 @@
     neu.forEach(w => {
       w.angekuppelt = false;
       const g = svg.querySelector(`.wg[data-i="${zugWagen.indexOf(w)}"]`);
-      if (g)
+      if (g && bewegt())
         g.animate([{transform: 'translateX(-90px)', opacity: 0}, {transform: 'none', opacity: 1}], {
           duration: 600,
           easing: 'ease-out'
@@ -596,7 +602,7 @@
   }
   /** Der frische Zug ist gezeichnet: er fährt von links herein – vom Eingang, wo das Lade-Icon stand. */
   function zugAnkommen(svg) {
-    if (!svg) return;
+    if (!svg || !bewegt()) return;
     const box = svg.parentElement,
       versatz = svg.getBoundingClientRect().left - box.getBoundingClientRect().left,
       breit = svg.getBoundingClientRect().width;
@@ -833,7 +839,7 @@
   function abfahrtFeiern(danach) {
     const box = document.getElementById('zug'),
       svg = box && box.querySelector('svg');
-    if (svg) {
+    if (svg && bewegt()) {
       abfahrend = true;
       box.style.overflow = 'hidden';
       const w = svg.getBoundingClientRect().width;
@@ -847,10 +853,11 @@
         danach();
         box.style.overflow = '';
         const neu = box.querySelector('svg');
-        if (neu)
+        if (neu && bewegt())
           neu.animate([{transform: `translateX(${-innerWidth}px)`}, {transform: 'none'}], {duration: 1600, easing: 'ease-out'});
       };
     } else if (danach) danach();
+    if (!bewegt()) return; // ohne Bewegung kein Daumen-Regen
     const o = document.createElement('div');
     o.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden';
     document.body.appendChild(o);

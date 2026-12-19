@@ -101,6 +101,12 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 :is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{fill:none;stroke:var(--tn);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:13 8.4;
   transform-box:fill-box;transform-origin:center;animation:drehen .9s linear infinite}
 @keyframes drehen{to{transform:rotate(360deg)}}
+/* Der Browser verlangt weniger Bewegung (Einstellung am Gerät): der Wirbel steht still, der Balken schiebt nicht.
+   Güterbahnhof-Band und Schwenk-Rutschen ruht review.css; kurze Signale (Blinken neuer Kommentare) bleiben. */
+@media (prefers-reduced-motion:reduce){
+  :is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{animation:none;opacity:.55}
+  #liste-fortschritt i{transition:none}
+}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fertig,#abschliessen{margin-left:auto;font:600 14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer}
 #fertig:disabled,#abschliessen:disabled{opacity:.6;cursor:wait} #fertig.erledigt{background:transparent;color:var(--p);cursor:default}

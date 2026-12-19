@@ -168,7 +168,8 @@ Abgleich des Klons mit dem GitLab-Stand.
   holt ihn mit `zugHolen(true)`); was eine Quelle vorher von außen holt: Hook `Quelle.vorher_holen`. Solange dieser
   Bau läuft (`nachladen`), steht am Eingang ein Lade-Icon (Sprechblase, Mini-Lok, Torte nach `ZUG_FORTSCHRITT` und
   `api/zug?fortschritt=1`: `zugLadeZeichnen`/`fortschrittFragen` in `web/zug.js`); der frische Zug fährt von links
-  herein (`zugAnkommen`), schlägt das Nachladen fehl steht der alte Zug (`App.zugLadeFehler`); solange ein
+  herein (`zugAnkommen`; verlangt der Browser reduzierte Bewegung, fährt er sofort: `bewegt()`), schlägt das
+  Nachladen fehl steht der alte Zug (`App.zugLadeFehler`); solange ein
   Leitstand-Knopf fragt, trägt jeder Waggon „wird aktualisiert“ (`App.zugMarkieren`, auslösen und wegnehmen in
   `web/bahnhof.js`; die Neuzeichnung nimmt es mit weg). Neue Wagen ohne
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);

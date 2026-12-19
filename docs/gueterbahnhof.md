@@ -273,11 +273,14 @@ Fortschritt alle 300 ms (`api/zug?fortschritt=1`, `ZUG_FORTSCHRITT` in `quellen.
 - **„wird aktualisiert“:** Fragt jemand einen Leitstand-Knopf (`data-g`), trägt jeder Waggon oben rechts ein
   Zeichen: weißen Grund, drehendes gestricheltes Kreissegment. Der frische Zug nimmt es beim Zeichnen mit weg;
   scheitert die Anfrage, nimmt `web/bahnhof.js` es auf Zuruf weg (`App.zugMarkieren`).
+- **Reduzierte Bewegung:** Verlangt der Browser weniger Bewegung (Einstellung am Gerät), dann fährt nichts herein
+  und hinaus, der Daumen-Regen bleibt aus, der Wirbel steht still und das Band des Güterbahnhofs rieselt nicht
+  (`bewegt()` in `web/zug.js`, Media-Queries in `basis.css` und `review.css`). Kurze Signale bleiben: das Blinken
+  neuer Kommentare und die Torte des Lade-Icons melden etwas, sie unterhalten nicht.
 
 ## Bewusst nicht
 
 - Kein Ton (Pfiff, Negativ-Ton): Dafür bräuchte es echte Samples, erst später.
-- Kein Sonderfall für reduzierte Bewegung.
 - Keine Wagen in verschiedenen Größen. Die Größe steht als +/− auf dem Ladezettel.
 
 ## Werkzeuge

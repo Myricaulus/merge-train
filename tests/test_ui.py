@@ -630,6 +630,15 @@ def teil_zug_lade(b, f):
         b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
     b.js("window.blockadeLoesen()")
     b.warten_bis("!document.querySelector('#zug .aktualisierung')", timeout=20)
+    # Sagt der Browser „weniger Bewegung“ (Einstellung am Gerät), fährt der Zug nicht herein
+    b.c.rufen("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, sitzung=b.s)
+    try:
+        b.laden(f.srv.url(f.pfad))
+        b.warten_bis("document.querySelector('#zug .wg')", timeout=15)
+        assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") == 0, \
+            "bei vorgeschriebener reduzierter Bewegung fährt der Zug trotzdem herein"
+    finally:
+        b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
 
 
 def teil_aussen(b, f):
