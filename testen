@@ -5,7 +5,8 @@
   ./testen --seit REF   Änderungen seit REF (z. B. origin/main)
   ./testen --voll       alles: ./pruefen, alle Einzeltests, alle Teile von tests/test_gitlab.py, die UI-Tests
                         (tests/test_ui.py, echter Browser – nur hier, also im pre-push, nie im pre-commit)
-  ./testen --liste      nur zeigen, was laufen würde
+  ./testen --liste      nur zeigen, was laufen würde, dazu die zuletzt gemessene Dauer je UI-Teil (aus
+                        .git/merge-train-ui-dauer, geschrieben von tests/test_ui.py) – für Fristen, die nicht geraten sind
   ./testen --push       pre-push (Zeilen von git auf stdin): jeder gepushte Commit, dessen Baum noch nicht voll getestet
                         ist, läuft --voll, und zwar genau dieser Stand (in einem Temp-Worktree, wenn er nicht der saubere
                         Arbeitsstand ist). Auch `git push . claude:reviewed` („fertig“) und `git push origin reviewed:main`.
@@ -36,7 +37,7 @@ Ausgabe nur bei Fehlern ausführlich, sonst eine Zeile je Schritt. Exit 1 beim e
 Wache (pre-commit): Auf einem Plugin-Branch (heißt wie sein Ordner plugins/<name>/) bricht ein Commit ab, der Dateien
 außerhalb dieses Ordners ändert; Merges ausgenommen (docs/plugins.md, „Nebeneinander ohne Konflikte“).
 """
-import ast, os, subprocess, sys, tempfile, time
+import ast, json, os, subprocess, sys, tempfile, time
 
 HIER = os.path.dirname(os.path.realpath(__file__))
 SRC = os.path.join(HIER, "src", "merge_train")
@@ -344,6 +345,22 @@ def push(zeilen):
         schon.add(baum)
 
 
+def ui_dauern_zeigen():
+    """Zuletzt gemessene Dauer je UI-Teil, eine Zeile je Fall, die langsamsten zuerst."""
+    try:
+        dauern = json.load(open(os.path.join(HIER, git("rev-parse", "--git-common-dir")[0], "merge-train-ui-dauer")))
+    except (OSError, ValueError):
+        return
+    faelle = {}
+    for schluessel, s in dauern.items():
+        fall, _, teil = schluessel.partition(":")
+        faelle.setdefault(fall, []).append((s, teil))
+    print("UI-Teile, zuletzt gemessen (python3 tests/test_ui.py fall:teil; Frist je Teil MT_UI_FRIST, Standard 180 s):")
+    for fall, ts in sorted(faelle.items()):
+        ts.sort(reverse=True)
+        print(f"  {fall} ({sum(s for s, _ in ts):.0f} s): " + ", ".join(f"{t} {s:.0f} s" for s, t in ts))
+
+
 def schritt(titel, argv, env=None):
     t0 = time.time()
     r = subprocess.run(argv, capture_output=True, text=True, cwd=HIER, env=env)
@@ -387,6 +404,7 @@ def main():
                         plugins and ("Plugin-Tests: " + " ".join(plugins))) if x]
     if "--liste" in args:
         print("\n".join(plan) or "nichts zu testen")
+        ui_dauern_zeigen()
         return
     if not plan and not idem:
         print("✓ nichts zu testen (" + (f"{len(pfade)} Datei(en), keine im Code" if pfade else "keine Änderungen") + ")")

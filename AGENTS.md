@@ -66,6 +66,9 @@ Fehler: beheben, wieder committen. Nicht `--no-verify`. Den Auto-Neustart und da
 sieht der Nutzer im HUD. Eigene Läufe nur auf Anfrage oder beim Arbeiten an den Tests selbst
 (`./testen --liste` zeigt die Auswahl, `python3 tests/test_gitlab.py <teil>` einen Teil). Die UI-Tests im echten Browser
 (`tests/test_ui.py`, Teile wie `senden`) laufen nur mit `--voll` (pre-push, Takt im pre-commit); neue Knöpfe dort mit einem Teil abdecken.
+Einzelne UI-Teile von Hand: kein `timeout N … | tail` (dann liefert `tail` den Exit-Code, und die Ausgabe fehlt), sondern
+`python3 tests/test_ui.py mr:optionen > log 2>&1; echo EXIT $?; tail log`. Ein Hänger endet selbst nach höchstens
+`MT_UI_FRIST` (180 s) als ✗ mit Stack; wie lange ein Teil zuletzt brauchte, zeigt `./testen --liste`.
 
 Neues Modul in `src/merge_train/`: in `MODUL_TEILE` in `testen` eintragen. Die Einzeltests rufen Funktionen beim Namen auf,
 `test_gitlab.py` über `alles_laden` auch: beim Umbenennen mitziehen. `biome lint src/merge_train/web` nicht direkt

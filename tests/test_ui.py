@@ -12,8 +12,14 @@ Agent eingerichtet), mr (MR !1 über tests/fake-glab, Agent Claude aus [agenten]
 einen Temp-Ordner, startet je Fall einen eigenen Server (eigener Port und Daten, nie der des Nutzers) und ein frisches
 headless Chromium (DevTools über --remote-debugging-pipe, ohne Node). Ohne Chromium: übersprungen (Exit 0).
 JS-Fehler auf der Seite (Runtime.exceptionThrown) lassen jeden Teil scheitern.
+
+Hänger: Jeder Teil meldet „▶ fall:teil“, bevor er beginnt, und „✓ fall:teil (n s)“ bzw. „✗ …“ danach. Ein CDP-Aufruf
+ohne Antwort bricht nach Pipe.FRIST ab (perf/cdp_messung.py), ein Teil nach TEIL_FRIST Sekunden (Umgebung
+MT_UI_FRIST); beides wird ein ✗ mit Stack, und die übrigen Teile laufen weiter. Die gemessenen Dauern stehen in
+.git/merge-train-ui-dauer (JSON, „fall:teil“ → Sekunden des letzten grünen Laufs); ./testen --liste zeigt sie.
 """
-import glob, importlib.util, json, os, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import glob, importlib.util, json, os, shutil, signal, subprocess, sys, tempfile, time, traceback, urllib.parse
+import urllib.request
 
 HIER = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path[:0] = [os.path.join(HIER, "werkzeug"), os.path.join(HIER, "perf")]
@@ -1548,6 +1554,37 @@ def plugin_faelle():
         FAELLE.update(m.FAELLE); TEILE.update(m.TEILE); NUR_TEILE.update(m.NUR_TEILE)
 
 
+TEIL_FRIST = int(os.environ.get("MT_UI_FRIST", 180))
+
+
+class TeilHaengt(Exception):
+    pass
+
+
+def _haengt(_sig, _rahmen):
+    raise TeilHaengt(f"Teil läuft länger als {TEIL_FRIST} s (MT_UI_FRIST)")
+
+
+def dauer_datei():
+    r = subprocess.run(["git", "-C", HIER, "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    return os.path.join(HIER, r.stdout.strip(), "merge-train-ui-dauer") if r.returncode == 0 else None
+
+
+def dauern_eintragen(neu):
+    """Dauern grüner Teile in .git/merge-train-ui-dauer übernehmen (die übrigen Einträge bleiben)."""
+    pfad = dauer_datei()
+    if not pfad or not neu:
+        return
+    try:
+        alt = json.load(open(pfad))
+    except (OSError, ValueError):
+        alt = {}
+    alt.update(neu)
+    with open(pfad + ".neu", "w") as d:
+        json.dump(dict(sorted(alt.items())), d, indent=0)
+    os.replace(pfad + ".neu", pfad)
+
+
 def main():
     kern_teile = list(TEILE)
     plugin_faelle()
@@ -1564,23 +1601,41 @@ def main():
         return 0
     t = tempfile.mkdtemp(prefix="merge-train-ui-")
     gescheitert = 0
+    dauern = {}
+    signal.signal(signal.SIGALRM, _haengt)
     for i, (fall, teile) in enumerate(plan):
         os.makedirs(os.path.join(t, fall))
         f = FAELLE[fall](os.path.join(t, fall), 8797 + i)
         b = Browser(exe)
         try:
             for name in teile:
+                print(f"▶ {fall}:{name}", flush=True)
+                t0 = time.time()
+                signal.alarm(TEIL_FRIST)
                 try:
                     TEILE[name](b, f)
                     fehler = b.fehler()
                     assert not fehler, "JS-Fehler: " + " | ".join(fehler)
                     assert not b.js(NULL_TEXT), "„null“/„undefined“ als Text auf der Seite: " + str(b.js(NULL_TEXT))
-                    print(f"✓ {fall}:{name}")
+                    signal.alarm(0)
+                    dauern[f"{fall}:{name}"] = round(time.time() - t0, 1)
+                    print(f"✓ {fall}:{name} ({time.time() - t0:.0f} s)", flush=True)
                 except AssertionError as e:
+                    signal.alarm(0)
                     gescheitert += 1
-                    print(f"✗ {fall}:{name}: {e}  (JS-Fehler: {b.fehler() or 'keine'})")
+                    print(f"✗ {fall}:{name} ({time.time() - t0:.0f} s): {e}  (JS-Fehler: {b.fehler() or 'keine'})", flush=True)
+                except (TeilHaengt, TimeoutError, RuntimeError, EOFError) as e:  # Hänger, CDP ohne Antwort, Chromium weg
+                    signal.alarm(0)
+                    gescheitert += 1
+                    print(f"✗ {fall}:{name} ({time.time() - t0:.0f} s): {type(e).__name__}: {e}\n"
+                          + "".join(traceback.format_list([r for r in traceback.extract_tb(e.__traceback__)
+                                                           if r.name not in ("main", "_haengt")][-5:])), flush=True)
+                    if isinstance(e, (TimeoutError, EOFError)):  # Chromium antwortet nicht mehr: frisch starten
+                        b.zu(); b = Browser(exe)
         finally:
+            signal.alarm(0)
             b.zu(); f.srv.zu()
+    dauern_eintragen(dauern)
     if gescheitert:
         print(f"Server-Log und Daten: {t}")
         return 1

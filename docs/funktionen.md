@@ -271,6 +271,9 @@ Abgleich des Klons mit dem GitLab-Stand.
 - Achsen: Auswahl (`--seit`, `--voll`, `--liste`, `--push`), Teil.
 - Ort: `testen` (`MODUL_TEILE`, `plugin_tests`, `wache`), `TEILE` in `tests/test_gitlab.py` und `tests/test_ui.py`;
   Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`.
+- Hänger: `Pipe.FRIST` (CDP-Aufruf ohne Antwort, `perf/cdp_messung.py`) und `TEIL_FRIST` je UI-Teil (`MT_UI_FRIST`)
+  werden ein ✗ mit Stack; `tests/test_ui.py` meldet „▶ fall:teil“ vor und „✓ fall:teil (n s)“ nach jedem Teil und
+  schreibt die Dauern nach `.git/merge-train-ui-dauer`, `./testen --liste` zeigt sie.
 - Erweitern: neues Modul in `MODUL_TEILE`; neuer Teil in `TEILE`, `ALLE_TEILE` und `main()` von `test_gitlab.py`;
   Tests eines Plugins in `plugins/<name>/tests/test_*.py` (findet `testen` selbst), im Browser in
   `plugins/<name>/tests/ui.py` (nimmt `tests/test_ui.py` mit `plugin_faelle` dazu).

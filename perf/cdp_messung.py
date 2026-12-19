@@ -7,10 +7,14 @@ Spricht das DevTools-Protokoll über --remote-debugging-pipe (fd 3/4, JSON mit \
 Browser mit leerem Profil. Gibt Antwort, DOM fertig, load und die Summe der Layout-/Script-Zeit aus dem Trace aus.
 Nur lesend: legt keine Kommentare an.
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile, time
+import argparse, json, os, select, shutil, subprocess, sys, tempfile, time
 
 
 class Pipe:
+    """Ein Chromium am DevTools-Pipe. Kein Aufruf wartet ewig: rufen() bricht nach FRIST Sekunden ohne Antwort mit
+    TimeoutError ab, der den CDP-Aufruf nennt (sonst hinge ein Test still, bis ein äußeres timeout ihn tötet)."""
+    FRIST = 60
+
     def __init__(self, exe, fenster):
         self.profil = tempfile.mkdtemp(prefix="mt-cdp-")
         lesen_r, self.lesen_w = os.pipe()   # wir → Chromium (fd 3)
@@ -33,8 +37,12 @@ class Pipe:
         os.write(self.lesen_w, json.dumps(m).encode() + b"\0")
         return self.n
 
-    def lesen(self):
+    def lesen(self, wofuer="CDP", frist=None):
+        ende = time.time() + (self.FRIST if frist is None else frist)
         while b"\0" not in self.puffer:
+            rest = ende - time.time()
+            if rest <= 0 or not select.select([self.schr_r], [], [], rest)[0]:
+                raise TimeoutError(f"{wofuer}: keine Antwort von Chromium nach {self.FRIST if frist is None else frist:.0f} s")
             teil = os.read(self.schr_r, 1 << 20)
             if not teil:
                 raise EOFError("Chromium beendet")
@@ -44,8 +52,9 @@ class Pipe:
 
     def rufen(self, methode, params=None, sitzung=None):
         i = self.senden(methode, params, sitzung)
+        ende = time.time() + self.FRIST
         while True:
-            m = self.lesen()
+            m = self.lesen(methode, max(0, ende - time.time()))
             if m.get("id") == i:
                 if "error" in m:
                     raise RuntimeError(f"{methode}: {m['error']}")
@@ -58,13 +67,17 @@ class Pipe:
             if m.get("method") == methode:
                 return self.events.pop(i)
         while time.time() < ende:
-            m = self.lesen()
+            try:
+                m = self.lesen(f"warten auf {methode}", max(0, ende - time.time()))
+            except TimeoutError:
+                break
             if m.get("method") == methode and (not sitzung or m.get("sessionId") == sitzung):
                 return m
             self.events.append(m)
         raise TimeoutError(methode)
 
     def zu(self):
+        self.FRIST = 5  # ein hängendes Chromium hält das Aufräumen nicht auf
         try:
             self.rufen("Browser.close")
         except Exception:
