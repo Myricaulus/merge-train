@@ -1,6 +1,6 @@
-// Diff-Seiten (GitLab-MR und lokales Projekt): Kontext und große Dateien nachladen, Zeile zeigen, Popup mit Code bzw.
+// Diff-Seiten (GitLab-MR und lokales Projekt): Kontext, große Dateien und den Rest des Diffs nachladen, Zeile zeigen, Popup mit Code bzw.
 // Dateivergleich, Kommentarliste links (sortierbar), Datei abhaken. Braucht von App: waggon, kann, el, aufdecken, dateienFiltern, melden, dateien, jedeDatei, dateiEinrichten,
-// dateiFesthalten, dateiLinks, wagenFuellen, dateiBegonnen, naechsteOffene, mdQuelltext; aus review.js (später geladen, daher erst beim Aufruf): review, zeichnen, STAENDE, werZeichen,
+// dateiFesthalten, dateiLinks, wagenFuellen, dateiBegonnen, naechsteOffene, mdQuelltext, dateienNeu, kopfhoeheSetzen; aus review.js (später geladen, daher erst beim Aufruf): review, zeichnen, STAENDE, werZeichen, reviewLaden,
 // direkt, fadenErledigen, kommentarAktion. Stellt bereit: hakenLaden, waggonAbfrage, nurLesen, seitAnsicht, zeileZeigen, ortZeigen,
 // zeileFinden, popup, schliessen, sieheAuch, ortLink, dateiLaden, kommentarListe.
 (() => {
@@ -795,6 +795,77 @@
       .catch(() => {});
   }
   hakenLaden(dateien);
+
+  // ---- Der Rest des Diffs: Bei vielen Dateien steht nur ERSTE_DATEIEN (seite.py) sofort im HTML – der Rest lädt
+  // nach, sobald die Seite gerendert ist (#rest-hinweis), chargenweise (REST_CHARGE), damit die Oberfläche bei jedem
+  // Schritt atmen kann. Fehlt der Seite eine Datei, holt der Tausch alle (tausch.js) – dann ist der Hinweis weg und
+  // wir bleiben. Die zugeklappte Regel (groß/generiert/spaeter_globs) gilt für jeden Teil ebenfalls: „Diff laden“
+  // auf Klick – oder automatisch, wenn ein Kommentar oder Hinweis darin liegt (review.js autoLaden nach reviewLaden).
+  const REST_CHARGE = 100;
+  let restLaeuft = false;
+  function restWiederholen() {
+    restLaeuft = false;
+    const h = document.getElementById('rest-hinweis');
+    if (h) {
+      h.textContent = 'Nachladen fehlgeschlagen – hier klicken für erneut';
+      h.style.cursor = 'pointer';
+      h.onclick = restLaden;
+    }
+  }
+  function restLaden() {
+    if (restLaeuft || !document.getElementById('rest-hinweis')) return;
+    restLaeuft = true;
+    fetch('/api/rest?' + waggonAbfrage())
+      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) {
+          App.melden(r.text);
+          return restWiederholen();
+        }
+        const rest = r.dateien || [],
+          neuAlle = [];
+        let i = 0;
+        const chargede = () => {
+          const hinweis = document.getElementById('rest-hinweis');
+          if (!hinweis) {
+            restLaeuft = false;
+            return; // der Tausch hat inzwischen alle geholt
+          }
+          const neu = [];
+          for (let ende = Math.min(i + REST_CHARGE, rest.length); i < ende; i++) {
+            const t = document.createElement('template');
+            t.innerHTML = rest[i][1];
+            neu.push(t.content.firstElementChild);
+          }
+          hinweis.before(...neu);
+          neuAlle.push(...neu);
+          App.dateienNeu();
+          neu.forEach(App.dateiEinrichten);
+          if (i < rest.length) {
+            setTimeout(chargede, 0);
+            return;
+          }
+          restLaeuft = false;
+          hakenLaden(neuAlle);
+          App.kopfhoeheSetzen();
+          neuZeichnen();
+          // Der Hinweis bleibt, bis die Neuzeichnung (reviewLaden → zeichnen) settled ist: wer auf die Seite
+          // baut (Tests), soll erst danach mit Kisten und Liste hantieren, nicht mitten in ein zeichnen.
+          Promise.resolve(App.reviewLaden?.()).then(() => {
+            const h = document.getElementById('rest-hinweis');
+            if (h) h.remove();
+          });
+        };
+        chargede();
+      })
+      .catch(() => {
+        App.melden('merge-train-Server nicht erreichbar');
+        restWiederholen();
+      });
+  }
+  if (document.getElementById('rest-hinweis'))
+    addEventListener('load', () =>
+      'requestIdleCallback' in window ? requestIdleCallback(restLaden, {timeout: 2000}) : setTimeout(restLaden, 200));
 
   Object.assign(App, {
     hakenLaden,

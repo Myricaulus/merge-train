@@ -257,6 +257,18 @@ def lokal_test():
     c1 = g("rev-parse", "HEAD")
     open(f"{proj}/a.py", "a").write("y = 1\n")
     g("commit", "-qam", "Zweiter Schritt")
+    # Zweites Projekt, Riesiger Diff (mehr Dateien als ERSTE_DATEIEN): steht vor dem Serverstart im Repo-Cache
+    p25 = f"{T}/Projects/proj25"
+    os.makedirs(p25)
+    g25 = lambda *a: sh("git", "-C", p25, *a).stdout.strip()
+    g25("init", "-q", "-b", "reviewed"); g25("config", "user.email", "t@t"); g25("config", "user.name", "t")
+    for i in range(25):
+        open(f"{p25}/d{i:02}.txt", "w").write(f"alt {i}\n")
+    g25("add", "-A"); g25("commit", "-qm", "Start")
+    g25("checkout", "-qb", "claude")
+    for i in range(25):
+        open(f"{p25}/d{i:02}.txt", "w").write(f"neu {i}\n")
+    g25("commit", "-qam", "alle geändert")
     env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/lokal.toml", XDG_CACHE_HOME=f"{T}/cache-lokal")
     open(env["MERGE_TRAIN_CONFIG"], "w").write(f'lokal = true\ngitlab = false\nprojekte = "{T}/Projects"\nport = {PORT_LOKAL}\nbrowser = "true"\n')
     srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=env)
@@ -275,6 +287,15 @@ def lokal_test():
         pruefe(z["ok"] and z["n"] == 41, "lokal: Kontext nachladen")
         d = json.loads(hol(f"/api/datei?mr=projekt:proj&k={k}&i=1"))
         pruefe(d["ok"] and "generiert" in d["html"], "lokal: große/generierte Datei nachladen")
+        # Riesiger Diff: nur die ersten ERSTE_DATEIEN (20) stehen im HTML, der Rest lädt nach api/rest
+        s25 = hol("/proj25.html")
+        mr25 = json.JSONDecoder().raw_decode(s25.split("const MR=", 1)[1])[0]
+        pruefe(s25.count('<details open class="datei') == 20 and "25 Datei(en)" in s25 and "5 weitere Datei(en)" in s25
+               and 'id="rest-hinweis"' in s25, "lokal: Riesiger Diff – die ersten 20 sofort, Hinweis auf den Rest")
+        r25 = json.loads(hol(f"/api/rest?mr=projekt:proj25&k={k}&seite={urllib.parse.quote(mr25['seite'])}"))
+        pruefe(r25["ok"] and r25["von"] == 20 and len(r25["dateien"]) == 5
+               and all(h for _, h in r25["dateien"]) and 'id="d20"' in r25["dateien"][0][1],
+               "lokal: api/rest liefert die übrigen 5 als Einzelteile")
         s1 = hol(f"/proj.html?commit={c1}")
         pruefe('id="ansicht"' in s1 and "Erster Schritt" in s1 and 'id="d1"' in s1 and 'data-b="41"' not in s1, "lokal: Einzel-Commit-Ansicht")
         z = json.loads(hol(f"/api/zeilen?mr=projekt:proj&k={k}&pfad=a.py&von=1&bis=99&ansicht=commit:{c1}"))
@@ -289,6 +310,7 @@ def lokal_test():
             horchen_abmelden_test(proj, env, k, hol)
     finally:
         srv.terminate(); srv.wait()
+        shutil.rmtree(p25, ignore_errors=True)  # eigenes Projekt wieder weg: gemischt scannt dasselbe {T}/Projects
 
 def gespraech_test(proj, env, k, hol, g):
     """Gespräch im lokalen Modus: Frage an einer Zeile → Feedback senden → Agent holt ab und antwortet."""

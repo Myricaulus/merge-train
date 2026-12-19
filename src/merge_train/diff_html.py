@@ -1,6 +1,8 @@
 """HTML eines Datei-Diffs: Tabelle mit Hunks, Lücken zum Aufklappen, große Dateien erst auf Wunsch;
 Markdown-Dateien bekommen zusätzlich eine gerenderte Vorschau (md_diff)."""
 import hashlib, html, re
+from fnmatch import fnmatch
+from .einstellungen import KONF
 from .md_diff import MARKDOWN, ZU_GROSS, ist_markdown, md_diff_html, md_rendern
 from .syntax import darstellen, intraline, zeilen_paare, zeilen_tokens
 
@@ -63,11 +65,15 @@ SPAETER_ZEILEN, SPAETER_BYTES = 3000, 300_000
 
 
 def spaeter_grund(d):
-    """Große oder generierte Datei: Diff erst auf Klick laden (wie „collapsed“ in GitLab). None = sofort zeigen."""
+    """Große, generierte oder per „spaeter_globs“ zugeklappte Datei: Diff erst auf Klick laden (wie „collapsed“ in
+    GitLab). None = sofort zeigen."""
     if not d["hunks"] or d["binaer"]:
         return None
     if GENERIERT.search(d["neu"]):
         return "generierte Datei"
+    for muster in KONF["spaeter_globs"] if isinstance(KONF["spaeter_globs"], list) else []:
+        if fnmatch(d["neu"], muster) or (d["alt"] != d["neu"] and fnmatch(d["alt"], muster)):
+            return f"zugeklappt ({muster})"
     zeilen = sum(len(h["z"]) for h in d["hunks"])
     groesse = sum(len(t) for h in d["hunks"] for _, t in h["z"])
     if zeilen > SPAETER_ZEILEN or groesse > SPAETER_BYTES:

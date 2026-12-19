@@ -25,6 +25,8 @@ STANDARD = {
     "mr_liste": "reviewer,author",  # Zug im GitLab-Modus: reviewer, assignee, author (mehrere mit Komma) | keine
     "mr_liste_minuten": 5,    # MR-Liste (nur die Liste) so oft von selbst holen, solange eine Seite offen ist; 0 = nur per „↻ MRs“
     "hinweise": [],           # Globs für Agent-Hinweis-Dateien, z. B. "~/src/*/tasks/*-review-markers.json"
+    "spaeter_globs": [],      # Dateiglobs (fnmatch, „*“ deckt Ordner ab), deren Diff wie bei großen Dateien zugeklappt
+                              # startet – in der Liste, der Inhalt auf „Diff laden“; z. B. ["*.gen.cs", "*ModelSnapshot.cs"]
     "repos": {},              # "gruppe/projekt" = "~/pfad/zum/klon" (schneller als Dateien über die API)
     "zweige": {},             # je lokalem Projekt eigene von/bis: [zweige.<projekt>] von = …, bis = … (Seite: Waggon aufklappen)
     "klon_ordner": [],        # Ordner, in denen Klone liegen: MR von gruppe/projekt → <ordner>/projekt, wenn origin passt

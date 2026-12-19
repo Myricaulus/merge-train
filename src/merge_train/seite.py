@@ -17,6 +17,8 @@ from .ansichten import ansicht_aufloesen, ansicht_html
 from .frachtbrief import frachtbrief_html, frachtbriefe
 
 COMMITS_SICHTBAR = 10  # so viele Commits zeigt die Liste offen, ältere stehen zugeklappt darunter
+ERSTE_DATEIEN = 20  # so viele Datei-Diffs stehen sofort im Seiten-HTML (seite_bauen); bei mehr lädt die Seite den
+                   # Rest nach, sobald sie gerendert ist (#rest-hinweis, api/rest → rest_daten, web/diff.js restLaden)
 
 
 def commits_html(commits, knoepfe=None):
@@ -200,22 +202,9 @@ def praefix_json(praefix, ans=None):
     return praefix + (f'-{ans["art"]}{ans["sha"][:12]}' if ans else "") + f"-{VERSION}.json"
 
 
-def seite_bauen(sid, ordner, refs, praefix, html_fn, ansicht=None, commits=None):
-    """Seite für base..head (bzw. eine Commit-Ansicht) bauen, im Cache je Stand. html_fn(dateien, commits, texte, struktur).
-    commits: die Liste unter „Commits“, Standard base..head. Eine Ansicht nennt die Struktur der ganzen Seite
-    (MR.seite), die baut sie mit. Rückgabe (html-pfad, struktur)."""
-    if ansicht and not struktur_lesen(praefix_json(praefix)):
-        seite_bauen(sid, ordner, refs, praefix, html_fn, None, commits)
-    ans = ansicht_aufloesen(ordner, refs, *ansicht) if ansicht else None
-    stamm = praefix_json(praefix, ans)[:-5]
-    fertig = os.path.exists(stamm + ".html") and struktur_lesen(stamm + ".json")
-    if fertig:
-        return stamm + ".html", fertig
-    von, bis = (ans["von"], ans["bis"]) if ans else (refs["base_sha"], refs["head_sha"])
-    dateien = zerlegen(git(ordner, "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff",
-                           "--full-index", "-M", "-U3", von, bis))
-    if commits is None:
-        commits = git_commits(ordner, refs["base_sha"], refs["head_sha"])
+def diff_vorbereiten(ordner, von, bis, dateien):
+    """Inhalte der Diff-Dateien holen (ein cat-file-Aufruf) und zum Rendern vorab lexen – zugeklappte Dateien
+    (spaeter_grund) bleiben davon aus, ihr Text kommt mit „Diff laden“. Rückgabe: je Datei (alter, neuer) Text."""
     def benoetigt(d):
         if d["binaer"] or not d["hunks"]:
             return None, None
@@ -232,11 +221,37 @@ def seite_bauen(sid, ordner, refs, praefix, html_fn, ansicht=None, commits=None)
     tx = [texte(d) for d in dateien]
     vorab_lexen([(t, d[k]) for d, (a, b) in zip(dateien, tx) if d["hunks"] and not spaeter_grund(d)
                  for t, k in ((a if d["minus"] else None, "alt"), (b, "neu")) if t])
+    return tx
+
+
+def seite_bauen(sid, ordner, refs, praefix, html_fn, ansicht=None, commits=None):
+    """Seite für base..head (bzw. eine Commit-Ansicht) bauen, im Cache je Stand. html_fn(dateien, commits, texte, struktur).
+    commits: die Liste unter „Commits“, Standard base..head. Eine Ansicht nennt die Struktur der ganzen Seite
+    (MR.seite), die baut sie mit. Rückgabe (html-pfad, struktur)."""
+    if ansicht and not struktur_lesen(praefix_json(praefix)):
+        seite_bauen(sid, ordner, refs, praefix, html_fn, None, commits)
+    ans = ansicht_aufloesen(ordner, refs, *ansicht) if ansicht else None
+    stamm = praefix_json(praefix, ans)[:-5]
+    fertig = os.path.exists(stamm + ".html") and struktur_lesen(stamm + ".json")
+    if fertig:
+        return stamm + ".html", fertig
+    von, bis = (ans["von"], ans["bis"]) if ans else (refs["base_sha"], refs["head_sha"])
+    dateien = zerlegen(git(ordner, "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff",
+                           "--full-index", "-M", "-U3", von, bis))
+    if commits is None:
+        commits = git_commits(ordner, refs["base_sha"], refs["head_sha"])
+    # Bei vielen Dateien steht nur ERSTE_DATEIEN sofort im HTML (die Seite soll nutzbar schnell offen sein),
+    # den Rest holt rest_daten auf Anfrage; ihre Inhalte (bn) fehlen der Struktur bis dahin.
+    erste = ERSTE_DATEIEN if len(dateien) > ERSTE_DATEIEN else None
+    tx = diff_vorbereiten(ordner, von, bis, dateien[:erste])
     struktur = {"id": sid, "refs": refs, "ordner": ordner, "praefix": praefix, "ansicht": ans, "dateien": []}
-    for d, (_, neu_text) in zip(dateien, tx):
+    for i, d in enumerate(dateien):
         paare, hunks = paare_und_hunks(d)
+        neu_text = tx[i][1] if i < len(tx) else None
         struktur["dateien"].append({"alt": d["alt"], "neu": d["neu"], "status": d["status"], "schluessel": datei_schluessel(d),
                                     "paare": paare, "hunks": hunks, "bn": zeilenzahl(neu_text) or None})
+    if erste:
+        struktur["erste"] = erste
     ersetzen(stamm + ".html", html_fn(dateien, commits, tx, struktur))
     ersetzen(stamm + ".json", json.dumps(struktur, ensure_ascii=False))
     STRUKTUR[stamm + ".json"] = struktur
@@ -289,7 +304,41 @@ def commit_knoepfe(url, commits, ans):
 
 
 def dateien_html(dateien, texte):
-    return "".join(datei_html(n, d, *texte[n], luecken=True, spaeter=spaeter_grund(d)) for n, d in enumerate(dateien))
+    """Die Diffs der ersten len(texte) Dateien: seite_bauen rendert bei vielen nur ERSTE_DATEIEN sofort (texte
+    endet dort), den Rest liefert rest_daten nach – die Datei selbst steht schon in der Liste."""
+    return "".join(datei_html(n, d, *texte[n], luecken=True, spaeter=spaeter_grund(d)) for n, d in enumerate(dateien[:len(texte)]))
+
+
+def rest_daten(struktur):
+    """Die zunächst nicht gerenderten Datei-Diffs einer Seite (ab struktur["erste"]) als Einzelteile – dieselbe Form
+    wie der Tausch sie liefert (seiten_teile: [Schlüssel, html]) – bauen, je Stand im Cache neben der Seite
+    (stamm + ".rest.json"). Nebenbei steht die Zeilenzahl (bn) der Dateien in der Struktur, damit Kontext-Nachladen
+    ihre Dateilänge kennt. Die zugeklappte Regel (spaeter_grund) gilt für jeden Teil."""
+    erste = struktur.get("erste")
+    if not erste:
+        return {"ok": True, "von": 0, "dateien": []}
+    stamm = praefix_json(struktur["praefix"], struktur.get("ansicht"))[:-5]
+    pfad = stamm + ".rest.json"
+    if os.path.exists(pfad):
+        try:
+            return json.load(open(pfad, encoding="utf-8"))
+        except (OSError, ValueError):
+            pass  # kaputt oder halbfertig: neu bauen
+    ans = struktur.get("ansicht")
+    von, bis = (ans["von"], ans["bis"]) if ans else (struktur["refs"]["base_sha"], struktur["refs"]["head_sha"])
+    ordner = struktur["ordner"]
+    dateien = zerlegen(git(ordner, "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff",
+                           "--full-index", "-M", "-U3", von, bis))[erste:]
+    tx = diff_vorbereiten(ordner, von, bis, dateien)
+    teile = [[datei_schluessel(d), datei_html(erste + k, d, *tx[k], luecken=True, spaeter=spaeter_grund(d))]
+             for k, d in enumerate(dateien)]
+    for k in range(len(dateien)):
+        struktur["dateien"][erste + k]["bn"] = zeilenzahl(tx[k][1]) or None
+    erg = {"ok": True, "von": erste, "dateien": teile}
+    ersetzen(pfad, json.dumps(erg, ensure_ascii=False))
+    ersetzen(stamm + ".json", json.dumps(struktur, ensure_ascii=False))
+    STRUKTUR[stamm + ".json"] = struktur
+    return erg
 
 
 # ---- Branch ohne MR-Schicht (gegen von seines Projekts, z. B. claude gegen reviewed)
@@ -343,6 +392,9 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
     waggon = Waggon.aus_id(sid)
     kann = waggon.kann
     plus = sum(d["plus"] for d in dateien); minus = sum(d["minus"] for d in dateien)
+    # Nicht sofort gerendert (ERSTE_DATEIEN, s. dateien_html): die Seite lädt den Rest nach, sobald sie gerendert ist
+    rest = len(dateien) - len(texte)
+    hinweis = f'<div id="rest-hinweis" class="leer">{rest} weitere Datei(en) werden nachgeladen …</div>' if rest > 0 else ""
     knoepfe = ('<button id="feedback" hidden disabled title="Entwürfe (Fragen/Wünsche) an den Agenten schicken – bleiben privat">'
                'An Agent senden</button>\n'
                '<button id="prompt" hidden title="Was ging an den Agenten? Die zuletzt zugestellten Prompts (horchen, Start). '
@@ -368,7 +420,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
 <div id="frachtbrief">{teil("frachtbrief", frachtbrief_html(frachtbriefe(waggon)))}</div>
 <div class="rahmen"><aside class="seite"><div class="box">{hilfe}<details id="kliste" class="kliste" open hidden><summary>GitLab-Kommentare</summary><div></div></details><details id="kliste-gl" class="kliste" open hidden><summary>GitLab-Diskussionen</summary><div></div></details><details id="kliste-ki" class="kliste" open hidden><summary>KI-Threads</summary><div></div></details></div>
 <nav id="liste"><h2>Dateien ({len(dateien)})</h2>{teil("liste", "".join(dateiliste_html(dateien)) + liste_mehr)}</nav></aside>
-<main>{teil("leer", leer)}{teil("dateien", dateien_html(dateien, texte))}</main></div>
+<main>{teil("leer", leer)}{teil("dateien", dateien_html(dateien, texte))}{hinweis}</main></div>
 <script>const MR={daten};{web_dateien.JS}</script></body></html>"""
 
 

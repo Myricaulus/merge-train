@@ -12,12 +12,12 @@ from .abhaken import abhaken
 from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
-from .seite import VERSION, branch_seite, seiten_teile, startseite
+from .seite import VERSION, branch_seite, rest_daten, seiten_teile, startseite
 from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, mrs_nachholen, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
-from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
+from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, datei_teil, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
     vergleich_daten, zeilen_daten)
 from .gespraech import gespraech_aktion, wagen_daten
 from .wagendetails import wagen_details
@@ -460,7 +460,10 @@ def api_diff(anfrage, waggon):
     """Neuer Stand für eine offene Seite (tausch.js), statt sie neu zu laden: baut die Seite zum heutigen Stand (derselben
     Ansicht) und liefert ihre Teile (seiten_teile) – von den Dateien nur die, deren Schlüssel die Seite noch nicht hat
     (die übrigen behält sie) –, dazu MR und die Zeilen, die seit ihrem Stand neu sind (Rahmen). gleich: nichts zu tun.
-    Kennt der Server die Seite nicht mehr oder fehlt ihr doch eine Datei (alle=1), kommen alle Dateien."""
+    Kennt der Server die Seite nicht mehr oder fehlt ihr doch eine Datei (alle=1), kommen alle Dateien. Bei einer
+    riesigen Seite (im HTML nur ERSTE_DATEIEN) braucht der Tausch trotzdem alle Schlüssel in ihrer neuen Reihenfolge:
+    geänderte bzw. neuen Dateien ab ERSTE_DATEIEN rendert datei_teil einzeln, unveränderte bleiben None (die Seite
+    behält sie – hat sie noch nicht nachgeladen, holt sie alle=1)."""
     try:
         pfad, neu = quelle(waggon).seite(waggon, ansicht=anfrage.ansicht)
     except Fehler as e:
@@ -469,8 +472,21 @@ def api_diff(anfrage, waggon):
     if teile["mr"]["seite"] == anfrage.seite:
         return {"ok": True, "gleich": True}
     alt = seiten_struktur(waggon, anfrage.seite, anfrage.ansicht) if anfrage.seite else None
-    da = set() if anfrage.daten.get("alle") else {f.get("schluessel") for f in (alt or {}).get("dateien", [])}
-    teile["dateien"] = [{"schluessel": s, "html": None if s in da else h} for s, h in teile["dateien"]]
+    alle = anfrage.daten.get("alle")
+    da = set() if alle else {f.get("schluessel") for f in (alt or {}).get("dateien", [])}
+    html = {s: None if s in da else h for s, h in teile["dateien"]}
+    if neu.get("erste"):
+        if alle or not da:
+            for s, h in rest_daten(neu)["dateien"]:
+                if s not in da:
+                    html[s] = h
+        else:
+            for i, f in enumerate(neu["dateien"]):
+                if i >= neu["erste"] and f["schluessel"] not in da:
+                    teil = datei_teil(neu, i)
+                    if teil:
+                        html[teil[0]] = teil[1]
+    teile["dateien"] = [{"schluessel": f["schluessel"], "html": html.get(f["schluessel"])} for f in neu["dateien"]]
     zeilen = neue_zeilen(neu["ordner"], diff_enden(alt)[1], diff_enden(neu)[1]) if alt else {}
     return dict(teile, ok=True, gleich=False, zeilen=zeilen)
 
@@ -495,6 +511,13 @@ def api_datei(anfrage, struktur):
         return datei_nachladen(struktur, int(anfrage.daten.get("i", -1)))
     except ValueError:
         return abgelehnt(400, "i ungültig")
+
+
+@route("GET", "api/rest", struktur=True)
+def api_rest(anfrage, struktur):
+    """Die zunächst nicht gerenderten Datei-Diffs einer großen Seite nachladen (ab ERSTE_DATEIEN), sobald sie
+    gerendert ist (web/diff.js restLaden): Einzelteile, wie der Tausch sie liefert."""
+    return rest_daten(struktur)
 
 
 @route("GET", "api/vergleich", struktur=True)

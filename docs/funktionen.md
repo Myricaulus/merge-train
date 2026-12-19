@@ -54,11 +54,12 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
 
 ### 4. Diff-Seite (gemeinsam für alle Quellen)
 Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filtern, Boxen unter ihrer Zeile.
-- Achsen: Dateiart (generiert/groß), Darstellung (nebeneinander/inline/Vorschau (Markdown)), Filter.
+- Achsen: Dateiart (generiert/groß/`spaeter_globs`), Darstellung (nebeneinander/inline/Vorschau (Markdown)), Filter,
+  Erst-HTML (erste `ERSTE_DATEIEN` Dateien) gegen Nachladen (der Rest).
 - Ort: `seite.py`, `diff_html.py`, `md_diff.py` (Markdown-Vorschau: `md_diff_html`, `md_vorschau`), `syntax.py`,
   `web/diff.js`, `web/navigation.js` (`dateienFiltern`, Sprung zu einer Datei `zuDatei`, nach dem Abhaken
   `naechsteOffene`, Vorschau `mdUmschalten`/`App.mdQuelltext`); abhaken: `abhaken.py`, `App.wagenFuellen`; Boxen:
-  `einfuegen` (`web/review.js`); Routen `api/zeilen`, `api/datei`, `api/abgehakt`.
+  `einfuegen` (`web/review.js`); Routen `api/zeilen`, `api/datei`, `api/rest`, `api/abgehakt`.
 - Bausteine: Jede Seite nennt den Schlüssel ihrer Struktur (`MR.seite`, `seiten_schluessel`); der Server rechnet
   gegen genau diese (`seiten_struktur`, `struktur_der_seite`), die CLI gegen die zuletzt gebaute (`akte.struktur`).
   Ob eine Seite noch aktuell ist: `seite_veraltet` (`beobachter.py`), je Quelle `Quelle.veraltet` (Standard `repo_bewegt`). Einrichtung je Datei (Inline-Tabelle, Knöpfe
@@ -66,6 +67,12 @@ Diff aus dem lokalen Git, Dateiliste, Kontext nachladen, Datei abhaken und filte
   `App.dateienNeu` (dieselben Arrays `App.dateien`/`App.dateiLinks`). Neuer Stand ohne Neuladen: `App.neuHolen`
   (`web/tausch.js`, sonst `location.reload`), Route `api/diff` aus den Teilen der Seite (`teil`, `seiten_teile`),
   Schlüssel je Datei `datei_schluessel` (`diff_html.py`), Rahmen `App.einrahmen` (`web/beobachten.js`, `neue_zeilen`).
+  Bei vielen Dateien (> `ERSTE_DATEIEN`, 20) schneidet `seite_bauen` die sofort gerenderten Diffs ab (`diff_vorbereiten`
+  holt nur ihre Inhalte, `struktur["erste"]` merkt den Schnitt, `bn` fehlt bis dahin); den Rest baut `rest_daten`
+  on-demand je Stand (Cache `stamm + ".rest.json"`, Route `api/rest`, Einzelteile wie der Tausch, trägt `bn` in der
+  Struktur nach) – der Client lädt ihn, sobald die Seite gerendert ist (`web/diff.js` `restLaden`, chargenweise
+  `REST_CHARGE`, Hinweis `#rest-hinweis`, dann `hakenLaden`/`reviewLaden`). Für den Tausch rendert `datei_teil`
+  (`review.py`) eine geänderte Datei jenseits des Schnitts einzeln, unveränderte bleiben `None` (die Seite behält sie).
   Freie Plätze für eine Quelle in `diff_seite`: `sub_vor`, `nach_sub`, `nach_commits`, `knoepfe_mehr`, `liste_mehr`
   (unter der Dateiliste), `leer`, `hilfe`. Die Markdown-Vorschau hängt `md_vorschau` (`diff_html.py`) an die Tabelle
   und an die nachgeladene Datei; sichtbar ist je nach Klasse `md-quelltext` am `<details>` eins von beiden, die Wahl

@@ -73,6 +73,25 @@ Firefox headless (Start + Screenshot, frisches Profil): merge-train-Seite ~0,4 s
 Projekte erzeugen: Skripte im Stil von `erzeugen.py` (je ein Repo mit `reviewed`/`claude`), dann eigene Einstellung mit
 `projekte = "<ordner>"`, `port = 8797` und `python3 perf/cdp_messung.py http://127.0.0.1:8797/<projekt>.html --runden 3`.
 
+## Riesige Diffs: die ersten 20 Dateien sofort, der Rest nach (myrspace, 19.12.2026)
+
+myrspace als lokales Projekt, `reviewed` ist leer → der Diff ist das ganze Repo: 1083 Dateien, 499 Commits,
+73 000 Zeilen neu. Browser: Chromium headless, frisches Profil je Runde (`perf/cdp_messung.py`, je 3 Runden),
+je Isolier-Instanz (eigenes XDG, eigener Port), beide Stände am selben Tag auf demselben Rechner gemessen
+(`claude` gegen `qwen` mit `ERSTE_DATEIEN`).
+
+| | vorher (alles im HTML) | jetzt (erste 20, Rest nach) |
+|---|---|---|
+| Erstes HTML | 19,4 MB, 1083 Dateien | 2,2 MB, 20 Dateien |
+| load (kalt, incl. Seitenbau) | 3,5 s | 1,1 s |
+| load (warm) | 1,6 s | 0,5 s |
+| Erstes inhaltliches Malen (warm) | 0,2 s | 0,2 s |
+| Der Rest (1063 Dateien) | – | nach dem load: Server baut ihn einmal in 2,3 s (je Stand cache, dann 0,4 s), die Seite ist 4,4 s nach Navigieren komplett |
+
+Die Seite ist nach ~0,5 s nutzbar — Dateiliste, Commits, Kommentare an den ersten 20 Dateien; der Rest lädt im
+Hintergrund chargenweise (`REST_CHARGE`, 100), die Oberfläche bleibt dabei bedienbar. Die Regel „erst auf Klick
+laden“ (groß, generiert, `spaeter_globs`) gilt für jede Datei – auch für den nachgeladenen Rest.
+
 ## Offen: ~2 s beim ersten Laden in einem frischen Browser
 
 Beim ersten Laden in einem frisch gestarteten Headless-Chromium vergehen zwischen dem Eintreffen des HTML

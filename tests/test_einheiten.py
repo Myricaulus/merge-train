@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from merge_train.waggon import ARTEN, Fehler, KennungArt, Waggon
 from merge_train.git import branch_aktualisieren, branch_pushen, origin_voraus, stand_zu_gitlab, zerlegen
-from merge_train.diff_html import md_vorschau
+from merge_train.diff_html import md_vorschau, spaeter_grund
+from merge_train.seite import dateien_html
 from merge_train.md_diff import ZU_GROSS, md_diff_html, md_rendern
 from merge_train.syntax import PYGMENTS
 from merge_train.zeilen import (alt_zeile, bereich_anfang_vorwaerts, bereich_vorwaerts, im_diff, kontext_zeile, paare_und_hunks, zeile_vorwaerts,
@@ -1805,6 +1806,45 @@ class TestMdDiff(unittest.TestCase):
         h = md_vorschau(d, "x" * (ZU_GROSS + 1), "x" * (ZU_GROSS + 1))
         self.assertIn("md-zu-gross", h)
         self.assertIn("zu groß für die Vorschau", h)
+
+
+class Zugeklappt(unittest.TestCase):
+    """Die Regel „zugeklappt“ (spaeter_grund): großer oder generierter Diff – und jeder Globs aus
+    „spaeter_globs“ – steht in der Liste, der Inhalt wartet auf „Diff laden“. dateien_html rendert nur so viele
+    Dateien, wie seite_bauen vorbereitet hat (ERSTE_DATEIEN), den Rest liefert rest_daten nach."""
+    def setUp(self):
+        from merge_train.einstellungen import KONF
+        self.konf = KONF
+        self.globs = KONF["spaeter_globs"]
+        KONF["spaeter_globs"] = ["*.gen.cs"]
+    def tearDown(self):
+        self.konf["spaeter_globs"] = self.globs
+    @staticmethod
+    def datei(neu, zeilen=2):
+        return {"alt": neu, "neu": neu, "status": "geändert", "plus": zeilen, "minus": 0, "binaer": False,
+                "hunks": [{"a": 1, "b": 1, "z": [(" ", "zeile")] * zeilen}]}
+    def test_glob(self):
+        self.assertIn("*.gen.cs", spaeter_grund(self.datei("src/x.gen.cs")) or "")
+        self.assertIsNone(spaeter_grund(self.datei("src/x.cs")))
+        umbenannt = self.datei("src/y.cs")  # Umbenennung: auch der alte Pfad zählt
+        umbenannt["alt"] = "src/y.gen.cs"
+        self.assertIn("*.gen.cs", spaeter_grund(umbenannt) or "")
+    def test_gross_und_generiert(self):
+        self.assertIn("großer Diff", spaeter_grund(self.datei("g.txt", zeilen=3001)) or "")
+        self.assertIsNone(spaeter_grund(self.datei("g.txt")))
+        self.assertEqual(spaeter_grund(self.datei("M.x.Designer.cs")), "generierte Datei")
+        leer = self.datei("leer.txt")
+        leer["hunks"] = []
+        self.assertIsNone(spaeter_grund(leer))
+    def test_dateien_html_stutzt_auf_texte(self):
+        dateien = []
+        for i in range(5):
+            d = self.datei(f"d{i}.txt")
+            d["hunks"] = []
+            dateien.append(d)
+        for n in (2, 5):
+            h = dateien_html(dateien, [("a", "b")] * n)
+            self.assertEqual(h.count('<details open class="datei'), n)
 
 
 if __name__ == "__main__":

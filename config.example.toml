@@ -33,6 +33,11 @@
 # Agent-Hinweise (jira-review): Dateien, die automatisch zum MR mit passendem „branch“ angezeigt werden
 # hinweise = ["~/workspaces/projekt/tasks/*-review-markers.json"]
 
+# Dateien, deren Diff wie bei großen Dateien zugeklappt startet: in der Liste, der Inhalt auf „Diff laden“
+# (automatisch, wenn ein Kommentar oder Hinweis darin liegt). Globs (fnmatch, „*“ deckt auch Ordner ab),
+# z. B. generierte Dateien oder EF-Snapshots:
+# spaeter_globs = ["*.gen.cs", "*ModelSnapshot.cs"]
+
 # Browser-Befehl. Leer: xdg-open, sonst wslview, sonst explorer.exe. Unter WSL z. B. "wslview".
 # browser = ""
 

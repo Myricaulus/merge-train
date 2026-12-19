@@ -5,7 +5,7 @@ from .einstellungen import KONF, jetzt
 from .git import ANLASS, anlass, branch_auschecken, git, inhalt, worktree_mit, zerlegen
 from .syntax import darstellen, zeilen_tokens
 from .zeilen import alt_zeile, diff_enden, im_diff, kontext_zeile, zeile_ungefaehr, zeile_vorwaerts, zurueck_diffs
-from .diff_html import datei_tabelle, md_vorschau
+from .diff_html import datei_html, datei_schluessel, datei_tabelle, md_vorschau, spaeter_grund
 from .akte import (akte_bearbeiten, akte_datei, akte_lesen, aktion_ausfuehren, ausstehend, datei_index, diskussion_abgehakt,
     diskussion_stand, hinweis_stand, in_gitlab, kommentar_stand,
     diskussionen_stand, eintrag_entfernen, kommentar_anhaengen, notizen_von_anderen,
@@ -238,23 +238,44 @@ def seiten_struktur(waggon, seite=None, ansicht=None, akte=None):
     return struktur
 
 
-def datei_nachladen(struktur, i):
-    """Diff einer zunächst ausgelassenen (großen/generierten) Datei."""
-    try:
-        if i < 0:
-            raise IndexError
-        f = struktur["dateien"][i]
-    except (TypeError, IndexError):
-        return {"ok": False, "text": "unbekannte Datei – Seite neu laden"}
+def datei_fassung(struktur, i):
+    """Der Diff-Eintrag und die (alten, neuen) Texte von Datei i der Struktur. (None, None, None): sie steht nicht
+    mehr im Diff. IndexError/TypeError: unbekanntes i."""
+    if i < 0:
+        raise IndexError
+    f = struktur["dateien"][i]
     von, bis = diff_enden(struktur)
     out = git(struktur["ordner"], "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "-M", "-U3",
               von, bis, "--", *dict.fromkeys([f["alt"], f["neu"]]), check=False)
     d = next((x for x in zerlegen(out or "") if x["neu"] == f["neu"]), None)
     if d is None:
-        return {"ok": False, "text": "Diff nicht gefunden"}
+        return None, None, None
     alt = inhalt(struktur["ordner"], von, d["alt"]) or "" if d["status"] != "neu" else ""
     neu = inhalt(struktur["ordner"], bis, d["neu"]) or "" if d["status"] != "gelöscht" else ""
+    return d, alt, neu
+
+
+def datei_nachladen(struktur, i):
+    """Diff einer zunächst ausgelassenen (großen/generierten) Datei."""
+    try:
+        d, alt, neu = datei_fassung(struktur, i)
+    except (TypeError, IndexError):
+        return {"ok": False, "text": "unbekannte Datei – Seite neu laden"}
+    if d is None:
+        return {"ok": False, "text": "Diff nicht gefunden"}
     return {"ok": True, "html": datei_tabelle(d, alt, neu, luecken=True) + md_vorschau(d, alt, neu)}
+
+
+def datei_teil(struktur, i):
+    """Datei i als Einzelteil ([Schlüssel, komplettes html mit id und Schlüssel]) – für den Tausch (api/diff): eine
+    geänderte oder neue Datei, die die Seite nicht sofort gerendert hat (ab ERSTE_DATEIEN). None: nicht im Diff."""
+    try:
+        d, alt, neu = datei_fassung(struktur, i)
+    except (TypeError, IndexError):
+        return None
+    if d is None:
+        return None
+    return [datei_schluessel(d), datei_html(i, d, alt, neu, luecken=True, spaeter=spaeter_grund(d))]
 
 
 _TOKENS = {}

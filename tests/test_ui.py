@@ -131,6 +131,8 @@ def fall_lokal(t, port, agent=True):
     repo = test_repo(t)
     for i in range(60):  # genug Dateien, dass die Liste links scrollt
         open(os.path.join(repo, f"viele_{i:02}.txt"), "w").write("".join(f"zeile {j}\n" for j in range(30)))
+    # mehr Zeilen als SPAETER_ZEILEN: bleibt auch im nachgeladenen Rest zugeklappt (teil_rest)
+    open(os.path.join(repo, "viele_gross.txt"), "w").write("".join(f"zeile {j}\n" for j in range(3001)))
     git(repo, "add", "-A"); git(repo, "commit", "-qm", "viele Dateien")
     konfig = f'projekte = ["{repo}"]\ngitlab = false\nport = {port}\nleerlauf = 300\n' + ('feedback_befehl = "true"\n' if agent else "")
     return Fall(Server(ordner, repo, port, konfig), "projekt:probe", "/probe.html", agent,
@@ -180,6 +182,7 @@ def seite(b, f, vorher=False, sofort=False):
     b.js(f"localStorage.promptVorher = {'1' if vorher else chr(39) * 2}; localStorage.sofort = {'1' if sofort else chr(39) * 2}")
     b.laden(f.srv.url(f.pfad))
     b.warten_bis("typeof App.zeichnen === 'function' || document.getElementById('feedback')")
+    b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)  # Riesiger Diff: den Rest abgewartet
 
 
 def dialog_text(b):
@@ -337,6 +340,7 @@ def teil_dateifilter(b, f):
     seite(b, f)
     b.js("Object.keys(localStorage).filter(k => k.startsWith('filter:dateien:')).forEach(k => localStorage.removeItem(k))")
     b.laden(f.srv.url(f.pfad))
+    b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)  # Riesiger Diff: den Rest abgewartet
     haken = "document.querySelector('.dfilter-menue input[data-filter=\"{}\"]')"
     gezeigt = "[...document.querySelectorAll('.datei')].filter(d => !d.closest('#popup') && getComputedStyle(d).display !== 'none').map(d => d.dataset.pfad)"
     alle = b.js(gezeigt)
@@ -361,6 +365,7 @@ def teil_dateifilter(b, f):
     b.taste("Escape")
     b.warten_bis("document.querySelector('.dfilter-menue').hidden")
     b.laden(f.srv.url(f.pfad))
+    b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)  # Riesiger Diff: den Rest abgewartet
     assert b.js(gezeigt) == rest, "Filter nach dem Neuladen vergessen"
     b.js("scrollTo(0, 0)")
     b.taste("j")
@@ -392,6 +397,7 @@ def teil_abhaken(b, f):
     seite(b, f)
     b.js("Object.keys(localStorage).filter(k => k.startsWith('filter:dateien:')).forEach(k => localStorage.removeItem(k))")
     b.laden(f.srv.url(f.pfad))
+    b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)  # Riesiger Diff: den Rest abgewartet
     d = "document.querySelector('.datei[data-pfad=\"{}\"]')"
     kopf = "document.getElementById('kopf').getBoundingClientRect().bottom"
     pfade = b.js("[...document.querySelectorAll('.datei')].filter(d => !d.closest('#popup')).map(d => d.dataset.pfad)")
@@ -533,6 +539,25 @@ def teil_tausch(b, f):
         b.js("App.neuHolen('MR-Daten geholt')")
     b.warten_bis(f"document.querySelector('main .datei[data-pfad=\"{neu}\"]') && {sel}.textContent.includes('noch mehr')", timeout=15)
     assert b.js("window.ohneNeuladen === 1"), "Seite wurde neu geladen, obwohl ihr nur eine Datei fehlte"
+
+
+def teil_rest(b, f):
+    """Riesiger Diff: die Seite steht sofort mit den ersten ERSTE_DATEIEN (20) Dateien, der Rest lädt nach, sobald
+    sie gerendert ist (#rest-hinweis verschwindet); danach sind alle Dateien im DOM und in der Liste – und die im
+    Rest zugeklappte große Datei folgt ihrer Regel wie immer: „Diff laden“ auf Klick."""
+    b.laden(f.srv.url(f.pfad))
+    b.warten_bis("App.waggon", timeout=10)
+    if not b.js("App.waggon.dateien > 20"):
+        return  # weniger Dateien als ERSTE_DATEIEN: nichts nachzuladen
+    b.warten_bis("!document.getElementById('rest-hinweis')", timeout=30)
+    ges = "document.querySelectorAll('main .datei').length"
+    assert b.js(f"{ges} === App.dateien.length && {ges} === document.querySelectorAll('#liste a').length"), \
+        "nach dem Nachladen nicht alle Dateien im DOM bzw. in der Liste"
+    assert b.js("App.waggon.dateien") == b.js(ges), "Gesamtzahl (MR.dateien) passt nicht zum Diff"
+    gross = f"document.querySelector('.datei[data-pfad=\"viele_gross.txt\"]')"
+    assert b.js(f"!!({gross}) && !!({gross}.querySelector('.spaet button'))"), "große Datei im Rest ist nicht zugeklappt"
+    b.klicken('.datei[data-pfad="viele_gross.txt"] .spaet button')
+    b.warten_bis(f"{gross} && {gross}.querySelector('table.sbs, table.inl')", timeout=10)
 
 
 def teil_aussen(b, f):
@@ -979,6 +1004,7 @@ def teil_mdvorschau(b, f):
 TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zuletzt, "eingabe": teil_eingabe,
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
+         "rest": teil_rest,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,
