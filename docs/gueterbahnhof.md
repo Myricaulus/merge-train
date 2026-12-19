@@ -268,8 +268,12 @@ Seite ist ein Site-Reload, Glossar „Site-Reload“) – nicht der alte Zug, so
 mit **Mini-Lok** (Seitenansicht, nach rechts), deren runder Hintergrund sich **tortenstück artig** nach dem
 Bau-Fortschritt füllt (Sektor von 12 Uhr; Phase und Prozent als Text darunter, Tooltip dasselbe). Gezeichnet
 `zugLadeZeichnen` in `web/zug.js`, gefragt wird der Fortschritt alle 300 ms (`api/zug?fortschritt=1`,
-`ZUG_FORTSCHRITT` in `quellen.py`).
-
+`ZUG_FORTSCHRITT` in `quellen.py`). Das Icon steht an der Schurre (`cx` von `App.anlageZeichnen()`), wo der frische
+Zug anhält; Bahnhof, Schild und Band stehen dabei – die Kulisse wird mitgezeichnet wie beim Zug.
+- **Auge:** Solange das Icon steht und der frische Zug hereinfährt, bleibt `#auge` verborgen (`verhuellt` in
+  `web/zug.js`): es läge der Blase über die Titelzeile bzw. den Waggons während der Einfahrt über die Namen. Es
+  kommt zurück, wenn der Zug steht (Animation `finished`), oder sogleich, wenn es keine Fahrt gibt oder das
+  Nachladen scheitert (`App.zugLadeFehler`).
 - **Ankunft:** Nur beim Site-Reload: Ist der frische Zug da, fährt er von links herein (1,5 s, ease-out) statt
   hineinzuploppen; nicht erreichbar ist der Server, steht der alte Zug ohne Spektakel da (`App.zugLadeFehler`).
 - **Waggon-Wechsel:** Wechselt die Seite zu einem anderen Waggon (Klick, „n“, `nachVorn`, Sprünge aus dem HUD),

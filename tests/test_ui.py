@@ -602,57 +602,136 @@ def teil_zug_lade(b, f):
     Lade-Icon statt des alten Zugs – Sprechblase mit Mini-Lok, deren Hintergrund sich tortenstück artig nach dem
     Bau-Fortschritt füllt (api/zug?fortschritt=1, Phase und Prozent im Text). Ist der frische Zug da, fährt er von
     links herein. Fragt ein Leitstand-Knopf („↻ MRs“, nur mit GitLab), trägt jeder Waggon solange ein
-    „wird aktualisiert“-Zeichen, bis der frische Zug gezeichnet hat."""
-    b.laden(f.srv.url(f.pfad))
-    b.warten_bis("App.waggon && document.querySelector('#zug .wg')", timeout=15)  # den Zug einmal bauen (synchronous)
-    # Den ersten Fang des frischen Zugs festhalten: die Seite bleibt am Lade-Icon, bis die Blockade gelöst wird
-    ident = blockiere(b, "warten=1")
+    „wird aktualisiert“-Zeichen, bis der frische Zug gezeichnet hat. QR2 (nur im mr-Fall): Das Icon steht an der
+    Schurre, Bahnhof und Schild „Abstellgleis“ stehen dabei, das Auge (#auge) liegt der Blase nicht über die
+    Titelzeile und während der Einfahrt nicht über die Waggonnamen – es kommt erst, wenn der Zug steht. Den
+    zweiten Waggon (!2 am Branch „zwei“) und den abgestellten Wagen (!1 aufs Abstellgleis, damit das Auge eine
+    Zahl hat) stellt der Teil selbst her und räumt danach auf."""
+    qr2 = f.pfad.startswith("/mr/")
+    url1 = "https://gitlab.example.com/gruppe/demo/-/merge_requests/1"
+    url2 = "https://gitlab.example.com/gruppe/demo/-/merge_requests/2"
+    wagen2 = {"web_url": url2, "title": "Zweiter Schritt", "changes_count": "1", "rollen": ["reviewer"],
+              "updated_at": "2026-12-19T00:00:00.000000Z"}
+    if qr2:
+        zustand = f.srv.umgebung["FAKE_GLAB_STATE"]
+        liste_pfad = os.path.join(f.srv.ordner, "cache", "merge-train", "mrliste.json")
+        erstellt_pfad = os.path.join(zustand, "erstellt.json")
+        zweige = os.path.join(f.srv.ordner, "data", "merge-train", "zweige", "gruppe%2Fdemo")
+        akte_zwei, akte_eins = os.path.join(zweige, "zwei.json"), os.path.join(zweige, "feature.json")
+        liste_da = os.path.exists(liste_pfad)
+        liste_alt = open(liste_pfad).read() if liste_da else None
+        akte_eins_alt = open(akte_eins).read() if os.path.exists(akte_eins) else None
     try:
+        if qr2:
+            # Schmales Fenster: bei der Einfahrt fährt der Waggon auch unter das Auge (links, 66/144)
+            b.c.rufen("Emulation.setDeviceMetricsOverride",
+                      {"width": 600, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sitzung=b.s)
+            if not liste_da:  # Alleinelau: die Liste, die „↻ MRs“ gebracht hätte (!1 mit beiden Rollen)
+                json.dump({"items": [{"web_url": url1, "title": "Demo-Änderung <b>fett</b>", "changes_count": "3",
+                                      "rollen": ["reviewer", "author"], "updated_at": "2026-12-19T00:00:00.000000Z"}],
+                           "zeit": "19.12. 00:00"}, open(liste_pfad, "w"))
+            git(f.repo, "branch", "-f", "zwei", "main")
+            json.dump([{"iid": 2, "source_branch": "zwei", "target_branch": "main", "title": "Zweiter Schritt",
+                        "web_url": url2}], open(erstellt_pfad, "w"))
+            wagen2["sha"] = git(f.repo, "rev-parse", "zwei").strip()
+            liste = json.load(open(liste_pfad))
+            liste["items"].append(wagen2)
+            json.dump(liste, open(liste_pfad, "w"))
         b.laden(f.srv.url(f.pfad))
-        b.warten_bis("document.querySelector('#zug svg.zug-lade')", timeout=15)
-        b.warten_bis("(document.querySelector('#zug .lade-phase') || {}).textContent", timeout=5)
-        phase = b.js("document.querySelector('#zug .lade-phase').textContent")
-        assert phase and " · " in phase and phase.endswith(" %"), f"das Lade-Icon zeigt keinen Fortschritt: {phase!r}"
-        assert b.js("!!document.querySelector('#zug .lade-torte-bg')"), "im Lade-Icon fehlt die Torte (Hintergrund)"
-        assert b.js("!!document.getElementById('auge')"), "während des Nachladens fehlt das Auge"
+        b.warten_bis("App.waggon && document.querySelector('#zug .wg')", timeout=15)  # den Zug einmal bauen (synchronous)
+        if qr2:
+            # QR2: !1 aufs Abstellgleis – das Auge hat eine Zahl und steht im Weg, solange es nicht verborgen ist
+            b.klicken('#zug .wg[data-i="0"] .kupplung')
+            b.warten_bis("!document.getElementById('auge').hidden", timeout=10)
+        # Den ersten Fang des frischen Zugs festhalten: die Seite bleibt am Lade-Icon, bis die Blockade gelöst wird
+        ident = blockiere(b, "warten=1")
+        try:
+            b.laden(f.srv.url(f.pfad))
+            b.warten_bis("document.querySelector('#zug svg.zug-lade')", timeout=15)
+            b.warten_bis("(document.querySelector('#zug .lade-phase') || {}).textContent", timeout=5)
+            phase = b.js("document.querySelector('#zug .lade-phase').textContent")
+            assert phase and " · " in phase and phase.endswith(" %"), f"das Lade-Icon zeigt keinen Fortschritt: {phase!r}"
+            assert b.js("!!document.querySelector('#zug .lade-torte-bg')"), "im Lade-Icon fehlt die Torte (Hintergrund)"
+            assert b.js("!!document.getElementById('auge')"), "während des Nachladens fehlt das Auge"
+            if qr2:
+                assert b.js("!!document.querySelector('#anlage .bh-wegweiser text') && "
+                            "document.querySelector('#anlage .bh-wegweiser text').textContent === 'Abstellgleis'"), \
+                    "beim Lade-Icon fehlt das Schild „Abstellgleis“ am Bahnhof"
+                assert b.js("document.getElementById('auge').hidden"), \
+                    "das Auge liegt beim Lade-Icon der Blase über die Titelzeile"
+                treffer = b.js("(() => { const t = document.querySelector('#zug svg.zug-lade .lade-titel')"
+                               ".getBoundingClientRect();"
+                               " const e = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);"
+                               " return e && e.closest('svg.zug-lade') ? 'blase' : e && (e.id || e.tagName); })()")
+                assert treffer == 'blase', f"über der Titelzeile der Blase liegt etwas anderes: {treffer!r}"
+                b.c.rufen("Emulation.setEmulatedMedia",
+                          {"features": [{"name": "prefers-color-scheme", "value": "dark"}]}, sitzung=b.s)
+                feld = b.js("getComputedStyle(document.querySelector('#zug svg.zug-lade .lade-titel')).fill")
+                assert feld == "rgb(230, 237, 243)", f"im dunklen Design ist der Titel der Blase nicht hell: {feld!r}"
+                b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
+        finally:
+            b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+        b.js("App.zugHolen(true)")  # der Blocker hält nur den ersten Fang: jetzt darf der frische Zug ankommen
+        b.warten_bis("document.querySelector('#zug .wg') && !document.querySelector('#zug svg.zug-lade')", timeout=15)
+        assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") >= 1, \
+            "der frische Zug ist nicht von links hereingefahren (keine Ankunfts-Animation)"
+        if qr2:
+            assert b.js("document.getElementById('auge').hidden"), \
+                "während der Einfahrt steht das Auge – es läge den Waggons über die Namen"
+            b.warten_bis("[...document.querySelectorAll('#zug svg')].every(s => s.getAnimations()"
+                         ".every(a => a.playState !== 'running'))", timeout=15)
+            assert b.js("!document.getElementById('auge').hidden"), \
+                "nach der Einfahrt fehlt das Auge am Abstellgleis"
+        # Sagt der Browser „weniger Bewegung“ (Einstellung am Gerät), fährt der Zug nicht herein. Vor „↻ MRs“:
+        # dessen Listenholen überschreibt die gemerkte Liste (fake-glab kennt nur !1)
+        b.c.rufen("Emulation.setEmulatedMedia",
+                  {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, sitzung=b.s)
+        try:
+            b.laden(f.srv.url(f.pfad))
+            b.warten_bis("document.querySelector('#zug .wg')", timeout=15)
+            assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") == 0, \
+                "bei vorgeschriebener reduzierter Bewegung fährt der Zug trotzdem herein"
+        finally:
+            b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
+        if not b.js("!!document.querySelector('#bahnhof button[data-g=\"mrliste\"]')"):
+            return  # ohne GitLab (lokaler Fall) gibt es keinen Knopf, der die Markierung auslösen könnte
+        # „↻ MRs”: solange GitLab antwortet, trägt jeder Waggon das „wird aktualisiert“-Zeichen; der frische Zug
+        # nimmt es beim Zeichnen einfach mit weg
+        ident = blockiere(b, "/api/gitlab")
+        try:
+            b.laden(f.srv.url(f.pfad))  # das Blockade-Skript erst auf dieser Seite fassen lassen
+            b.warten_bis("document.querySelector('#zug .wg')", timeout=15)
+            b.klicken('#bahnhof button[data-g="mrliste"]')
+            b.warten_bis("document.querySelectorAll('#zug .wg').length > 0 && document.querySelectorAll('#zug .wg .aktualisierung')"
+                         ".length === document.querySelectorAll('#zug .wg').length", timeout=10)
+            assert b.js("getComputedStyle(document.querySelector('#zug .aktualisierung .akwirbel')).animationName") == "drehen", \
+                "der Wirbel „wird aktualisiert“ dreht sich nicht"
+        finally:
+            b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+        b.js("window.blockadeLoesen()")
+        b.warten_bis("!document.querySelector('#zug .aktualisierung')", timeout=20)
     finally:
-        b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
-    b.js("App.zugHolen(true)")  # der Blocker hält nur den ersten Fang: jetzt darf der frische Zug ankommen
-    b.warten_bis("document.querySelector('#zug .wg') && !document.querySelector('#zug svg.zug-lade')", timeout=15)
-    assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") >= 1, \
-        "der frische Zug ist nicht von links hereingefahren (keine Ankunfts-Animation)"
-    if not b.js("!!document.querySelector('#bahnhof button[data-g=\"mrliste\"]')"):
-        return  # ohne GitLab (lokaler Fall) gibt es keinen Knopf, der die Markierung auslösen könnte
-    # „↻ MRs”: solange GitLab antwortet, trägt jeder Waggon das „wird aktualisiert“-Zeichen; der frische Zug
-    # nimmt es beim Zeichnen einfach mit weg
-    ident = blockiere(b, "/api/gitlab")
-    try:
-        b.klicken('#bahnhof button[data-g="mrliste"]')
-        b.warten_bis("document.querySelectorAll('#zug .wg').length > 0 && document.querySelectorAll('#zug .wg .aktualisierung')"
-                     ".length === document.querySelectorAll('#zug .wg').length", timeout=10)
-        assert b.js("getComputedStyle(document.querySelector('#zug .aktualisierung .akwirbel')).animationName") == "drehen", \
-            "der Wirbel „wird aktualisiert“ dreht sich nicht"
-    finally:
-        b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
-    b.js("window.blockadeLoesen()")
-    b.warten_bis("!document.querySelector('#zug .aktualisierung')", timeout=20)
-    # Sagt der Browser „weniger Bewegung“ (Einstellung am Gerät), fährt der Zug nicht herein
-    b.c.rufen("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, sitzung=b.s)
-    try:
-        b.laden(f.srv.url(f.pfad))
-        b.warten_bis("document.querySelector('#zug .wg')", timeout=15)
-        assert b.js("(document.querySelector('#zug svg') || {getAnimations: () => []}).getAnimations().length") == 0, \
-            "bei vorgeschriebener reduzierter Bewegung fährt der Zug trotzdem herein"
-    finally:
-        b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
+        if qr2:
+            b.c.rufen("Emulation.clearDeviceMetricsOverride", sitzung=b.s)
+            git(f.repo, "branch", "-qD", "zwei")
+            for p in (erstellt_pfad, akte_zwei):
+                os.path.exists(p) and os.remove(p)
+            if akte_eins_alt is not None:  # die Akte kann schon vor dem Klick da sein: den Inhalt zurückstellen
+                open(akte_eins, "w").write(akte_eins_alt)
+            else:
+                os.path.exists(akte_eins) and os.remove(akte_eins)
+            if liste_da:
+                open(liste_pfad, "w").write(liste_alt)
+            else:
+                os.path.exists(liste_pfad) and os.remove(liste_pfad)
 
 
 def teil_zugbleibt(b, f):
     """Site-Reload oder Waggon-Wechsel (QR1): Hereinfahren – Lade-Icon am Eingang und Zufahrt von links – gibt es nur
     beim Site-Reload (der erste Aufruf im Tab zählt wie ein Reload, auch die Navigation auf die eigene Seite). Beim
-    Waggon-Wechsel bleibt der Zug stehen: bis zum
-    frischen Zug trägt jeder Waggon „wird aktualisiert“, und er fährt zügig (translateX auf #zug svg, höchstens ~700 ms)
-    zum Ladepunkt, bis der neue aktive Waggon unter der Schurre steht. Den zweiten Waggon (!2 am Branch „zwei“) stellt
+    Waggon-Wechsel bleibt der Zug stehen: bis zum frischen Zug trägt jeder Waggon „wird aktualisiert“, und er fährt
+    zügig (translateX auf #zug svg, höchstens ~700 ms) zum Ladepunkt, bis der neue aktive Waggon unter der Schurre
+    steht. Den zweiten Waggon (!2 am Branch „zwei“) stellt
     der Teil selbst her – Eintrag in der gemerkten MR-Liste, MR-Daten für fake-glab (erstellt.json), Branch – und räumt
     danach auf. Nur im mr-Fall (GitLab + fake-glab)."""
     if not f.pfad.startswith("/mr/"):

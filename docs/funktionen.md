@@ -178,10 +178,12 @@ Abgleich des Klons mit dem GitLab-Stand.
   `api/zug?fortschritt=1`: `zugLadeZeichnen`/`fortschrittFragen` in `web/zug.js`); Lade-Icon und Hereinfahren des
   frischen Zugs von links (`zugAnkommen`) gibt es **nur beim Site-Reload** (`siteReload`: erster Aufruf im Tab zählt
   wie ein Reload, auch die Navigation auf die eigene Seite; verlangt der Browser reduzierte Bewegung, fährt er sofort:
-  `bewegt()`), schlägt das Nachladen fehl steht der alte Zug (`App.zugLadeFehler`). Beim Waggon-Wechsel bleibt der Zug
-  stehen: bis zum frischen Zug trägt er „wird aktualisiert“, und er fährt zügig zum Ladepunkt
-  (`zugFahrtZumLadepunkt`: bei `pagehide` merkt sich `sessionStorage` den vorherigen Waggon, den Pfad und den
-  Scrollstand; der frische Zug kommt erst nach der Fahrt (`zugSetzen`, sonst springt der Zug)). solange ein
+  `bewegt()`). Das Icon steht an der Schurre (`cx` von `App.anlageZeichnen()`, die Kulisse – Bahnhof, Schild, Band –
+  wird mitgezeichnet); das Auge (`#auge`) bleibt verborgen (`verhuellt`), solange das Icon steht und der Zug
+  hereinfährt (`zugAnkommen`), bis er steht. Schlägt das Nachladen fehl, steht der alte Zug (`App.zugLadeFehler`).
+  Beim Waggon-Wechsel bleibt der Zug stehen: bis zum frischen Zug trägt er „wird aktualisiert“, und er fährt zügig
+  zum Ladepunkt (`zugFahrtZumLadepunkt`: bei `pagehide` merkt sich `sessionStorage` den vorherigen Waggon, den Pfad
+  und den Scrollstand; der frische Zug kommt erst nach der Fahrt (`zugSetzen`, sonst springt der Zug)). Solange ein
   Leitstand-Knopf fragt, trägt jeder Waggon „wird aktualisiert“ (`App.zugMarkieren`, auslösen und wegnehmen in
   `web/bahnhof.js`; die Neuzeichnung nimmt es mit weg). Neue Wagen ohne
   Neuladen: Hook `Quelle.zug_nr`, Summe `zug_nr` (`quellen.py`) in `api/stand`/`api/hud`, `zugNrPruefen` (`web/bahnhof.js`);
