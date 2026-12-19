@@ -194,11 +194,21 @@ Abgleich des Klons mit dem GitLab-Stand.
 - Erweitern: neue Anzeigen ins HUD, Meldungen über `App.melden`, keine eigenen Banner.
 
 ### 18. Server und Prozess
-- Ort: `server.py` (`@route`, `bearbeiten`), `prozess.py`.
+- Ort: `server.py` (`@route`, `bearbeiten`), `prozess.py` (`server`, `server_bewachen`, `server_sicherstellen`,
+  `server_stoppen`, `dateizeiten`).
 - Bausteine: `server_sicherstellen` startet den Server ohne Browser (Aufrufe, nach denen der Nutzer gleich auf die
   Seite sieht: `server_wecken` in `agent thread`/`feedback`/`horchen`). Seite öffnen: `zeigen_oder_oeffnen` (auch für
   `--beobachten`-Instanzen); hat eben eine Seite gefragt, wechselt sie zum Ziel (Route `api/zeigen`, `zeigen_abholen`
   in `api/stand`/`api/hud`, `gehZu` in `web/hud.js`), sonst öffnet `oeffnen` einen Tab.
+- Lebenszyklus (Autostart bei Änderungen): der Wächter-Thread `server_bewachen` prüft alle 2 s, ob `SKRIPT` (die
+  gebaute Datei `merge-train`) oder `KONFIG_DATEI` sich geändert haben (`dateizeiten`, mtime) → `shutdown()`, danach
+  **`os.execv`**: der Server startet sich im selben Prozess neu — PID und Startzeit (`ps -o lstart`) bleiben gleich,
+  ein Neustart ist an `ps` nicht erkennbar. Welchen Stand der Server wirklich läuft, zeigt das Stellwerk bzw.
+  `api/stand` (`version`). Jedes `./bauen` und jeder Testbau des Hooks schreibt die Datei neu → Neustart mit neuer
+  VERSION (`seite.py`, beim Import bestimmt: mtime des Skripts + …). Die Seite vergleicht alle 4 s ihre VERSION mit
+  der des Servers (`api/stand`) und macht bei Abweichung einen Site-Reload (Glossar: **Site-Reload**): viele offene
+  Tabs plus eine große Seite ergeben dabei einen Reload-Sturm. Ohne Anfrage für `LEERLAUF_S` endet der Server; neu
+  startet ihn der nächste CLI-Aufruf (`server_sicherstellen`). Beenden: `merge-train --stopp`.
 - Erweitern: neue Aktion der Seite = Route mit `waggon=`/`struktur=` (Struktur der Seite aus `anfrage.seite`); Akte nur
   über `akte_bearbeiten`/`aktion_ausfuehren`.
 
