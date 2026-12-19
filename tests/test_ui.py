@@ -640,7 +640,12 @@ def teil_zug_lade(b, f):
         b.laden(f.srv.url(f.pfad))
         b.warten_bis("App.waggon && document.querySelector('#zug .wg')", timeout=15)  # den Zug einmal bauen (synchronous)
         if qr2:
-            # QR2: !1 aufs Abstellgleis – das Auge hat eine Zahl und steht im Weg, solange es nicht verborgen ist
+            # QR2: !1 aufs Abstellgleis – das Auge hat eine Zahl und steht im Weg, solange es nicht verborgen ist.
+            # Kam dieser erste Besuch als Site-Reload mit nachgeladenem Zug herein, steht der Zug erst nach der
+            # Einfahrt still: auf einen Klick während der Einfahrt (der Waggon steht sonst außerhalb des Kastens)
+            # warten, sonst verfehlt der Mausklick die Kupplung
+            b.warten_bis("[...document.querySelectorAll('#zug svg')].every(s => s.getAnimations()"
+                         ".every(a => a.playState !== 'running'))", timeout=15)
             b.klicken('#zug .wg[data-i="0"] .kupplung')
             b.warten_bis("!document.getElementById('auge').hidden", timeout=10)
         # Den ersten Fang des frischen Zugs festhalten: die Seite bleibt am Lade-Icon, bis die Blockade gelöst wird
@@ -724,6 +729,45 @@ def teil_zug_lade(b, f):
                 open(liste_pfad, "w").write(liste_alt)
             else:
                 os.path.exists(liste_pfad) and os.remove(liste_pfad)
+
+
+def teil_bewegung(b, f):
+    """Bewegung (QR3): die Geräte-Einstellung (prefers-reduced-motion) oder das Häkchen in der Tafel
+    (localStorage.bewegung) landet in der Klasse html.ruhig (web/zug.js) – die CSS-Regeln gegen die Fahrten hängen
+    an ihr: auf #laden rieselt das Band nicht, rüttelt nicht, fällt nicht; der Schwenk in die Gleisansicht schaltet
+    sofort um, ohne html.schwenkt. Das Umschalten in der Tafel wirkt sofort, ohne den Site neu zu laden."""
+    if not b.js("!!document.getElementById('schild')"):
+        return  # kein Abstellgleis-Schild hier: es gibt nichts zu schwenken
+    try:
+        # Ohne Häkchen und ohne Geräte-Einstellung: wie heute – auf #laden läuft das Band
+        b.laden(f.srv.url(f.pfad) + "#laden")
+        b.warten_bis("document.querySelector('#zug svg') && document.querySelector('.szene.laedt')", timeout=15)
+        b.warten_bis("document.getAnimations().some(a => a.animationName === 'band')", timeout=10)
+        # Die Geräte-Einstellung allein wirkt ebenso wie das Häkchen: der Listener setzt die Klasse
+        b.c.rufen("Emulation.setEmulatedMedia",
+                  {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, sitzung=b.s)
+        b.warten_bis("document.documentElement.classList.contains('ruhig') && !document.getAnimations()"
+                     ".some(a => ['band', 'ruetteln', 'fallen'].includes(a.animationName))", timeout=10)
+        b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
+        b.warten_bis("!document.documentElement.classList.contains('ruhig')", timeout=10)
+        # Das Häkchen in der Tafel: Umschalten ohne Neuladen – die Klasse folgt sofort, das Band steht
+        b.klicken('#optionen')
+        b.warten_bis("!document.getElementById('optionen-tafel').hidden", timeout=10)
+        b.klicken('#optionen-tafel input.tafel-haken.bewegung')
+        b.warten_bis("document.documentElement.classList.contains('ruhig') && !document.getAnimations()"
+                     ".some(a => ['band', 'ruetteln', 'fallen'].includes(a.animationName))", timeout=10)
+        assert b.js("localStorage.bewegung === '1'"), "das Häkchen in der Tafel ist nicht gemerkt"
+        # Schwenk in die Gleisansicht: sofort umschalten, ohne Schwenk
+        b.klicken('#schild')
+        b.warten_bis("document.body.classList.contains('gleis-auf')", timeout=10)
+        assert b.js("!document.documentElement.classList.contains('schwenkt')"), \
+            "mit weniger Bewegung rutscht der Schwenk statt sofort umzuschalten (html.schwenkt)"
+        # Zurücknehmen: das Band läuft wieder, die Klasse ist fort
+        b.klicken('#optionen-tafel input.tafel-haken.bewegung')
+        b.warten_bis("!document.documentElement.classList.contains('ruhig')", timeout=10)
+        assert b.js("localStorage.bewegung === '0'"), "das Zurücknehmen merkt die Bewegung nicht fort"
+    finally:
+        b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
 
 
 def teil_zugbleibt(b, f):
@@ -1337,7 +1381,7 @@ TEILE = {"senden": teil_senden, "vorschau": teil_vorschau, "zuletzt": teil_zulet
          "faden": teil_faden, "loeschen": teil_loeschen, "liste": teil_liste, "seitenleiste": teil_seitenleiste, "dateifilter": teil_dateifilter,
          "darstellung": teil_darstellung,
          "abhaken": teil_abhaken, "abmelden": teil_abmelden, "siehe_ziel": teil_siehe_ziel, "tausch": teil_tausch,
-         "rest": teil_rest, "zug_lade": teil_zug_lade, "zugbleibt": teil_zugbleibt,
+         "rest": teil_rest, "zug_lade": teil_zug_lade, "zugbleibt": teil_zugbleibt, "bewegung": teil_bewegung,
          "aussen": teil_aussen, "anker": teil_anker, "auschecken": teil_auschecken, "hinweisfaden": teil_hinweisfaden,
          "mrerstellen": teil_mrerstellen, "bereit": teil_bereit, "abkuppeln": teil_abkuppeln, "auge": teil_auge,
          "ankuppeln": teil_ankuppeln, "ticketbild": teil_ticketbild, "leerwagen": teil_leerwagen, "ortbild": teil_ortbild,

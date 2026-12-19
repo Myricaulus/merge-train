@@ -6,7 +6,7 @@
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
 // Diff-Seiten), serverWeg, neuHolen, gleisNeu und gleisWaehlen (gleisansicht.js, optional). Stellt bereit: zugSetzen,
 // wagenFuellen, gleis (Bausteine für die große Ansicht des Abstellgleises), zugLadeFehler und zugMarkieren
-// (bahnhof.js).
+// (bahnhof.js), dazu bewegt und ruhigSetzen (die Klasse html.ruhig für CSS und Tafel).
 // Kopfhörer auf dem Waggondach: wer an dem Waggon zuhört (api/zuhoerer, alle 5 s) und was er gerade tut.
 // Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
 // Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
@@ -65,16 +65,30 @@
       if (box) sessionStorage.zugScroll = String(box.scrollLeft);
     } catch (_) {}
   });
-  // Der Browser darf weniger Bewegung verlangen (Einstellung am Gerät): dann fährt nichts herein und hinaus, der
-  // Daumen-Regen bleibt aus. Die Optionen-Tafel kann es zusätzlich vorschreiben (localStorage.bewegung). Kurze
-  // Signale (Blinken neuer Kommentare) und die Torte des Lade-Icons bleiben: sie melden etwas, sie unterhalten
-  // nicht.
+  // Weniger Bewegung (QR3): die Geräte-Einstellung (prefers-reduced-motion) oder die Tafel (localStorage.bewegung) –
+  // dann fährt nichts herein und hinaus, der Daumen-Regen bleibt aus, Band und Schwenk ruhen. Kurze Signale
+  // (Blinken neuer Kommentare) und die Torte des Lade-Icons bleiben: sie melden etwas, sie unterhalten nicht.
   const bewegt = () => {
     try {
       if (localStorage.bewegung === '1') return false;
     } catch (_) {}
     return !matchMedia('(prefers-reduced-motion: reduce)').matches;
   };
+  // Eine Quelle für „ruhig“: die Klasse html.ruhig am <html>. Die CSS-Regeln gegen die Fahrten hängen an ihr
+  // (basis.css, review.css), bewegt() und die Tafel lesen dieselben beiden Signale. Setzt wird sie beim Laden
+  // (dieses Skript läuft im Kopf, vor dem ersten Malen), beim Umschalten in der Tafel (App.ruhigSetzen) und wenn
+  // sich die Geräte-Einstellung ändert – so wirkt das Häkchen sofort, ohne Neuladen.
+  const ruhigSetzen = () => {
+    try {
+      document.documentElement.classList.toggle('ruhig', !bewegt());
+    } catch (_) {}
+  };
+  App.bewegt = bewegt;
+  App.ruhigSetzen = ruhigSetzen;
+  try {
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', ruhigSetzen);
+  } catch (_) {}
+  ruhigSetzen();
   let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',

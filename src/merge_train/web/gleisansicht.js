@@ -4,7 +4,7 @@
 // Waggon-Details ohne Diff (api/wagendetails: Git-Zustand, Commits, offene Fäden mit Diff-Kontext). #abstellgleis in
 // der Adresse hält die Ansicht über F5 (#abstellgleis:<Kennung> samt gewähltem Wagen); zurück mit „→ zum Bahnhof“,
 // dem Schild oder Esc.
-// Braucht von App: waggon, el, melden, serverWeg, gleis (aus zug.js). Stellt bereit: gleisNeu, gleisWaehlen.
+// Braucht von App: waggon, el, melden, serverWeg, gleis und bewegt (aus zug.js). Stellt bereit: gleisNeu, gleisWaehlen.
 (() => {
   const {waggon, el} = App,
     G = App.gleis;
@@ -30,11 +30,11 @@
   /** Schwenk (6c): der Kopf bleibt stehen (eigene Ebene „kopf“), alles darunter fährt in ~1 s seitlich hinaus und die
    *  andere Ansicht herein, zum Abstellgleis nach rechts, zurück nach links. Im Kopf fährt der Bahnhof (Halle, Band,
    *  Zug, Stellwerk) ganz hinaus und die Abstellgleis-Welt herein, das Hintergrundbild langsamer (--szb, --schwenk,
-   *  review.css). Ohne View Transitions oder bei reduzierter Bewegung schaltet es sofort um. */
+   *  review.css). Ohne View Transitions oder bei weniger Bewegung (Klasse html.ruhig) schaltet es sofort um. */
   function umschalten(auf = !offen) {
     if (auf === offen) return;
     const html = document.documentElement;
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return wechseln(auf);
+    if (!document.startViewTransition || !App.bewegt()) return wechseln(auf); // ruhig: ohne Schwenk sofort umschalten
     html.classList.add('schwenkt');
     html.classList.toggle('zurueck', !auf);
     const t = document.startViewTransition(() => wechseln(auf));

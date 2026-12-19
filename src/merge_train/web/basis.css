@@ -63,7 +63,7 @@ tr.hk td{background:var(--hk);color:var(--muted);padding:3px 8px}
 :is(#zug,#abstell,#gleisansicht) .hoerer{font-size:17px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))} :is(#zug,#abstell,#gleisansicht) .hoerer-g .hoerer{transform-box:fill-box;transform-origin:50% 80%}
 .hoerer-g.arbeitet .hoerer{animation:werkeln .5s ease-in-out infinite alternate}
 @keyframes werkeln{from{transform:rotate(-15deg)}to{transform:rotate(15deg) translateY(-2px)}}
-@media (prefers-reduced-motion:reduce){.hoerer-g.arbeitet .hoerer{animation:none}}
+html.ruhig .hoerer-g.arbeitet .hoerer{animation:none}
 #wagenkarte{position:fixed;z-index:70;width:min(460px,calc(100vw - 16px));background:var(--kopf);color:var(--fg);border:1px solid var(--rand);border-radius:8px;
 padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:flex;flex-direction:column;gap:5px}
 #wagenkarte .zu{position:absolute;right:6px;top:6px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px}
@@ -77,7 +77,7 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 :is(#zug,#abstell,#gleisansicht) .wg:hover .kasten{stroke:var(--muted)}
 :is(#zug,#abstell,#gleisansicht) .akt .kasten{stroke:var(--tn);stroke-width:3}
 :is(#zug,#abstell,#gleisansicht) .vorn .kasten{stroke:var(--tn);stroke-width:3;animation:vorn 1.2s ease-in-out infinite alternate} @keyframes vorn{to{stroke-opacity:.2}}
-@media (prefers-reduced-motion:reduce){:is(#zug,#abstell,#gleisansicht) .vorn .kasten{animation:none;stroke-dasharray:4 3}}
+html.ruhig :is(#zug,#abstell,#gleisansicht) .vorn .kasten{animation:none;stroke-dasharray:4 3}
 :is(#zug,#abstell,#gleisansicht) .fertig .kasten{fill:var(--dazu);stroke:var(--p)}
 :is(#zug,#abstell,#gleisansicht) .abgegeben .kasten{stroke:var(--p);stroke-dasharray:6 3}
 :is(#zug,#abstell,#gleisansicht) text{fill:var(--fg);font:12px system-ui,sans-serif} :is(#zug,#abstell,#gleisansicht) .klein{fill:var(--muted);font-size:11px}
@@ -101,12 +101,11 @@ padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px;display:f
 :is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{fill:none;stroke:var(--tn);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:13 8.4;
   transform-box:fill-box;transform-origin:center;animation:drehen .9s linear infinite}
 @keyframes drehen{to{transform:rotate(360deg)}}
-/* Der Browser verlangt weniger Bewegung (Einstellung am Gerät): der Wirbel steht still, der Balken schiebt nicht.
-   Güterbahnhof-Band und Schwenk-Rutschen ruht review.css; kurze Signale (Blinken neuer Kommentare) bleiben. */
-@media (prefers-reduced-motion:reduce){
-  :is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{animation:none;opacity:.55}
-  #liste-fortschritt i{transition:none}
-}
+/* Weniger Bewegung verlangt (Geräte-Einstellung oder das Häkchen in der Tafel): die Klasse html.ruhig setzt
+   web/zug.js aus beiden Signalen – der Wirbel steht still, der Balken schiebt nicht. Güterbahnhof-Band und
+   Schwenk-Rutschen ruht review.css; kurze Signale (Blinken neuer Kommentare) bleiben. */
+html.ruhig :is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{animation:none;opacity:.55}
+html.ruhig #liste-fortschritt i{transition:none}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fertig,#abschliessen{margin-left:auto;font:600 14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer}
 #fertig:disabled,#abschliessen:disabled{opacity:.6;cursor:wait} #fertig.erledigt{background:transparent;color:var(--p);cursor:default}

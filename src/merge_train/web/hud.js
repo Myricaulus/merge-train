@@ -2,7 +2,8 @@
 // Kontext-Füllstand der Agenten-Session. Auch auf der Startseite (Güterbahnhof, auch mit Fehler wie „kein lokaler
 // Klon“): ohne review.js fragt es selbst alle 4 s api/hud (Server, wer zuhört, Nummer des Zugs) und zeigt keine Zähler.
 // Braucht von App: el, aufdecken, kann, waggon, melden, serverWeg, review (nur Diff-Seiten), zugNrPruefen (nur
-// Startseite), komfortLesen, komfortSetzen, komfortFragen (review.js, nur wo es ein Review gibt). Stellt bereit:
+// Startseite), komfortLesen, komfortSetzen, komfortFragen (review.js, nur wo es ein Review gibt), ruhigSetzen
+// (zug.js). Stellt bereit:
 // hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar, komfortGezeichnet.
 (() => {
   const {el} = App;
@@ -30,8 +31,8 @@
     return {sz, bau, h, t};
   })();
   /** Optionen-Schalttafel (⚙ unter der HUD-Kabine; ist das HUD zu schmal zum Zeigen, öffnet das zweite ⚙ in
-   * der Leitstand-Reihe sie oben links). Inhalt: Komfort-Einstellungen (web/review.js: komfortLesen, komfortSetzen, komfortFragen) und
-   * Bewegung (web/zug.js liest dieselbe Taste in bewegt()). */
+   * der Leitstand-Reihe sie oben links). Inhalt: Komfort-Einstellungen (web/review.js: komfortLesen, komfortSetzen,
+   * komfortFragen) und Bewegung (das Häkchen setzt die Klasse html.ruhig, web/zug.js: bewegt()). */
   function tafelZu(an) {
     if (!hudTeile) return;
     hudTeile.t.hidden = an ? false : !hudTeile.t.hidden;
@@ -58,6 +59,7 @@
           try {
             localStorage.bewegung = c.checked ? '1' : '0';
           } catch (_) {}
+          App.ruhigSetzen?.(); // die Klasse html.ruhig sofort (QR3): laufende Fahrten hören auf, ohne Neuladen
         } else App.komfortSetzen?.(name, c.checked);
       });
       return el('label', {class: 'tafel-zeile'}, c, el('span', {}, text));

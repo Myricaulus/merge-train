@@ -97,15 +97,14 @@ body.gleis-auf #abstell{display:none}
 .szene.laedt .bh-band,.szene.laeuft .bh-band{animation:ruetteln .14s steps(2) infinite}
 .szene.laedt .bh-strahl,.szene.laeuft .bh-strahl{opacity:1;animation:fallen .25s linear infinite}
 @keyframes band{to{stroke-dashoffset:-5.5}} @keyframes fallen{to{stroke-dashoffset:-5}} @keyframes ruetteln{50%{transform:translateY(.7px)}}
-/* Der Browser verlangt weniger Bewegung (Einstellung am Gerät; wie basis.css): das Band rieselt nicht, das
-   Schwenken in die Gleisansicht rutscht nicht. Statische Kulisse zeigt weiter, dass geladen wird. */
-@media (prefers-reduced-motion:reduce){
-  .szene.laedt .bh-gut,.szene.laeuft .bh-gut,
-  .szene.laedt .bh-band,.szene.laeuft .bh-band,
-  .szene.laedt .bh-strahl,.szene.laeuft .bh-strahl{animation:none}
-  html.schwenkt .szene,html.schwenkt .szene>*{transition:none}
-  html.schwenkt::view-transition-old(root),html.schwenkt::view-transition-new(root){animation:none}
-}
+/* Weniger Bewegung (Geräte-Einstellung oder Tafel-Häkchen; die Klasse html.ruhig setzt web/zug.js aus beiden
+   Signalen, wie basis.css): das Band rieselt nicht, das Schwenken in die Gleisansicht rutscht nicht. Statische
+   Kulisse zeigt weiter, dass geladen wird. */
+html.ruhig .szene.laedt .bh-gut,html.ruhig .szene.laeuft .bh-gut,
+html.ruhig .szene.laedt .bh-band,html.ruhig .szene.laeuft .bh-band,
+html.ruhig .szene.laedt .bh-strahl,html.ruhig .szene.laeuft .bh-strahl{animation:none}
+html.ruhig.schwenkt .szene,html.ruhig.schwenkt .szene>*{transition:none}
+html.ruhig.schwenkt::view-transition-old(root),html.ruhig.schwenkt::view-transition-new(root){animation:none}
 @media (prefers-color-scheme:dark){ /* Nacht: blaues Overlay über der Kulisse, Fenster leuchten */
  .szene{background-image:linear-gradient(#0a103080,#0a103080),var(--bild);background-size:100% 100%,var(--bb);background-position:0 0,var(--bpos)}
  .bh-wand{fill:#4f4c4c} .bh-welle{stroke:#45423f} .bh-turm{fill:#4a4746} .bh-dach{fill:#2c2a2a} .bh-schrift{fill:#c9bfa6}
