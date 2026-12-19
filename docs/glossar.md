@@ -158,6 +158,7 @@ Frachtbrief).
 | **Leerlauf** | Sekunden ohne Anfrage, nach denen sich der Server beendet. | | R |
 | **Vorfall** | Bericht eines Agenten, wo merge-train in die Irre führte (`--art bug\|wunsch`). | | A, R |
 | **bauen** | `./bauen`: `src/` → `merge-train`. | | A |
+| **Site-Reload** | Das komplette Neuladen der Seite (`location.reload()` bzw. Navigation auf die eigene Seite). Abgrenzung: Das Neuholen einzelner Komponenten — Pollen alle 4 s (`api/stand`, `api/review`), **Tausch** geänderter Dateien, gezielte DOM-Änderungen — ist kein Site-Reload und darf häufig sein. Ein Site-Reload ist nur bei **Versionswechsel** zulässig: merge-train wurde neu gebaut (`./bauen`), weicht die Version der Seite von der des Servers ab (Meldung „merge-train wurde aktualisiert – Seite neu geladen“). Sonst kommt alles dynamisch. | | A, R, F 4 |
 | **Teil** (eines Testlaufs) | Was `./testen` einzeln auswählt: `./pruefen`, Smoke, Klassen der Einheitentests, Teile von `test_gitlab.py`, UI-Teile. | | A, F 21 |
 | **voll** | Testlauf mit allen Teilen samt UI-Tests (`--voll`, Takt im pre-commit, pre-push). | | A |
 | **pruefen** | `./pruefen`: JS und CSS lintet Biome, Zusammenhang über `App`. | | R |
