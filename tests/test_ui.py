@@ -732,12 +732,38 @@ def teil_zug_lade(b, f):
 
 
 def teil_bewegung(b, f):
-    """Bewegung (QR3): die Geräte-Einstellung (prefers-reduced-motion) oder das Häkchen in der Tafel
-    (localStorage.bewegung) landet in der Klasse html.ruhig (web/zug.js) – die CSS-Regeln gegen die Fahrten hängen
-    an ihr: auf #laden rieselt das Band nicht, rüttelt nicht, fällt nicht; der Schwenk in die Gleisansicht schaltet
-    sofort um, ohne html.schwenkt. Das Umschalten in der Tafel wirkt sofort, ohne den Site neu zu laden."""
+    """Bewegung (QR3, QR6): die Geräte-Einstellung (prefers-reduced-motion) oder das Häkchen in der Tafel
+    (localStorage.bewegung) landet in der Klasse html.ruhig – die CSS-Regeln gegen die Fahrten hängen an ihr:
+    auf #laden rieselt das Band nicht, rüttelt nicht, fällt nicht; der Schwenk in die Gleisansicht schaltet
+    sofort um, ohne html.schwenkt. Das Umschalten in der Tafel wirkt sofort, ohne den Site neu zu laden. QR6: die
+    Klasse steht vor dem ersten Malen – ein Inline-Skript im <head> (web.py: RUHIG_SKRIPT) setzt sie, nicht das
+    Bündel am Ende des Body."""
     if not b.js("!!document.getElementById('schild')"):
         return  # kein Abstellgleis-Schild hier: es gibt nichts zu schwenken
+    # QR6: der Beobachter läuft im neuen Dokument vor allen Seiten-Skripten und merkt sich, ob der Body noch
+    # nicht da war, als die Klasse kam – dann kam sie aus dem Kopf, nicht aus dem Bündel. Er beobachtet das
+    # Dokument selbst (das gibt es schon, wenn dieses Skript läuft; das <html>-Element noch nicht).
+    ident = b.c.rufen("Page.addScriptToEvaluateOnNewDocument",
+                      {"source": "new MutationObserver(() => { if (window.__ruhigFrueh === undefined"
+                                 " && document.documentElement && document.documentElement.classList"
+                                 ".contains('ruhig')) window.__ruhigFrueh = !document.body;"
+                                 " }).observe(document, {subtree: true, attributes: true,"
+                                 " attributeFilter: ['class']});"},
+                      sitzung=b.s)["identifier"]
+    b.c.rufen("Emulation.setEmulatedMedia",
+              {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, sitzung=b.s)
+    try:
+        b.laden(f.srv.url(f.pfad))
+        b.warten_bis("document.querySelector('#zug svg')", timeout=15)
+        frueh, ruhig = b.js("[window.__ruhigFrueh, document.documentElement.classList.contains('ruhig')]")
+        assert frueh is True and ruhig is True, \
+            f"html.ruhig kam nicht vor dem ersten Malen (Beobachter: {frueh!r}, Klasse: {ruhig!r}) – sie muss " \
+            "aus dem Inline-Skript im Kopf stehen, nicht aus dem Bündel am Ende des Body"
+        assert b.js("!document.getAnimations().some(a => ['band', 'ruetteln', 'fallen'].includes(a.animationName))"), \
+            "Mit Geräte-Einstellung reduce laufen die Fahrten schon in den ersten Bildern"
+    finally:
+        b.c.rufen("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident}, sitzung=b.s)
+        b.c.rufen("Emulation.setEmulatedMedia", {"features": []}, sitzung=b.s)
     try:
         # Ohne Häkchen und ohne Geräte-Einstellung: wie heute – auf #laden läuft das Band
         b.laden(f.srv.url(f.pfad) + "#laden")

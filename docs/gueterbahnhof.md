@@ -286,10 +286,11 @@ Zug anhält; Bahnhof, Schild und Band stehen dabei – die Kulisse wird mitgezei
   auf den frischen, trägt jeder Waggon oben rechts ein Zeichen: weißen Grund, drehendes gestricheltes
   Kreissegment. Der frische Zug nimmt es beim Zeichnen mit weg; scheitert die Anfrage, nimmt `web/bahnhof.js` es
   auf Zuruf weg (`App.zugMarkieren`).
-- **Reduzierte Bewegung:** Verlangt der Browser weniger Bewegung (Einstellung am Gerät), dann fährt nichts herein
-  und hinaus, der Daumen-Regen bleibt aus, der Wirbel steht still und das Band des Güterbahnhofs rieselt nicht
-  (`bewegt()` in `web/zug.js`, Media-Queries in `basis.css` und `review.css`). Kurze Signale bleiben: das Blinken
-  neuer Kommentare und die Torte des Lade-Icons melden etwas, sie unterhalten nicht.
+- **Reduzierte Bewegung:** Verlangt der Browser weniger Bewegung (Einstellung am Gerät) oder ist es in der Tafel
+  angekreuzt, dann fährt nichts herein und hinaus, der Daumen-Regen bleibt aus, der Wirbel steht still und das Band
+  des Güterbahnhofs rieselt nicht. Beide Signale landen in der Klasse `html.ruhig`, die ein Inline-Skript im Kopf
+  der Seiten setzt – vor dem ersten Malen (`web.py`: `RUHIG_SKRIPT`); `bewegt()` in `web/zug.js` liest sie. Kurze
+  Signale bleiben: das Blinken neuer Kommentare und die Torte des Lade-Icons melden etwas, sie unterhalten nicht.
 
 ## Bewusst nicht
 

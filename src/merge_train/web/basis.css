@@ -102,8 +102,9 @@ html.ruhig :is(#zug,#abstell,#gleisansicht) .vorn .kasten{animation:none;stroke-
   transform-box:fill-box;transform-origin:center;animation:drehen .9s linear infinite}
 @keyframes drehen{to{transform:rotate(360deg)}}
 /* Weniger Bewegung verlangt (Geräte-Einstellung oder das Häkchen in der Tafel): die Klasse html.ruhig setzt
-   web/zug.js aus beiden Signalen – der Wirbel steht still, der Balken schiebt nicht. Güterbahnhof-Band und
-   Schwenk-Rutschen ruht review.css; kurze Signale (Blinken neuer Kommentare) bleiben. */
+   ein Inline-Skript im Kopf der Seiten (web.py: RUHIG_SKRIPT) aus beiden Signalen – der Wirbel steht still,
+   der Balken schiebt nicht. Güterbahnhof-Band und Schwenk-Rutschen ruht review.css; kurze Signale (Blinken
+   neuer Kommentare) bleiben. */
 html.ruhig :is(#zug,#abstell,#gleisansicht) .aktualisierung .akwirbel{animation:none;opacity:.55}
 html.ruhig #liste-fortschritt i{transition:none}
 .zeile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

@@ -16,6 +16,16 @@ JS_START_DATEIEN = ("app.js", "zeichnungen.js", "zug.js", "gleisansicht.js", "ba
 JS = "".join(_text(n) for n in JS_DATEIEN)
 JS_START = "".join(_text(n) for n in JS_START_DATEIEN)
 FAVICON = _text("favicon.svg")
+# Weniger Bewegung (QR6): die Klasse html.ruhig am <html> muss vor dem ersten Malen stehen – das Inline-Skript
+# im Kopf der Seiten (RUHIG_SKRIPT, gleich nach dem <style>) setzt sie aus beiden Signalen (Tafel-Häkchen
+# localStorage.bewegung und Geräte-Einstellung) und hört auf Wechsel der Geräte-Einstellung. web/zug.js liest
+# nur noch die Klasse (bewegt), das Tafel-Häkchen ruft window.ruhigSetzen noch einmal auf (web/hud.js). Der
+# Ausdruck steht genau einmal hier: das Bündel (Ende des Body) rechnet ihn nicht noch einmal.
+RUHIG_AUSDRUCK = ("(function(){try{if(localStorage.bewegung==='1')return true}catch(_){}"
+                  "return matchMedia('(prefers-reduced-motion: reduce)').matches})()")
+RUHIG_SKRIPT = ("window.ruhigSetzen=()=>document.documentElement.classList.toggle('ruhig'," + RUHIG_AUSDRUCK +
+                ");window.ruhigSetzen();"
+                "try{matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',window.ruhigSetzen)}catch(_){}")
 
 
 def buendel_erweitern(js, css):

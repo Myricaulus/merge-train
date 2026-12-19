@@ -228,8 +228,9 @@ Abgleich des Klons mit dem GitLab-Stand.
   zweites ⚙ in der Leitstand-Reihe; die Tafel `#optionen-tafel` nennt die Komfort-Einstellungen (über
   `App.komfortLesen`/`komfortSetzen`/`komfortFragen` aus `web/review.js`, „Entscheidung jetzt einholen“ holt das
   Popup) und die Bewegung: das Häkchen schreibt `localStorage.bewegung`, die Geräte-Einstellung kommt dazu – aus
-  beiden Signalen setzt `ruhigSetzen()` in `web/zug.js` die Klasse `html.ruhig` am `<html>`, an der die CSS-Regeln
-  gegen die Fahrten hängen (basis.css, review.css); `bewegt()` liest dieselben Signale.
+  beiden Signalen setzt ein Inline-Skript im Kopf der Seiten (`web.py`: `RUHIG_SKRIPT`) vor dem ersten Malen die
+  Klasse `html.ruhig` am `<html>`, an der die CSS-Regeln gegen die Fahrten hängen (basis.css, review.css);
+  `bewegt()` in `web/zug.js` liest die Klasse, das Häkchen ruft `window.ruhigSetzen` noch einmal auf.
 - Erweitern: neue Anzeigen ins HUD, Meldungen über `App.melden`, keine eigenen Banner.
 
 ### 18. Server und Prozess

@@ -97,9 +97,9 @@ body.gleis-auf #abstell{display:none}
 .szene.laedt .bh-band,.szene.laeuft .bh-band{animation:ruetteln .14s steps(2) infinite}
 .szene.laedt .bh-strahl,.szene.laeuft .bh-strahl{opacity:1;animation:fallen .25s linear infinite}
 @keyframes band{to{stroke-dashoffset:-5.5}} @keyframes fallen{to{stroke-dashoffset:-5}} @keyframes ruetteln{50%{transform:translateY(.7px)}}
-/* Weniger Bewegung (Geräte-Einstellung oder Tafel-Häkchen; die Klasse html.ruhig setzt web/zug.js aus beiden
-   Signalen, wie basis.css): das Band rieselt nicht, das Schwenken in die Gleisansicht rutscht nicht. Statische
-   Kulisse zeigt weiter, dass geladen wird. */
+/* Weniger Bewegung (Geräte-Einstellung oder Tafel-Häkchen; die Klasse html.ruhig setzt ein Inline-Skript im
+   Kopf der Seiten, web.py: RUHIG_SKRIPT, wie basis.css): das Band rieselt nicht, das Schwenken in die
+   Gleisansicht rutscht nicht. Statische Kulisse zeigt weiter, dass geladen wird. */
 html.ruhig .szene.laedt .bh-gut,html.ruhig .szene.laeuft .bh-gut,
 html.ruhig .szene.laedt .bh-band,html.ruhig .szene.laeuft .bh-band,
 html.ruhig .szene.laedt .bh-strahl,html.ruhig .szene.laeuft .bh-strahl{animation:none}

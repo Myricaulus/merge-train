@@ -1435,7 +1435,10 @@ def gitlab_test():
                "Ändern lassen: GraphQL mergeRequestRequestChanges")
         pruefe(not post("/api/abschliessen", dict(basis2, urteil="weg"))["ok"], "unbekanntes Urteil abgelehnt")
         # Übersicht, Zug, lokal=false
-        pruefe("Güterbahnhof" in get("/") and "Demo-Änderung" not in get("/"), "Startseite ohne MR-Liste (lokal = false)")
+        start = get("/")
+        pruefe("Güterbahnhof" in start and "Demo-Änderung" not in start, "Startseite ohne MR-Liste (lokal = false)")
+        pruefe(start.find("<head>") <= start.find("window.ruhigSetzen") < start.find("</head>"),
+               "Die Startseite trägt das Kopf-Skript „weniger Bewegung“ (QR6) im <head> – vor dem ersten Malen")
         post("/api/gitlab", dict(k=k, aktion="mrliste", warten=1))
         r = post("/api/gitlab", dict(k=k, aktion="mrliste", warten=1))
         pruefe(r["ok"] and "1 unverändert" in r["text"] and "!1" not in r["text"],

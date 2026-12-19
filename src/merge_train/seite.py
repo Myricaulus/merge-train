@@ -423,7 +423,7 @@ def diff_seite(*, titel, sid, lesen, daten, head, dateien, texte, commits, h1, c
                    f'<span class="p">+{plus}</span> <span class="m">−{minus}</span> · Stand {html.escape(head[:8])}</span>{nach_sub}')
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">{ICON}
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{titel}</title>
-<style>{CSS}{web_dateien.CSS_REVIEW}</style><script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head><body class="{klassen}">
+<style>{CSS}{web_dateien.CSS_REVIEW}</style><script>{web_dateien.RUHIG_SKRIPT}</script><script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head><body class="{klassen}">
 <header id="kopf">{gleise_html()}<div class="zeile"><div id="titel">{teil("titel", titel_zeile)}</div>
 <span id="rvstand" class="sub"></span><span id="meldung"></span>
 <span class="kopfknoepfe">{knoepfe}</span></div>
@@ -484,6 +484,7 @@ def startseite(text="", sid=""):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>{CSS}{web_dateien.CSS_REVIEW}.uebersicht{{max-width:900px;margin:30px auto;padding:0 16px}}
 .uebersicht input{{width:100%;font:14px ui-monospace,monospace;padding:6px 8px;border:1px solid var(--rand);border-radius:6px;background:var(--bg);color:var(--fg)}}</style>
+<script>{web_dateien.RUHIG_SKRIPT}</script>
 <script src="/zug.js?akt={urllib.parse.quote(sid)}"></script></head>
 <body class="start"><header id="kopf">{gleise_html()}<div class="zeile"><span id="meldung"></span></div></header>
 <main class="uebersicht">{f'<p class="warn">{html.escape(text)}</p>' if text else ""}{mr_feld}
