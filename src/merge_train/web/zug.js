@@ -6,7 +6,8 @@
 // Braucht von App: waggon, el, melden, lokSvg, anlageZeichnen, kopfhoeheSetzen (nur Diff-Seiten), review (nur
 // Diff-Seiten), serverWeg, neuHolen, gleisNeu und gleisWaehlen (gleisansicht.js, optional). Stellt bereit: zugSetzen,
 // wagenFuellen, gleis (Bausteine für die große Ansicht des Abstellgleises), zugLadeFehler und zugMarkieren
-// (bahnhof.js), dazu bewegt (ob weniger Bewegung gilt – die Klasse html.ruhig setzt das Kopf-Skript, web.py).
+// (bahnhof.js), dazu bewegt (ob weniger Bewegung gilt – die Klasse html.ruhig setzt das Kopf-Skript, web.py)
+// und siteReload (war dieser Aufruf ein Site-Reload? – Glossar; review.js löscht damit den Komfort-Merker).
 // Kopfhörer auf dem Waggondach: wer an dem Waggon zuhört (api/zuhoerer, alle 5 s) und was er gerade tut.
 // Neu angemeldet (Feld fassung, wagen_eintrag): nach einer neuen Nummer des Zugs wechselt die Seite zu einem offenen
 // Wagen, der mit fassung neu dazukommt oder dessen fassung sich ändert (nachVorn); tippt die Person gerade, blinkt er nur.
@@ -75,6 +76,7 @@
   // daher nur die Klasse.
   const bewegt = () => !document.documentElement.classList.contains('ruhig');
   App.bewegt = bewegt;
+  App.siteReload = siteReload; // war dieser Aufruf ein Site-Reload? (Glossar; review.js löscht damit den Komfort-Merker)
   let augeAuf = false; // Auge offen: die Leiste mit den abgestellten Wagen ist aufgeklappt
   let leiste = null; // die Leiste (#abstell) samt Suche und Repo-Chips, solange sie offen ist
   let leisteSuche = '',

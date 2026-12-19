@@ -140,11 +140,13 @@ Kommentare schreiben, „Review abschließen“, Urteil.
 - Komfort (browserseitig, `localStorage`; Schema: Default **unbekannt**, „aus“ = defensive, sichere Einstellung,
   „ein“ = mehr Komfort, aber mehr Vertrauen in die Software): „sofort senden“ (`sofort`) und „direkt
   veröffentlichen“ (`direkt`). Unbekannt zeigt sich als aus; den Wert nehmen nur das Komfort-Popup oder ein
-  expliziter Klick auf ein Häkchen an (Dialog-Häkchen, Optionen-Schalttafel). Das Popup kommt einmal pro Sitzung,
-  wenn Komfort zählt (erster GitLab-Versand mit offener Entscheidung: `kommentarAktion` für neu/antworten/ändern
-  und „Review abschließen“; `komfortPopup`): es zeigt die Offenen mit Erklärung, Komfort vorausgewählt, „okay“
-  übernimmt, „abbrechen“ lässt offen – der Versand wartet darauf. Im Header steht kein Häkchen mehr, das im Dialog
-  bleibt („immer sehen, was Senden tut“).
+  expliziter Klick auf ein Häkchen an (Dialog-Häkchen, Optionen-Schalttafel). Das Popup kommt, wenn Komfort zählt
+  (erster GitLab-Versand mit offener Entscheidung: `kommentarAktion` für neu/antworten/ändern
+  und „Review abschließen"; `komfortPopup`), solange nicht geantwortet wurde: Der Merker „schon gefragt" wird nur
+  durch eine aktive Handlung gesetzt, ein Site-Reload löscht ihn – nach F5 wird wieder gefragt. Es zeigt die
+  Offenen mit Erklärung, Komfort vorausgewählt, „okay" übernimmt, „später entscheiden" (auch Escape) lässt offen –
+  gesendet wird in beiden Fällen defensiv, der Versand wartet darauf. Im Header steht kein Häkchen mehr, das im
+  Dialog bleibt („immer sehen, was Senden tut").
 
 ### 11. Agent-Hinweise (drafts)
 Review-JSON eines Agenten, an ihrer Zeile übernehmen oder verwerfen.

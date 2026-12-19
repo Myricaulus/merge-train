@@ -2,7 +2,8 @@
 // Abschließen; fragt alle 4 s den Stand ab (neue Daten, neuer Stand: neuHolen, neue Nummer des Zugs: zugNrPruefen,
 // neuer Server). Braucht von App: waggon, kann,
 // el, uhrzeit, melden, meldung, serverWeg, dateien, dateiLinks, kopfhoeheSetzen, aus diff.js waggonAbfrage, nurLesen,
-// seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe; später
+// seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe,
+// siteReload (zug.js); später
 // geladen: hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar (hud.js), zugHolen, zugNrPruefen (bahnhof.js),
 // neuHolen (tausch.js), komfortGezeichnet (hud.js). Stellt bereit: review (Daten der Seite),
 // zeichnen, STAENDE, werZeichen, direkt, fadenErledigen, kommentarAktion, reviewLaden, komfortLesen, komfortSetzen,
@@ -182,16 +183,28 @@
     direkt: 'ein: „Review abschließen“ veröffentlicht die Kommentare gleich in GitLab (eine Benachrichtigung wie ' +
       '„Submit review“). aus: nur als Entwürfe übertragen, in GitLab selbst abschicken.'
   };
-  /** Das Komfort-Popup: einmal pro Sitzung (sessionStorage), beim ersten GitLab-Versand mit noch offenen
-   * Einstellungen. Zeigt die Offenen mit Erklärung, Komfort vorausgewählt; „okay“ übernimmt die angezeigten
-   * Werte, „abbrechen“ lässt sie offen (unbekannt). Der Versand wartet auf das Popup. */
+  // „schon gefragt“ merkt sich sessionStorage – ein Site-Reload löscht den Merker (Glossar „Site-Reload“:
+  // location.reload() bzw. Navigation auf die eigene Seite; das Urteil liefert web/zug.js als App.siteReload):
+  // nach F5 wird beim nächsten Versand wieder gefragt, ohne Reload nicht.
+  if (App.siteReload) {
+    try {
+      sessionStorage.removeItem('komfortPopup');
+    } catch (_) {}
+  }
+  /** Das Komfort-Popup: beim ersten GitLab-Versand mit noch offener Entscheidung, solange nicht geantwortet
+   * wurde – der Merker „schon gefragt“ (sessionStorage) wird nur durch eine aktive Handlung gesetzt („okay“,
+   * „später entscheiden“, Escape), ein Site-Reload löscht ihn (oben). Zeigt die Offenen mit Erklärung, Komfort
+   * vorausgewählt; „okay (übernehmen)“ übernimmt die angezeigten Werte, „später entscheiden“ (auch Escape) lässt
+   * sie offen (unbekannt) – gesendet wird in beiden Fällen defensiv, der Versand wartet auf das Popup. Solange
+   * es offen ist, stapelt ein zweiter Versand kein zweites Popup überein (Merker nur auf dieser Seite). */
+  let komfortPopupOffen = false;
   function komfortPopup(danach) {
+    if (komfortPopupOffen) return danach();
     let offen;
     try {
       if (sessionStorage.komfortPopup) return danach();
       offen = komfortOffen();
       if (!offen.length) return danach();
-      sessionStorage.komfortPopup = '1';
     } catch (_) {
       return danach();
     }
@@ -210,6 +223,10 @@
       })
     );
     const ueber = an => {
+      try {
+        sessionStorage.komfortPopup = '1'; // gefragt und geantwortet: erst ein Site-Reload fragt wieder
+      } catch (_) {}
+      komfortPopupOffen = false;
       document.removeEventListener('keydown', esc);
       overlay.remove();
       if (an) offen.forEach(n => (n === 'sofort' ? sofort : direkt)(wahl[n].checked));
@@ -223,11 +240,15 @@
       el(
         'div',
         {class: 'komfort-knoepfe'},
-        el('button', {onclick: () => ueber(false)}, 'abbrechen (bleibt offen)'),
+        el('button',
+           {onclick: () => ueber(false),
+            title: 'Die Einstellungen bleiben offen, gesendet wird defensiv, und nach dem nächsten Site-Reload wird wieder gefragt.'},
+           'später entscheiden'),
         el('button', {class: 'haupt', onclick: () => ueber(true)}, 'okay (übernehmen)')
       )
     );
     const overlay = el('div', {class: 'komfort'}, karte);
+    komfortPopupOffen = true; // nur auf dieser Seite: solange das Popup offen ist, kommt kein zweites überein
     document.body.appendChild(overlay);
     document.addEventListener('keydown', esc);
     karte.querySelector('input').focus();

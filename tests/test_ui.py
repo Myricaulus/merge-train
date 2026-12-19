@@ -939,9 +939,11 @@ def teil_optionen(b, f):
     """Optionen-Schalttafel (⚙) und Komfort-Entscheidung: der Header trägt kein „sofort senden“-Häkchen mehr;
     das Zahnrad öffnet die Tafel unter der HUD-Kabine (ist sie zu schmal, in der Leitstand-Reihe), die Schalter
     schreiben localStorage (Komfort über review.js, Bewegung über bewegt in zug.js). Das Komfort-Popup kommt beim
-    ersten GitLab-Versand mit offener Entscheidung einmal pro Sitzung – okay übernimmt die angezeigten Werte,
-    abbrechen lässt sie offen – und der Versand wartet darauf. Läuft zuletzt: der GitLab-Entwurf am Ende bleibt
-    als Nebenwirkung stehen und stört keine Teile mehr."""
+    ersten GitLab-Versand mit offener Entscheidung – okay übernimmt die angezeigten Werte, „später entscheiden“
+    (und Escape) lässt sie offen, gesendet wird in beiden Fällen defensiv, der Versand wartet darauf. QR4: Der
+    Merker „schon gefragt“ wird nur durch eine aktive Handlung gesetzt, ein Site-Reload löscht ihn – nach F5 wird
+    wieder gefragt, ohne Reload nicht; solange das Popup offen ist, stapelt kein zweiter Versand eines überein.
+    Läuft zuletzt: der GitLab-Entwurf am Ende bleibt als Nebenwirkung stehen und stört keine Teile mehr."""
     seite(b, f)
     assert b.js("[...document.querySelectorAll('label.sofort')].every(l => l.closest('#ui-box'))"), \
         "Header ist entschlackt: kein „sofort senden“-Häkchen mehr"
@@ -971,26 +973,99 @@ def teil_optionen(b, f):
     b.klicken(".komfort-knoepfe .haupt")
     b.warten_bis("!document.querySelector('.komfort')", timeout=5)
     assert b.js("localStorage.sofort") == "1" and b.js("localStorage.direkt") == "1", "okay hat nicht übernommen"
-    # Abbrechen lässt offen – und das Popup kommt in derselben Sitzung nicht wieder
+    # „später entscheiden“ lässt offen – und auf dieser Seite kommt das Popup nicht wieder (Merker gesetzt)
     b.js("sessionStorage.removeItem('komfortPopup'); localStorage.removeItem('sofort'); localStorage.removeItem('direkt');")
     b.js("App.komfortFragen(() => {})")
     b.warten_bis("document.querySelector('.komfort')", timeout=5)
     b.klicken(".komfort-knoepfe button:not(.haupt)")
     b.warten_bis("!document.querySelector('.komfort')", timeout=5)
-    assert b.js("localStorage.sofort === undefined && localStorage.direkt === undefined"), "abbrechen hat entschieden"
+    assert b.js("localStorage.sofort === undefined && localStorage.direkt === undefined"), \
+        "„später entscheiden“ hat entschieden (die Einstellungen bleiben offen)"
     b.js("App.komfortFragen(() => {})")
-    assert b.js("!document.querySelector('.komfort')"), "das Popup kam in derselben Sitzung wieder"
-    # Der Versand wartet auf die Entscheidung: „Review abschließen“ holt das Popup, ehe er sendet (nur GitLab)
-    if f.mr.startswith("/mr/"):
-        d = f.srv.post("/api/kommentar", {"aktion": "neu", "text": "Entwurf fürs Popup"})
+    assert b.js("!document.querySelector('.komfort')"), "das Popup kam ohne Reload wieder"
+    # Der Versand wartet auf die Entscheidung: „Review abschließen“ holt das Popup, ehe er sendet (nur GitLab:
+    # der Knopf steht nur auf GitLab-Seiten; f.mr ist die Kennung, nicht der Pfad – „projekt:“ = lokaler Waggon)
+    if not f.mr.startswith("projekt:"):
+        d = f.srv.post("/api/kommentar", {"mr": f.mr, "aktion": "neu", "text": "Entwurf fürs Popup"})
         assert d.get("ok"), d
         seite(b, f)
         b.warten_bis("document.getElementById('abschliessen') && !document.getElementById('abschliessen').disabled", timeout=10)
         b.js("sessionStorage.removeItem('komfortPopup'); localStorage.removeItem('sofort'); localStorage.removeItem('direkt')")
         b.klicken("#abschliessen")
         b.warten_bis("document.querySelector('.komfort')", timeout=5)
-        b.klicken(".komfort-knoepfe button:not(.haupt)")  # abbrechen: der Versand geht defensiv weiter
-        b.warten_bis("!document.querySelector('.komfort') && !document.getElementById('abschliessen').disabled", timeout=20)
+        b.klicken(".komfort-knoepfe button:not(.haupt)")  # später entscheiden: der Versand geht defensiv weiter
+        # Geht der Versand zu Ende (dataset.laeuft setzt der Handler vorher, nimmt .then wieder weg)? Der Knopf
+        # ist danach wieder disabled – die Entwürfe sind übertragen, nichts mehr zu übertragen.
+        b.warten_bis("!document.querySelector('.komfort') && !document.getElementById('abschliessen').dataset.laeuft",
+                     timeout=20)
+    # QR4: „später entscheiden“ und Escape senden defensiv (der Versand geht, die Einstellung bleibt unbekannt);
+    # der Merker wird nur durch eine aktive Handlung gesetzt und ein Site-Reload löscht ihn – nach F5 wird
+    # wieder gefragt, ohne Reload nicht. Solange das Popup offen ist, geht ein zweiter Versand sofort, aber es
+    # stapelt sich kein zweites Popup überein. Der fetch-Spy zeichnet die Versand-Requests auf (echt gesendet wird).
+    if not f.mr.startswith("projekt:"):
+        bereit = "typeof App !== 'undefined' && typeof App.kommentarAktion === 'function'"
+        spy = ("window.__posts = []; const _f = window.fetch;"
+               " window.fetch = (u, ...r) => { const p = String((u && u.url) || u);"
+               " if (p.includes('/api/kommentar') || p.includes('/api/abschliessen')) window.__posts.push(p);"
+               " return _f(u, ...r); };")
+        frisch = ("sessionStorage.removeItem('komfortPopup');"
+                  " localStorage.removeItem('sofort'); localStorage.removeItem('direkt');")
+        # void: der Versand gibt ein Versprechen zurück, das erst nach der Antwort löst – b.js wartet auf
+        # Versprechen (awaitPromise), ohne void hinge der Aufruf bis zum Klick fest
+        versand = lambda text: b.js(f"void App.kommentarAktion({{aktion: 'neu', text: {json.dumps(text)}}})")
+        b.js(frisch + spy)
+        # Die Knöpfe sagen, ob gesendet wird: „später entscheiden“ (mit Tooltip) und „okay (übernehmen)“
+        versand("QR4 Knöpfe")
+        b.warten_bis("document.querySelector('.komfort')", timeout=5)
+        kn = b.js("[...document.querySelectorAll('.komfort-knoepfe button')].map(x => [x.textContent, x.title])")
+        assert kn == [["später entscheiden", "Die Einstellungen bleiben offen, gesendet wird defensiv,"
+                       " und nach dem nächsten Site-Reload wird wieder gefragt."], ["okay (übernehmen)", ""]], \
+            f"Die Knöpfe sagen nicht, was sie tun: {kn}"
+        b.klicken(".komfort-knoepfe button:not(.haupt)")  # später entscheiden
+        b.warten_bis("window.__posts.length === 1", timeout=10)
+        assert b.js("window.__posts[0].includes('/api/kommentar')"), "„später entscheiden“ hat den Versand gehemmt"
+        assert b.js("localStorage.sofort === undefined && localStorage.direkt === undefined"), \
+            "„später entscheiden“ hat entschieden (die Einstellungen bleiben offen)"
+        # Escape: dasselbe – der Versand geht, nichts wird gesetzt
+        b.js("window.__posts = []; " + frisch)
+        versand("QR4 Escape")
+        b.warten_bis("document.querySelector('.komfort')", timeout=5)
+        b.taste("Escape")
+        b.warten_bis("window.__posts.length === 1", timeout=10)
+        assert b.js("localStorage.sofort === undefined && localStorage.direkt === undefined"), \
+            "Escape hat entschieden (die Einstellungen bleiben offen)"
+        # Ohne Reload kommt das Popup nicht wieder (der Merker ist durch die Handlung oben gesetzt)
+        b.js("window.__posts = []")
+        versand("QR4 ohne Reload")
+        b.warten_bis("window.__posts.length === 1", timeout=10)
+        assert b.js("!document.querySelector('.komfort')"), "Das Popup kam ohne Reload wieder"
+        # Site-Reload (F5): der Merker ist fort – beim nächsten Versand wird wieder gefragt. Der Marker
+        # verhindert das Rennen: die erste Abfrage könnte noch das alte Dokument treffen (dort steht App).
+        b.js("window.__vorReload = 1; location.reload()")
+        b.warten_bis(bereit + " && window.__vorReload === undefined", timeout=20)
+        b.js(spy)
+        versand("QR4 nach Reload")
+        b.warten_bis("document.querySelector('.komfort')", timeout=5)
+        assert b.js("!sessionStorage.komfortPopup"), \
+            "Der Merker wird schon vor der Antwort gesetzt (nur eine aktive Handlung darf ihn setzen)"
+        # Die Seite wird ohne Klick neu geladen: die Frage gilt nicht als gestellt – beim nächsten Versand kommt sie
+        b.js("window.__vorReload = 1; location.reload()")
+        b.warten_bis(bereit + " && window.__vorReload === undefined", timeout=20)
+        b.js(spy)
+        versand("QR4 nach Reload ohne Klick")
+        b.warten_bis("document.querySelector('.komfort')", timeout=5)
+        b.klicken(".komfort-knoepfe button:not(.haupt)")  # antworten: der Versand dieses Versands geht jetzt
+        b.warten_bis("window.__posts.length === 1", timeout=10)
+        # Zwei Versände kurz nacheinander, solange das Popup offen ist: nur ein Popup, der zweite geht sofort.
+        # frisch: der Klick oben hat den Merker gesetzt – ohne ihn kommt für den ersten Versand kein Popup.
+        b.js(frisch + "window.__posts = []")
+        versand("QR4 eins")
+        b.warten_bis("document.querySelector('.komfort')", timeout=5)
+        versand("QR4 zwei")
+        b.warten_bis("window.__posts.length === 1", timeout=5)  # der zweite Versand ging sofort, ohne zweites Popup
+        assert b.js("document.querySelectorAll('.komfort').length") == 1, "Zwei Popups übereinander"
+        b.klicken(".komfort-knoepfe button:not(.haupt)")  # später entscheiden: jetzt geht der erste Versand
+        b.warten_bis("window.__posts.length === 2", timeout=10)
 
 
 def teil_aussen(b, f):
