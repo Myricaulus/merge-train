@@ -2,7 +2,7 @@
 """Flüssigkeits-Test (QR7): misst nach, ob eine Änderung die Seite langsamer macht – zwei Stände, feste
 Test-Repos, frische Browser-Profile, Median. Nur Python + Chromium (DevTools-Pipe wie perf/cdp_messung.py).
 
-  python3 perf/vergleich.py ALT NEU [--runden 5] [--fall beides|klein|gross] [--chrome PFAAD] [--json] [--erhalten]
+  python3 perf/vergleich.py ALT NEU [--runden 5] [--fall beides|klein|gross] [--chrome PFAD] [--json] [--erhalten]
 
 ALT und NEU sind Git-Refs dieses Repos (werden per git archive + bauen in einen Temp-Ordner gebaut) oder
 Ordner mit src/ + bauen (derselbe Weg: in den Temp-Ordner kopiert und dort gebaut – der Ordner selbst
@@ -19,12 +19,13 @@ Messwerte (Median der Runden; kalt = erster Aufruf, die Seite wird neu gebaut, w
   Layout- und Script-Summe aus dem Trace der
   Kalt-Fahrt · lange Tasks (> 50 ms, Hauptthread) aus dem longtask-Beobachter · Ruckler: Anteil Frames
   > 33 ms während der Zug-Einfahrt (%) · Bedienung i (Inline bauen, ms) · Scrollen auf 60 % (ms) ·
-  Waggon-Wechsel bis Ruhe (ms; wechselt vom jeweiligen Fall zum anderen Waggon – im kleinen Fall ist das
-  die große Seite und umgekehrt).
+  Waggon-Wechsel bis Ladung (ms; Klick auf den anderen Waggon – im kleinen Fall ist das die große Seite
+  und umgekehrt – bis die Zielseite lädt) und die Fahrt bis Ruhe danach (ms, Bericht ohne ⚠: Zug-Fahrt
+  und Nachladen der Zielseite hängen an Server-Bau und Rechnerlast, nicht am Stand).
 
 Ausgabe: Tabelle Messwert | alt | neu | Δ. ⚠ erst ab +15 % und +50 ms (bei Frame-Anteilen ab
-+10 Prozentpunkte); lange Tasks sind ein Zähler und bekommen kein ⚠. --json ist maschinenlesbar
-(Fortschrittszeilen gehen nach stderr). Exit 0 ohne ⚠, 1 mit ⚠, 2 bei Fehler.
++10 Prozentpunkte); lange Tasks und die Fahrt nach dem Waggon-Wechsel sind Bericht und bekommen kein ⚠.
+--json ist maschinenlesbar (Fortschrittszeilen gehen nach stderr). Exit 0 ohne ⚠, 1 mit ⚠, 2 bei Fehler.
 """
 import argparse, glob, json, os, shutil, socket, statistics, subprocess, sys, tempfile, time
 import urllib.error, urllib.parse, urllib.request
@@ -100,7 +101,7 @@ LAYOUT_NAMEN = {"Layout"}
 SCRIPT_NAMEN = {"EvaluateScript", "FunctionCall", "TimerFire", "V8.Execute", "CompileScript"}
 
 # (Schlüssel, Zeilen-Präfix, Einheit, Art): art steuert die ⚠-Regel – "ms": +15 % und +50 ms,
-# "anteil": +10 Prozentpunkte, "zaehler": nur Bericht.
+# "anteil": +10 Prozentpunkte, "zaehler"/"bericht": nur Bericht, kein ⚠.
 MESSWERTE = [
     ("load_kalt", "load kalt", "ms", "ms"),
     ("load_warm", "load warm", "ms", "ms"),
@@ -112,7 +113,11 @@ MESSWERTE = [
     ("ruckler", "Ruckler (Frames > 33 ms, Einfahrt)", "%", "anteil"),
     ("bedienung_i", "Bedienung i (Inline)", "ms", "ms"),
     ("scrollen", "Scrollen auf 60 %", "ms", "ms"),
-    ("waggon_wechsel", "Waggon-Wechsel bis Ruhe", "ms", "ms"),
+    # Der Wechsel zerfällt in zwei Teile (QR7): die Navigation bis zur Ladung ist der Vergleichswert
+    # (sie hängt am Stand), die Fahrt bis Ruhe danach ist Bericht – sie enthält Zug-Fahrt und
+    # Nachladen der Zielseite und hängt an Server-Bau und Rechnerlast, nicht am Stand.
+    ("waggon_wechsel", "Waggon-Wechsel bis Ladung", "ms", "ms"),
+    ("waggon_fahrt", "Waggon-Fahrt bis Ruhe", "ms", "bericht"),
 ]
 
 
@@ -185,7 +190,7 @@ def waggon_kennung(srv, pfad):
 
 
 def cache_leeren(srv, kennung):
-    """Die gebauten Seiten dieses Waggons löschen (brane cooler Aufruf baut neu); die der anderen bleibt warm."""
+    """Die gebauten Seiten dieses Waggons löschen (der nächste Aufruf baut neu); die der anderen bleibt warm."""
     praefix = urllib.parse.quote(kennung, safe="") + "-"
     ordner = os.path.join(srv.ordner, "cache", "merge-train", "zweige")
     for f in glob.glob(os.path.join(ordner, praefix + "*")):
@@ -293,7 +298,8 @@ def trace_werten(events):
 
 def runde(exe, url, fall):
     """Eine Runde je Fall: frischer Browser, kalte Fahrt (Trace + Ruhe), warme Fahrt (Bild, Ruckler),
-    Bedienung, Scrollen, Waggon-Wechsel. Gibt {Messwert-Schlüssel: Wert} zurück (fehlende Werte: weggelassen;
+    Bedienung, Scrollen, Waggon-Wechsel (bis Ladung; Fahrt bis Ruhe danach als Bericht). Gibt
+    {Messwert-Schlüssel: Wert} zurück (fehlende Werte: weggelassen;
     „_summen“ ist die Trace-Aufstellung für --trace-demo)."""
     erg = {}
     c = Pipe(exe, False)
@@ -332,7 +338,8 @@ def runde(exe, url, fall):
             c.rufen("Input.dispatchKeyEvent", {"type": art, "key": "i", "text": "i"}, sitzung=s)
         erg["bedienung_i"] = (time.time() - t) * 1000
         erg["scrollen"] = auswerten(c, s, SCROLLEN, promise=True)
-        # Waggon-Wechsel: zum anderen Waggon, bis die Zielseite in Ruhe ist
+        # Waggon-Wechsel: zum anderen Waggon – bis zur Ladung der Zielseite (der Vergleichswert) und
+        # bis zur Ruhe danach (Fahrt und Nachladen, Bericht)
         zi = auswerten(c, s, "(() => { const g = [...document.querySelectorAll('#zug .wg')]"
                              ".find(x => !x.classList.contains('akt')); return g ? g.dataset.i : null; })()")
         if zi is None:
@@ -341,8 +348,9 @@ def runde(exe, url, fall):
         laden_verbrauchen(c)
         klicken(c, s, f'#zug .wg[data-i="{zi}"] .kasten')
         c.warten("Page.loadEventFired", s, timeout=120)
-        bis_ruhe(c, s)
         erg["waggon_wechsel"] = (time.time() - t) * 1000
+        bis_ruhe(c, s)
+        erg["waggon_fahrt"] = (time.time() - t) * 1000 - erg["waggon_wechsel"]
     finally:
         c.zu()
     return erg
@@ -383,7 +391,7 @@ def warnung(art, alt, neu):
         return False
     if art == "anteil":
         return neu - alt > 10
-    if art == "zaehler":
+    if art in ("zaehler", "bericht"):
         return False
     return neu > alt * 1.15 and neu - alt > 50
 
@@ -455,7 +463,7 @@ def main(argv=None):
 def vergleich(o, t):
     exe = o.chrome or chrome_finden()
     if not exe:
-        raise RuntimeError("kein Chromium gefunden (--chrome PFAAD)")
+        raise RuntimeError("kein Chromium gefunden (--chrome PFAD)")
     # Beide Repos liegen immer an (der Zug hat immer zwei Waggons – der Waggon-Wechsel braucht einen zweiten);
     # --fall entscheidet nur, welcher Seiten gemessen wird.
     repos = {"klein": test_repo(t), "gross": gross_repo(t)}

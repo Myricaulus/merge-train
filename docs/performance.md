@@ -141,13 +141,15 @@ Ruckler) – der Reviewer ruft es bei jedem Commit auf, der die Seite betrifft. 
 (klein wie `test_repo`, groß mit 250 Dateien, damit
 `ERSTE_DATEIEN` und `restLaden` greifen), je Stand ein eigener Server auf eigenem freiem Port (nie 8771,
 nie die echten Daten), frisches Browser-Profil je Runde, Median über `--runden` (Standard 5); dazu
-`--fall klein|gross|beides`, `--chrome PFAAD`, `--json`. Messwerte je Fall: load kalt/warm, erstes
+`--fall klein|gross|beides`, `--chrome PFAD`, `--json`. Messwerte je Fall: load kalt/warm, erstes
 inhaltliches Malen (warm), bis die Seite in Ruhe ist (kein `#rest-hinweis`, kein Lade-Icon, keine laufende
 Animation und keine vom Beobachter gezählte Fahrt in `#zug`), Layout-/Script-Summe aus dem Trace der
 Kalt-Fahrt, lange Tasks (> 50 ms, Hauptthread), Ruckler (Anteil Frames > 33 ms während der Zug-Einfahrt),
-Bedienung `i` (Inline bauen), Scrollen auf 60 %, Waggon-Wechsel bis Ruhe. Ausgabe: Tabelle Messwert | alt |
-neu | Δ; ⚠ erst ab +15 % **und** +50 ms (bei Frame-Anteilen ab +10 Prozentpunkten; lange Tasks sind nur ein
-Zähler). Exit 0 ohne ⚠, 1 mit ⚠, 2 bei Fehler.
+Bedienung `i` (Inline bauen), Scrollen auf 60 %, Waggon-Wechsel bis Ladung (⚠) und die Fahrt bis Ruhe
+danach (Bericht, kein ⚠: Zug-Fahrt und Nachladen hängen an Server-Bau und Rechnerlast, nicht am Stand).
+Ausgabe: Tabelle Messwert | alt |
+neu | Δ; ⚠ erst ab +15 % **und** +50 ms (bei Frame-Anteilen ab +10 Prozentpunkten; lange Tasks und die
+Fahrt nach dem Waggon-Wechsel sind nur Bericht). Exit 0 ohne ⚠, 1 mit ⚠, 2 bei Fehler.
 
 ```sh
 python3 perf/vergleich.py HEAD~1 HEAD                  # macht der nächste Commit die Seite langsamer?
