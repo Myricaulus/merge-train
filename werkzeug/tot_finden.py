@@ -10,7 +10,8 @@ gemeldet). Einstiegspunkte sind ausgenommen, jede Ausnahme mit Grund:
   - AUSNAHMEN unten: Schnittstellen-Methoden, die die Stdlib beim Namen nennt.
 
 Aufruf: python3 werkzeug/tot_finden.py [--diff REV] [--hinweis]
-  --diff REV   nur Befunde in Dateien/Namen, die der Commit REV berührt (git diff REV~ REV), für den Reviewer
+  --diff REV   nur Befunde in Dateien/Namen, die der Commit REV berührt (git diff REV~ REV), für den Reviewer –
+               REV ist der zu prüfende Commit selbst, nicht sein Eltern-Commit
   --hinweis    Befunde werden gedruckt, der Exit bleibt 0 (für ./pruefen, bis die Grundlast abgearbeitet ist)
   Exit 0 ohne Befunde, 1 mit Befunden, 2 bei Fehler. Ohne Optionen: ganzer Code.
 """

@@ -10,7 +10,8 @@ verlängert und überlappende Blöcke zusammengefasst.
 Ausgabe je Paar: `A Datei:Zeile–Zeile ↔ B Datei:Zeile–Zeile, n Tokens`, sortiert nach Größe.
 
 Aufruf: python3 werkzeug/dubletten.py [--diff REV] [--min N] [--funktionen]
-  --diff REV    nur Paare, deren eine Seite in den Zeilen des Commits REV liegt (git diff REV~ REV)
+  --diff REV    nur Paare, deren eine Seite in den Zeilen des Commits REV liegt (git diff REV~ REV) – REV ist
+                der zu prüfende Commit selbst, nicht sein Eltern-Commit
   --min N       Fenstergröße in Token (Standard 40)
   --funktionen  Paare einordnen: liegt eine Seite in einem Baustein aus docs/funktionen.md
                 („Querschnitt"), steht „Baustein `X` gibt es schon" dahinter

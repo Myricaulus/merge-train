@@ -17,7 +17,8 @@ Toter Code (QR8) – als Hinweis (Exit 0 in ./pruefen), bis die Grundlast aus de
   - Funktionen einer JS-Datei, die in ihr nie wieder erwähnt werden (Deklarationen und const-Zuweisungen).
 
 Aufruf: python3 werkzeug/app_pruefen.py [--diff REV]   --diff REV: nur Befunde in Dateien/Namen, die der Commit
-berührt (git diff REV~ REV), für den Reviewer. Ohne: ganzer Code. Exit 1 bei Befunden.
+berührt (git diff REV~ REV), für den Reviewer – REV ist der zu prüfende Commit selbst, nicht sein Eltern-Commit.
+Ohne: ganzer Code. Exit 1 bei Befunden.
 """
 import ast, os, re, sys
 
