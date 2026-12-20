@@ -25,7 +25,7 @@ import commit_diff  # beruehrt(root, rev): geänderte Dateien und Zeilen eines C
 
 HIER = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 # QR8: Funde zu totem Code sind ein Hinweis, ./pruefen bleibt Exit 0, bis die Grundlast abgearbeitet ist
-# (Ticket QR11). Dann auf False: ein Hinweis wird wie ein Befund gewertet.
+# (Ticket QR13). Dann auf False: ein Hinweis wird wie ein Befund gewertet.
 TOT_HINT = True
 
 
