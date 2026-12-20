@@ -21,7 +21,8 @@ derselbe Inhalt gilt dann als getestet, egal unter welchem Commit oder Branch.
 
 Auswahl:
   • web/*.js|css, web.py, pruefen, biome.json, werkzeug/  → ./pruefen (werkzeug/*.py: auch die Einzeltest-Klassen,
-                                    die das Skript importieren oder das Skript der Klasse importiert – QR8/QR9)
+                                    die das Skript importieren oder das Skript der Klasse importiert – QR8/QR9;
+                                    eine werkzeug-Änderung löst außerdem Smoke aus, in dem die Klassen stecken)
   • Python in src/                → Bau nach tests/bau/ und Import aller Module (Smoke)
                                     + die Klassen von tests/test_einheiten.py, deren Module (samt allem, was diese aus
                                       src/ importieren) sich geändert haben – automatisch aus den Imports ermittelt
@@ -198,6 +199,7 @@ def auswahl(pfade, voll):
             continue
         if p.startswith("werkzeug/"):
             pruefen = True
+            smoke = True  # die Klassen sind im Smoke-Block verschachtelt (Bau/Umgebung): ohne Smoke laufen sie nie
             if p.endswith(".py"):
                 geaenderte_werkzeuge.add(p)  # die Einzeltest-Klassen, die das Skript importieren, laufen mit
             continue
