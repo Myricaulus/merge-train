@@ -279,8 +279,8 @@ Abgleich des Klons mit dem GitLab-Stand.
   nirgends vorkommt (Korpus: src/, tests/, testen, bauen; Einstiegspunkte ausgenommen – Dunder, `@route`,
   Stdlib-Methoden – jede Ausnahme mit Grund). `werkzeug/app_pruefen.py` meldet ungelesene `App.x` und
   JS-Funktionen, die in ihrer Datei nie wieder erwähnt werden. `--diff REV` filtert beide auf Dateien/Namen,
-  die der Commit berührt; in `./pruefen` sind Toter-Code-Funde Hinweise (Exit 0, `TOT_HINT`), bis die
-  Grundlast abgearbeitet ist. `testen` zieht Änderungen an `werkzeug/*.py` zu den Einzeltest-Klassen dazu,
+  die der Commit berührt; in `./pruefen` werden Toter-Code-Funde seit QR13 wie Befunde gewertet (Exit 1;
+  `TOT_HINT` in `app_pruefen.py`). `testen` zieht Änderungen an `werkzeug/*.py` zu den Einzeltest-Klassen dazu,
   die das Skript importieren (`TotFindenTest` in `tests/test_einheiten.py`).
 - Dubletten (QR9): `werkzeug/dubletten.py` meldet ähnliche Code-Blöcke in src/merge_train (Python per
   `tokenize`, JS per einfachem Tokenizer; Namen und Literale normalisiert, Importzeilen zählen nicht,

@@ -186,10 +186,6 @@ META_FELDER = ("title", "description", "web_url", "target_branch", "draft", "wor
                "updated_at")
 
 
-class MetaFehlt(GitLabFehler):
-    pass
-
-
 # Felder der MR-Schicht in der Akte eines Branches: ein neuer MR für denselben Branch fängt sie neu an (die alten gehen
 # mit der ganzen Akte als Kopie nach archiv/), die Fäden bleiben.
 SCHICHT_FELDER = ("gitlab", "meta", "diskussionen", "diskussionen_abgehakt", "ich_id", "abgeschlossen", "reihenfolge",

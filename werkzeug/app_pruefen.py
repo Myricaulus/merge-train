@@ -11,7 +11,8 @@ je Seite das Bündel in der Reihenfolge aus web.py (JS_DATEIEN, JS_START_DATEIEN
   - Der Kopfkommentar jeder Datei stimmt: „Braucht von App: …“ nennt genau, was sie liest, „Stellt bereit: …“
     (samt „Ersetzt: …“) genau, was sie setzt. Andere Wörter im Kommentar stören nicht, nur Namen, die es in App gibt.
 
-Toter Code (QR8) – als Hinweis (Exit 0 in ./pruefen), bis die Grundlast aus dem ersten Lauf abgearbeitet ist:
+Toter Code (QR8) – wie ein Befund gewertet (Exit 1): die Grundlast aus dem ersten Lauf ist abgearbeitet
+(QR13, TOT_HINT unten).
   - App.x bereitgestellt, nirgends gelesen – auch nicht textlich in tests/, den Plugin-Ordnern und src/*.py
     (Zeichen, die JS ausgeben).
   - Funktionen einer JS-Datei, die in ihr nie wieder erwähnt werden (Deklarationen und const-Zuweisungen).
@@ -25,9 +26,9 @@ import ast, os, re, sys
 import commit_diff  # beruehrt(root, rev): geänderte Dateien und Zeilen eines Commits (--diff REV)
 
 HIER = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-# QR8: Funde zu totem Code sind ein Hinweis, ./pruefen bleibt Exit 0, bis die Grundlast abgearbeitet ist
-# (Ticket QR13). Dann auf False: ein Hinweis wird wie ein Befund gewertet.
-TOT_HINT = True
+# QR8: Funde zu totem Code waren ein Hinweis, bis die Grundlast abgearbeitet ist (Ticket QR13).
+# QR13: die Grundlast ist abgearbeitet – ein Hinweis wird wie ein Befund gewertet (Exit 1).
+TOT_HINT = False
 
 
 def buendel(root=HIER):
@@ -155,7 +156,7 @@ def tote_funktionen(code):
 def pruefe(root=HIER, diff=None):
     """(Befunde, Hinweise, (Zahl der App-Namen, Zahl der Dateien)). Je Fund (Datei relativ zu web/, Name oder
     None, Meldung) – die Meldung beginnt mit dem Dateinamen. Befunde: die Prüfungen oben. Hinweise: toter Code
-    (ungelesene App-Namen, JS-Funktionen ohne zweite Erwähnung), kein Exit 1, bis die Grundlast steht (TOT_HINT).
+    (ungelesene App-Namen, JS-Funktionen ohne zweite Erwähnung) – seit QR13 wie ein Befund gewertet (TOT_HINT).
     diff: Commit-Rev – nur Funde in Dateien/Namen, die der Commit berührt."""
     seiten = buendel(root)
     web = os.path.join(root, "src", "merge_train", "web")
@@ -253,7 +254,7 @@ def main(argv=None):
     for datei, _, meldung in befunde:
         print(zeigen(datei) + meldung[len(datei):])
     if hinweise:
-        print("Hinweise (toter Code, QR8 – kein Exit 1, bis die Grundlast abgearbeitet ist):")
+        print("Toter Code (QR8 – wie ein Befund gewertet, QR13):")
         for datei, _, meldung in hinweise:
             print(zeigen(datei) + meldung[len(datei):])
     if befunde:

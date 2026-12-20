@@ -89,7 +89,7 @@ Wichtige Bausteine:
   Gesprächsfäden gemischt: Fäden haben `nachrichten` (`review_kommentare(akte)` und `faeden_von(akte)` trennen sie). Die
   Seiten-Struktur liegt als Zeiger `akte["struktur"]` auf eine Cache-JSON (`struktur_laden`).
 - **Fehler** (`waggon.py`): `Fehler` = Meldung für Nutzer/Agent; `Ungueltig(Fehler)` für ungültige Eingaben,
-  `GitLabFehler(Fehler)` nur für glab-Probleme, `MetaFehlt(GitLabFehler)` für fehlende MR-Daten.
+  `GitLabFehler(Fehler)` nur für glab-Probleme.
 
 ---
 

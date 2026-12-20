@@ -3,8 +3,8 @@ gezeigt wird und welche Diff-Refs er hat – ohne MR gegen von des Projekts, mit
 import os
 from .einstellungen import ARBEITSSTAND, KONF, VON, projektname
 from .waggon import ABKUERZUNGEN, Fehler, Waggon, von_bis
-from .git import (arbeitsstand, branch_von, diff_basis, finde_repos, git, git_oder_fehler, haupt_klon, kurzpfad,
-                  projekt_wurzel, ref_sha, repo_kennung, repo_klone)
+from .git import (arbeitsstand, branch_von, diff_basis, finde_repos, git, git_oder_fehler, hat_branch, haupt_klon,
+                  kurzpfad, projekt_wurzel, ref_sha, repo_kennung, repo_klone)
 from .akte import akte_lesen, struktur_laden
 from .gitlab import ausgecheckt, eigener_mr, mr_von
 
@@ -70,9 +70,9 @@ def branch_ort(w, akte=None, *, holen=True):
         return haupt, True
     klone = repo_klone(w.repo, gemerkt)
     for k in dict.fromkeys(([haupt] if haupt else []) + klone):
-        if ref_sha(k, w.branch):
+        if hat_branch(k, w.branch):
             return k, False
-    if holen and haupt and holen_einmal(haupt, w.branch) and ref_sha(haupt, w.branch):
+    if holen and haupt and holen_einmal(haupt, w.branch) and hat_branch(haupt, w.branch):
         return haupt, False
     raise Fehler(f"{w.name}: Branch {w.branch} in keinem Klon von {w.repo}" + (
         f" ({', '.join(kurzpfad(k) for k in klone)})" if klone else

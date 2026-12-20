@@ -11,8 +11,9 @@ der Server davor setzt; Fundstellen werden auf Datei:Zeile zurückgerechnet. Ohn
 Syntax der Bündel (node --check), sonst Hinweis und Exit 0. Biome über node: `npm install -g @biomejs/biome`.
 
 Vorher (immer, auch ohne Biome): werkzeug/app_pruefen.py – App-Namen, Ladereihenfolge und Kopfkommentare der
-Dateien, dazu als Hinweis (Exit 0) ungelesene App-Namen und JS-Funktionen ohne zweite Erwähnung;
-werkzeug/tot_finden.py – Python-Definitionen, deren Name sonst nirgends vorkommt (--hinweis, Exit 0).
+Dateien, dazu ungelesene App-Namen und JS-Funktionen ohne zweite Erwähnung;
+werkzeug/tot_finden.py – Python-Definitionen, deren Name sonst nirgends vorkommt. Toter Code wird seit QR13
+wie ein Befund gewertet (Exit 1); die Grundlast aus dem ersten Lauf ist abgearbeitet.
 """
 import json, os, re, shutil, subprocess, sys, tempfile
 
@@ -90,8 +91,8 @@ def syntax_mit_node():
 
 def main():
     app = subprocess.run([sys.executable, os.path.join(HIER, "werkzeug", "app_pruefen.py")])
-    # Toter Code (QR8): Hinweis, kein Exit 1, bis die Grundlast aus dem ersten Lauf abgearbeitet ist.
-    tot = subprocess.run([sys.executable, os.path.join(HIER, "werkzeug", "tot_finden.py"), "--hinweis"],
+    # Toter Code (QR8): seit QR13 wie ein Befund gewertet – die Grundlast aus dem ersten Lauf ist abgearbeitet.
+    tot = subprocess.run([sys.executable, os.path.join(HIER, "werkzeug", "tot_finden.py")],
                          capture_output=True, text=True)
     if tot.stdout.strip():
         print(tot.stdout.rstrip())
