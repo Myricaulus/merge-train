@@ -135,8 +135,10 @@ Pfade über `PUPPETEER` (Pfad zu `…/chrome-devtools-mcp/build/src/third_party/
 
 `perf/vergleich.py ALT NEU` misst nach, ob eine Änderung die Seite langsamer macht (Ladezeit, Bedienung,
 Ruckler) – der Reviewer ruft es bei jedem Commit auf, der die Seite betrifft. ALT/NEU: Git-Ref (per
-`git archive` + `bauen` in einen Temp-Ordner gebaut) oder Ordner mit einem fertigen Stand (`src/` +
-`bauen`). Nur Python + Chromium, feste Test-Repos (klein wie `test_repo`, groß mit 250 Dateien, damit
+`git archive` + `bauen` in einen Temp-Ordner gebaut) oder Ordner mit `src/` + `bauen` (aus dem nur
+`src/` und `bauen` in den Temp-Ordner kopiert und dort gebaut – der Ordner selbst bleibt unverändert,
+`HEAD .` misst also den Arbeitsstand, ohne ihn anzufassen). Nur Python + Chromium, feste Test-Repos
+(klein wie `test_repo`, groß mit 250 Dateien, damit
 `ERSTE_DATEIEN` und `restLaden` greifen), je Stand ein eigener Server auf eigenem freiem Port (nie 8771,
 nie die echten Daten), frisches Browser-Profil je Runde, Median über `--runden` (Standard 5); dazu
 `--fall klein|gross|beides`, `--chrome PFAAD`, `--json`. Messwerte je Fall: load kalt/warm, erstes
@@ -149,6 +151,7 @@ Zähler). Exit 0 ohne ⚠, 1 mit ⚠, 2 bei Fehler.
 
 ```sh
 python3 perf/vergleich.py HEAD~1 HEAD                  # macht der nächste Commit die Seite langsamer?
+python3 perf/vergleich.py HEAD .                       # macht der Arbeitsstand die Seite langsamer? (Ordner bleibt unverändert)
 python3 perf/vergleich.py claude qwen --runden 7 --fall gross
 ```
 

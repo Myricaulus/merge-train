@@ -41,16 +41,19 @@ def test_repo(t):
     return repo
 
 
-def bauen(t, ref, name=None):
-    """REF bzw. Arbeitsstand (ref None) nach t/<name>/merge-train bauen; name: Ordnername (Standard: ref)."""
+def bauen(t, ref=None, name=None, quelle=None):
+    """REF (per git archive aus diesem Repo) bzw. den Ordner quelle (Standard: HIER, der Arbeitsstand)
+    nach t/<name>/merge-train bauen; name: Ordnername (Standard: ref, sonst "arbeitsstand").
+    Von einem Ordner wird nur src/ und bauen kopiert – der Ordner selbst bleibt unverändert."""
     ziel = os.path.join(t, name or ref or "arbeitsstand")
     os.makedirs(ziel)
     if ref:
         archiv = subprocess.run(["git", "-C", HIER, "archive", ref, "src", "bauen"], capture_output=True, check=True).stdout
         subprocess.run(["tar", "-x", "-C", ziel], input=archiv, check=True)
     else:
-        shutil.copytree(os.path.join(HIER, "src"), os.path.join(ziel, "src"), ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copy(os.path.join(HIER, "bauen"), ziel)
+        her = quelle or HIER
+        shutil.copytree(os.path.join(her, "src"), os.path.join(ziel, "src"), ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(os.path.join(her, "bauen"), ziel)
     subprocess.run([sys.executable, "bauen"], cwd=ziel, check=True, capture_output=True)
     return ziel
 

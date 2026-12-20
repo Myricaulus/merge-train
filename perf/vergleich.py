@@ -5,7 +5,8 @@ Test-Repos, frische Browser-Profile, Median. Nur Python + Chromium (DevTools-Pip
   python3 perf/vergleich.py ALT NEU [--runden 5] [--fall beides|klein|gross] [--chrome PFAAD] [--json] [--erhalten]
 
 ALT und NEU sind Git-Refs dieses Repos (werden per git archive + bauen in einen Temp-Ordner gebaut) oder
-Ordner mit einem fertigen Stand (src/ + bauen; der Stand wird neu gebaut). Nie Port 8771, nie die
+Ordner mit src/ + bauen (derselbe Weg: in den Temp-Ordner kopiert und dort gebaut – der Ordner selbst
+bleibt unverändert, `HEAD .` misst den Arbeitsstand). Nie Port 8771, nie die
 echten Daten: je Stand ein eigener Server (eigener freier Port, eigene XDG-Ordner), je Fall ein fest
 erzeugtes Repo – „klein“ (wie test_repo in werkzeug/seiten_vergleich.py) und „gross“ (250 Dateien, damit
 ERSTE_DATEIEN und restLaden greifen). Je Stand und Fall N Runden, frisches Profil je Runde; die Runden
@@ -155,13 +156,14 @@ def gross_repo(t):
 
 
 def stand_bauen(t, arg, name):
-    """Ein Stand: Git-Ref (per git archive aus diesem Repo bauen) oder Ordner mit src/ + bauen (nutzt ihn)."""
+    """Ein Stand: Git-Ref (per git archive aus diesem Repo bauen) oder Ordner mit src/ + bauen
+    (wird wie der Arbeitsstand in den Temp-Ordner kopiert und dort gebaut – der Ordner selbst
+    bleibt unverändert, `HEAD .` misst also den Arbeitsstand, ohne ihn anzufassen)."""
     if os.path.isdir(arg):
         ziel = os.path.abspath(arg)
         if not os.path.exists(os.path.join(ziel, "src")) or not os.path.exists(os.path.join(ziel, "bauen")):
             raise RuntimeError(f"{arg} ist kein Stand: erwartet src/ und bauen")
-        subprocess.run([sys.executable, "bauen"], cwd=ziel, check=True, capture_output=True)
-        return ziel
+        return bauen(t, None, name, quelle=ziel)
     return bauen(t, arg, name)
 
 

@@ -7,7 +7,7 @@ Für Zeilen-Arithmetik, Diff-Zerlegung und see_also legt der Test ein kleines Gi
 im Temp-Ordner (XDG_DATA_HOME), GitLab ersetzt ein Fake für review.glab.
 """
 from pathlib import Path
-import contextlib, glob, io, os, re, subprocess, sys, tempfile, threading, unittest, urllib.parse
+import contextlib, glob, io, os, re, shutil, subprocess, sys, tempfile, threading, unittest, urllib.parse
 
 T = tempfile.mkdtemp(prefix="merge-train-einheiten-")
 open(f"{T}/leer.toml", "w").write(f'projekte = "{T}/projekte"\n')  # nie ~/Projects des Nutzers durchsuchen
@@ -41,6 +41,7 @@ from merge_train.server import Anfrage, bearbeiten
 from merge_train import review
 from merge_train import frachtbrief
 import app_pruefen, tot_finden, dubletten  # noqa: E402  (QR8/QR9: Prüf-Skripte, laufen gegen einen Temp-Baum)
+import seiten_vergleich  # noqa: E402  (QR11: StandBauenTest – einen Ordner als Stand bauen)
 
 
 def git(*a):
@@ -1992,6 +1993,26 @@ def anders(zorn, grombeut):
             g("add", "-A"); g("commit", "-qm", "C")
             self.assertEqual(dubletten.finden(tmp, diff="HEAD"), [])
             self.assertEqual(len(dubletten.finden(tmp)), 1)  # ohne --diff bleibt das Paar bestehen
+
+
+class StandBauenTest(unittest.TestCase):
+    """QR11: einen Ordner als Stand bauen – src/ und bauen werden in den Temp-Ordner kopiert und dort
+    gebaut; der Ordner selbst bleibt unverändert (perf/vergleich.py HEAD . darf den Arbeitsstand nicht anfassen)."""
+
+    def test_quelle_bleibt_unverandert(self):
+        wurzel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        with tempfile.TemporaryDirectory() as tmp:
+            quelle = os.path.join(tmp, "quelle")
+            os.makedirs(os.path.join(quelle, "src"))
+            open(os.path.join(quelle, "src", "hallo.py"), "w", encoding="utf-8").write("x = 1\n")
+            shutil.copy(os.path.join(wurzel, "bauen"), quelle)
+            snapshot = lambda: sorted((p, os.path.getmtime(os.path.join(quelle, p)), os.path.getsize(os.path.join(quelle, p)))
+                                      for p in ("src/hallo.py", "bauen"))
+            vor = snapshot()
+            ziel = seiten_vergleich.bauen(os.path.join(tmp, "temp"), None, "neu", quelle=quelle)
+            self.assertTrue(os.path.isfile(os.path.join(ziel, "merge-train")))  # gebaut wurde im Temp-Ordner
+            self.assertEqual(snapshot(), vor)  # die Quelle hat nichts verändert
+            self.assertEqual(sorted(os.listdir(quelle)), ["bauen", "src"])  # dort wurde nichts geschrieben
 
 
 if __name__ == "__main__":

@@ -272,7 +272,9 @@ Abgleich des Klons mit dem GitLab-Stand.
 - Ort: `testen` (`MODUL_TEILE`, `plugin_tests`, `wache`), `TEILE` in `tests/test_gitlab.py` und `tests/test_ui.py`;
   Vertragstest der Plugin-Schnittstelle: Teil `plugin` mit `tests/plugin_beispiel/`; der Flüssigkeits-Vergleich
   `perf/vergleich.py` (docs/performance.md, „Messskripte“): `tests/test_vergleich.py` – ein Busy-Loop in
-  `diff.js` muss ⚠ bei load und Exit 1 bringen, nur mit `--voll` wie `tests/test_ui.py`.
+  `diff.js` muss ⚠ bei load und Exit 1 bringen, nur mit `--voll` wie `tests/test_ui.py`. Ein Ordner als ALT/NEU
+  wird nur src/ + bauen in den Temp-Ordner kopiert und dort gebaut (`seiten_vergleich.bauen(…, quelle=…)`) –
+  der Ordner selbst bleibt unverändert (QR11; schnell geprüft in `StandBauenTest`).
 - Toter Code (QR8): `werkzeug/tot_finden.py` meldet Python-Definitionen in src/merge_train, deren Name sonst
   nirgends vorkommt (Korpus: src/, tests/, testen, bauen; Einstiegspunkte ausgenommen – Dunder, `@route`,
   Stdlib-Methoden – jede Ausnahme mit Grund). `werkzeug/app_pruefen.py` meldet ungelesene `App.x` und
