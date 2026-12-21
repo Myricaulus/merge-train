@@ -3,7 +3,8 @@ import argparse, os, sys
 from .einstellungen import ARBEITSSTAND, BIS, KONF, KONFIG_DATEI, VON, dateiname, projektname
 from .waggon import Fehler, Waggon, von_bis
 from .git import ANLASS, fehlende_zweige, finde_repos, git, haupt_klon, projekt_ordner, repo_kennung, statistik
-from .gitlab import ausgecheckt, ist_mr_ref, mr_meta_holen, mr_ref, mr_vollstaendig
+from .gitlab import ausgecheckt, mr_meta_holen, mr_vollstaendig
+from .mr_ref import ist_mr_ref, mr_ref
 from .quellen import offene_wagen, schluessel_von
 from .zweig import klon_waggon
 from .prozess import im_browser, server, server_stoppen

@@ -9,6 +9,7 @@
   diff_html      HTML eines Datei-Diffs
   akte           Akte je Waggon (JSON): Review-Kommentare, Gesprächsfäden, Hinweis-Status, Struktur der Seite
   beobachter     --beobachten: Änderungen im Repo merken (inotify), Seite veraltet, neue Zeilen
+  mr_ref         MR-Bezug: Identität (MrRef), Erkennen und Auslesen von Verweisen – kein API-Aufruf (GL3a)
   gitlab         GitLab über glab
   hinweise       Agent-Hinweise (drafts) lesen und auflösen
   ansichten      Ansichten: alles, commit:<sha>, seit:<sha>

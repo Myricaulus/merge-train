@@ -3,11 +3,11 @@ ist eine Schicht auf seinem Branch (docs/branch-waggon.md): MrRef nennt ihn für
 import glob, json, os, re, shlex, subprocess, time
 import urllib.parse
 from datetime import datetime
-from typing import NamedTuple, Optional
 from .einstellungen import DATEN, KONF, ORDNER, ersetzen
 from .waggon import ABKUERZUNGEN, Fehler, Waggon
-from .git import aussen_log, git, origin_teile
+from .git import aussen_log, git
 from .akte import ZWEIGE, _json_lesen, akte_archivieren, akte_bearbeiten, akte_lesen, akten_vereinigen, zweig_akten
+from .mr_ref import URL_MR, MrRef, mr_aus_kennung, mr_ref, mr_von, remote_info  # GL3a: Bezug ist Kern, API bleibt hier
 
 class GitLabFehler(Fehler):
     pass
@@ -60,45 +60,6 @@ def alle(host, pfad, max_seiten=50):
     return out
 
 
-URL_MR = re.compile(r"https?://([^/\s]+)/(.+?)/-/merge_requests/(\d+)")
-
-
-class MrRef(NamedTuple):
-    """Ein MR, wie GitLab ihn nennt (für die API). Der Waggon dazu ist sein Quell-Branch (mr_waggon)."""
-    host: Optional[str]  # None = Standardhost von glab
-    projekt: str         # gruppe/projekt
-    iid: int
-
-    @property
-    def id(self):
-        """Kennung „host/gruppe/projekt/42“ (alte Waggon-Kennung, Abkürzung für den Branch)."""
-        return f"{self.host}/{self.projekt}/{self.iid}"
-
-    @property
-    def name(self):
-        return f"{self.projekt}!{self.iid}"
-
-    @property
-    def url(self):
-        """Seite: leitet auf den Branch weiter, fehlen die MR-Daten, bietet sie „MR-Daten holen“ an."""
-        return "/mr/" + self.id
-
-
-def mr_aus_kennung(kennung):
-    """„host/gruppe/projekt/42“ → MrRef, sonst None."""
-    teile = str(kennung).split("/")
-    if len(teile) < 3 or not teile[-1].isdigit() or not re.fullmatch(r"[\w.:-]*", teile[0]) \
-       or any(t in ("", ".", "..") for t in teile[1:-1]):
-        return None
-    return MrRef(teile[0] or None, "/".join(teile[1:-1]), int(teile[-1]))
-
-
-def mr_von(akte):
-    """MR der Schicht einer Akte (Feld „gitlab“), None ohne."""
-    g = akte.get("gitlab") or {}
-    return MrRef(g.get("host"), g["projekt"], int(g["iid"])) if g.get("projekt") and g.get("iid") else None
-
-
 def mr_index():
     """Alle Branches mit MR-Schicht: {(gruppe/projekt klein, iid): (host, Waggon)}."""
     from urllib.parse import unquote
@@ -127,40 +88,6 @@ def _als_mr(kennung):
 
 
 ABKUERZUNGEN.append(_als_mr)
-
-
-def remote_info(ordner):
-    """(host, projektpfad) aus dem origin-Remote eines Klons (host: gitlab_host, wenn gesetzt)."""
-    teile = origin_teile(ordner)
-    if not teile:
-        raise Fehler(f"kein GitLab-Remote „origin“ in {ordner}")
-    return KONF["gitlab_host"] or teile[0], teile[1]
-
-
-def ist_mr_ref(s):
-    return bool(URL_MR.search(s) or re.fullmatch(r"!\d+", s) or re.fullmatch(r"[\w.\-/]+!\d+", s))
-
-
-def mr_ref(s, ordner=None):
-    """MR-URL, '!42' (Projekt aus git-Remote von ordner) oder 'gruppe/projekt!42' → MrRef."""
-    s = str(s).strip()
-    m = URL_MR.search(s)
-    if m:
-        return MrRef(m.group(1), m.group(2), int(m.group(3)))
-    m = re.fullmatch(r"([\w.\-/]+)!(\d+)", s)
-    if m:
-        host = KONF["gitlab_host"]
-        if not host and ordner:
-            try:
-                host = remote_info(ordner)[0]
-            except Fehler:
-                pass
-        return MrRef(host or None, m.group(1), int(m.group(2)))
-    m = re.fullmatch(r"!?(\d+)", s)
-    if m:
-        host, projekt = remote_info(ordner or os.getcwd())
-        return MrRef(host, projekt, int(m.group(1)))
-    raise Fehler(f"kein Merge-Request erkannt: {s}")
 
 
 def mr_vollstaendig(mr):

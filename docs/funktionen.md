@@ -37,7 +37,7 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
 - Eine Akte je Branch: `akte_datei`, `zweig_datei`, `zweig_akten`, `andere_zweig_akten`, `akten_migrieren`
   (vereinigt mit `akten_vereinigen`), neuer MR am selben Branch `akte_archivieren`,
   `projekt_akte_lesen`/`projekt_akte_bearbeiten` (`akte.py`), `zweige_aufraeumen` (`quellen.py`).
-  MR-Identität: `MrRef`, `mr_von`, `mr_index` (`gitlab.py`), `mr_zu` (`review.py`), Metadaten unter `meta`;
+  MR-Identität: `MrRef`, `mr_von`, `mr_ref` (`mr_ref.py`, GL3a: Bezug ohne API), `mr_index` (`gitlab.py`), `mr_zu` (`review.py`), Metadaten unter `meta`;
   `mr_meta_holen` schreibt in die Akte des Quell-Branches, `alte_mr_akte` holt eine alte MR-Akte dazu; alte Felder liest `mr_schicht_vereinheitlichen`
   (`akte.py`). Eine Akte eines anderen Branches: `pfad=` an `akte_lesen`/`akte_bearbeiten`.
 - Branch ohne MR, „MR erstellen“: `mr_quellbranch`, `mr_vorschlag`, `mr_planen`, `mr_erstellen` (`quellen.py`),

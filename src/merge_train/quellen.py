@@ -10,8 +10,9 @@ from .git import (STAND_TEXT, branch_pushen, branch_von, diff_statistik, fehlend
 from .akte import (akte_bearbeiten, akte_lesen, akten_sperre, ausstehend, diskussionen_stand, faeden_archivieren,
                    faeden_zaehlen, in_gitlab, notizen_von_anderen, projekt_akte_bearbeiten, review_kommentare, struktur_laden, zeitpunkt,
                    zweig_ordner)
-from .gitlab import (MR_DETAILS, MR_LISTE, ausgecheckt, eigener_mr, gitlab_klon, liste_waggon, mr_anlegen, mr_index, mr_liste, mr_ref,
-                     mr_uebernehmen, mr_von, mr_waggon, mrs_zum_branch)
+from .gitlab import (MR_DETAILS, MR_LISTE, ausgecheckt, eigener_mr, gitlab_klon, liste_waggon, mr_anlegen, mr_index, mr_liste,
+                     mr_uebernehmen, mr_waggon, mrs_zum_branch)
+from .mr_ref import mr_ref, mr_von
 from .zweig import branch_refs, gemerkte_klone, projekt_von, projekt_waggon, wagen_ort
 from .abhaken import abhaken, haken_weg, teil_abgeben
 from .seite import branch_seite

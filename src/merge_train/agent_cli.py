@@ -9,7 +9,8 @@ from .diff_html import zeilenzahl
 from .akte import (akte_bearbeiten, akte_datei, akte_lesen, andere_zweig_akten, entwuerfe_senden, faden_anhaengen, faden_damals, faden_finden,
                    faden_geaendert, faden_status, faeden_von, kommentar_finden,
     kommentar_status, review_kommentare, struktur_laden)
-from .gitlab import enc, geaenderte_dateien, glab, ist_mr_ref, mr_meta_holen, mr_ref, mr_vollstaendig, mr_von, mr_waggon, remote_info
+from .gitlab import enc, geaenderte_dateien, glab, mr_meta_holen, mr_vollstaendig, mr_waggon
+from .mr_ref import ist_mr_ref, mr_ref, mr_von, remote_info
 from .hinweise import (hinweis_dateien, hinweise_aufloesen, hinweise_lesen, ort_lesen, pfad_norm, see_also_aufloesen,
                        unbelegte_namen)
 from .seite import branch_seite

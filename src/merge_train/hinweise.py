@@ -6,7 +6,7 @@ from .git import fehlt_grund, git, inhalt
 from .zeilen import alt_zeile, bereich_vorwaerts, im_diff
 from .diff_html import zeilenzahl
 from .akte import datei_index
-from .gitlab import mr_ref, mr_von
+from .mr_ref import mr_ref, mr_von
 
 def stand_waehlen(ordner, head, ref, ziel):
     """"ref" eines Verweises → (Commit, Name für die Seite) bzw. (None, Problem). "ziel" = Zielbranch (ziel: sein Ref

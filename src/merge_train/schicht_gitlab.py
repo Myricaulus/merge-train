@@ -6,7 +6,7 @@ import shlex, shutil
 from .einstellungen import KONF
 from .schicht import SCHICHTEN, Schicht
 from .akte import akte_lesen
-from .gitlab import mr_von
+from .mr_ref import mr_von
 from .review import kommentar_aktion, review_daten
 
 

@@ -11,7 +11,8 @@ from . import web as web_dateien  # JS und CSS: beim Bauen lesen, Plugins hänge
 from .web import BAHNHOF_BILD, CSS, ICON, JS_START
 from .diff_html import datei_html, datei_schluessel, spaeter_grund, zeilenzahl
 from .akte import STRUKTUR, akte_bearbeiten, akte_lesen, struktur_lesen
-from .gitlab import eigener_mr, gitlab_klon, mr_von
+from .gitlab import eigener_mr, gitlab_klon
+from .mr_ref import mr_von
 from .zweig import branch_refs, projekt_von
 from .ansichten import ansicht_aufloesen, ansicht_html
 from .frachtbrief import frachtbrief_html, frachtbriefe

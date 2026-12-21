@@ -53,6 +53,7 @@ MODUL_TEILE = {
     "ansichten": ["lokal", "commitcli"],
     "beobachter": ["lokal"], "cli": ["lokal", "gitlab", "commitcli"], "diff_html": ["lokal"], "einstellungen": ["lokal", "gitlab", "plugin"],
     "frachtbrief": ["lokal", "plugin"],
+    "mr_ref": ["lokal", "gitlab", "arbeitsstand", "gemischt", "plugin"],
     "gespraech": ["lokal", "arbeitsstand", "gitlab", "plugin"], "git": ["lokal", "arbeitsstand", "plugin"], "gitlab": ["gitlab", "gemischt", "logspam"],
     "hinweise": ["gitlab"], "instanz": [], "md_diff": [], "plugins": ["plugin"], "prozess": ["lokal"],
     "quellen": ["lokal", "arbeitsstand", "gemischt", "plugin", "logspam"], "review": ["gitlab", "plugin"],

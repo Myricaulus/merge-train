@@ -10,7 +10,8 @@ from .web import CSS, FAVICON, ICON, bild
 from .akte import akte_lesen
 from .abhaken import abhaken
 from .beobachter import neue_zeilen, seite_veraltet
-from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
+from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_vollstaendig, mr_waggon
+from .mr_ref import mr_aus_kennung, mr_ref
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, rest_daten, seiten_teile, startseite
 from .quellen import (BRANCH, LOKAL, QUELLEN, ZUG_FORTSCHRITT, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,

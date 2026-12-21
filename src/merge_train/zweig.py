@@ -6,7 +6,8 @@ from .waggon import ABKUERZUNGEN, Fehler, Waggon, von_bis
 from .git import (arbeitsstand, branch_von, diff_basis, finde_repos, git, git_oder_fehler, hat_branch, haupt_klon,
                   kurzpfad, projekt_wurzel, ref_sha, repo_kennung, repo_klone)
 from .akte import akte_lesen, struktur_laden
-from .gitlab import ausgecheckt, eigener_mr, mr_von
+from .gitlab import ausgecheckt, eigener_mr
+from .mr_ref import mr_von
 
 
 def projekt_waggon(wurzel):

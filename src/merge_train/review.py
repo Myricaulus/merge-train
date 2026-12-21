@@ -10,7 +10,8 @@ from .akte import (akte_bearbeiten, akte_datei, akte_lesen, aktion_ausfuehren, a
     diskussion_stand, hinweis_stand, in_gitlab, kommentar_stand,
     diskussionen_stand, eintrag_entfernen, kommentar_anhaengen, notizen_von_anderen,
     kommentar_finden, kommentar_status, review_kommentare, struktur_laden)
-from .gitlab import GitLabFehler, alle, ausgecheckt, glab, ich, mr_meta_holen, mr_pfad, mr_von
+from .gitlab import GitLabFehler, alle, ausgecheckt, glab, ich, mr_meta_holen, mr_pfad
+from .mr_ref import mr_von
 from .hinweise import hinweis_dateien, hinweise_aufloesen, pfad_norm
 from .ansichten import ansicht_lesen
 from .seite import ansicht_struktur, branch_seite, struktur_der_seite
