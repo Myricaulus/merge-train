@@ -1,6 +1,6 @@
 """Die Quellen der Waggons – Branches (in den Klonen, mit GitLab als Schicht: docs/branch-waggon.md) und die der Plugins
 (plugins/) – und was sie können."""
-import hashlib, json, os, re, subprocess
+import hashlib, json, os, re, shutil, shlex, subprocess
 from datetime import datetime
 from .einstellungen import ARBEITSSTAND, KONF, RUNDE, SPERRE, dateiname, jetzt, melden, projektname
 from .waggon import BRANCH_ART, Fehler, Ungueltig, Waggon, branch_zerlegen, remote_zerlegen, ticket_felder, fertig_moeglich, von_bis, zweige_gewaehlt, zweige_standard
@@ -738,15 +738,23 @@ def mr_erstellen(projekt, ziel, titel, beschreibung, entwurf=False):
 class Schalter:
     """Eine Quelle, die nur an- und abschaltet (Einstellung lokal bzw. gitlab): Routen der Projekt-Ordner und des
     Güterbahnhofs. GitLab bringt dazu Titel und Logo der Schicht mit („wer“ = extern in den Listen)."""
-    def __init__(self, name, titel, logo=None):
+    def __init__(self, name, titel, logo=None, befehl=None):
+        """befehl: Schlüssel einer Einstellung, deren Befehl vorhanden sein muss – ohne ihn ist jeder Abruf ein
+        Fehlschlag, und ein Takt, der ihn wiederholt, würde das Log zufüllen (derselbe Fehler, jeder Takt)."""
         self.name, self.titel, self.logo = name, titel, logo
+        self.befehl = befehl
 
     def an(self):
-        return bool(KONF[self.name])
+        if not KONF[self.name]:
+            return False
+        if not self.befehl:
+            return True
+        argv = shlex.split(str(KONF.get(self.befehl, "")))
+        return bool(argv) and shutil.which(argv[0]) is not None
 
 
 BRANCH = Branch()
-LOKAL, GITLAB = Schalter("lokal", "lokal"), Schalter("gitlab", "GitLab", "gitlab.svg")
+LOKAL, GITLAB = Schalter("lokal", "lokal"), Schalter("gitlab", "GitLab", "gitlab.svg", befehl="glab")
 
 
 QUELLEN = [BRANCH]  # dazu die Quellen der geladenen Plugins (plugins.laden)

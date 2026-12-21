@@ -2041,5 +2041,36 @@ class MrListeFehlerTest(unittest.TestCase):
             server._MR_FEHLER[0] = None
 
 
+class SchalterTest(unittest.TestCase):
+    """Der GitLab-Schalter braucht seinen Befehl (glab): ohne ihn ist jeder Abruf ein Fehlschlag – der Takt der
+    MR-Liste würde jeden Lauf denselben Fehler ins Log schreiben. LOKAL braucht keinen Befehl."""
+
+    def test_gitlab_an_nur_mit_glab(self):
+        from merge_train.einstellungen import KONF
+        from merge_train.quellen import GITLAB, LOKAL
+        pfad = os.environ.get("PATH", "")
+        mit = tempfile.mkdtemp(prefix="schalter-")
+        ohne = tempfile.mkdtemp(prefix="schalter-ohne-")  # leer: kein glab darin
+        alt_glab, alt_lokal = KONF["gitlab"], KONF["lokal"]
+        try:
+            KONF["gitlab"] = True
+            os.environ["PATH"] = ohne
+            self.assertFalse(GITLAB.an())  # Einstellung an, Befehl fehlt
+            open(f"{mit}/glab", "w").write("#!/bin/sh\n")
+            os.chmod(f"{mit}/glab", 0o755)
+            os.environ["PATH"] = mit
+            self.assertTrue(GITLAB.an())  # Befehl da
+            KONF["gitlab"] = False
+            self.assertFalse(GITLAB.an())  # Einstellung aus reicht, auch mit Befehl
+            KONF["lokal"] = True
+            os.environ["PATH"] = ohne
+            self.assertTrue(LOKAL.an())  # ohne befehl: nur die Einstellung zählt
+        finally:
+            os.environ["PATH"] = pfad
+            KONF["gitlab"], KONF["lokal"] = alt_glab, alt_lokal
+            shutil.rmtree(mit)
+            shutil.rmtree(ohne)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
