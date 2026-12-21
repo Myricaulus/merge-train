@@ -287,6 +287,14 @@ Abgleich des Klons mit dem GitLab-Stand.
   `tokenize`, JS per einfachem Tokenizer; Namen und Literale normalisiert, Importzeilen zählen nicht,
   Fenster à `--min` Token). `--diff REV` filtert auf Paare mit Commit-Zeilen, `--funktionen` ordnet Paaren
   die Bausteine aus dem Abschnitt „Querschnitt" zu. Einzeltests: `DublettenTest`.
+- Log-Spam (LS1): `werkzeug/log_pruefen.py` prüft ein Server-Log – kein Traceback, keine Zeile öfter als
+  `MAX_WIEDERHOLUNGEN`-mal (normalisiert: Zeitstempel, Hosts, shas, Pfade, Zahlen ersetzt), grobe
+  Obergrenze `OBERGRENZE_ZEILEN`; `erwartet` (Regex-Muster) lässt Erwartetes durch. Jeder Server-Start
+  schreibt sein Log mit: `server_starten`/`server_stop` in `tests/test_gitlab.py` (Datei unter `logs/`,
+  Prüfung am Ende jedes Teils), je Fall `server.log` in `tests/test_ui.py`. Teil `logspam` stellt
+  Dauerfehler (glab fehlt, glab liefert Fehler, keine Plugins, herdr nicht erreichbar, Client bricht ab)
+  mit kurzem Takt (`MT_TAKT_SEKUNDEN` in `server.py`) her und prüft, dass jeder Fehler höchstens einmal
+  im Log steht. Einzeltests: `LogPruefenTest`.
 - Hänger: `Pipe.FRIST` (CDP-Aufruf ohne Antwort, `perf/cdp_messung.py`) und `TEIL_FRIST` je UI-Teil (`MT_UI_FRIST`)
   werden ein ✗ mit Stack; `tests/test_ui.py` meldet „▶ fall:teil“ vor und „✓ fall:teil (n s)“ nach jedem Teil und
   schreibt die Dauern nach `.git/merge-train-ui-dauer`, `./testen --liste` zeigt sie.

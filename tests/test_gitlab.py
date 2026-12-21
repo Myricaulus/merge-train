@@ -2,7 +2,7 @@
 """Ende-zu-Ende-Test des GitLab-Modus mit tests/fake-glab (kein echtes GitLab nötig).
 
 Aufruf:  python3 tests/test_gitlab.py [teil …] [--behalten]     (Teile: gitlab lokal horchen arbeitsstand commitcli
-         gemischt plugin; ohne = alle)
+         gemischt plugin logspam; ohne = alle)
 Legt alles in einem Temp-Ordner an (eigene XDG-Ordner, freie Ports, Ersatz für todo und notify-send), baut merge-train
 dorthin (oder nimmt MERGE_TRAIN_SKRIPT) und startet eigene Server. Welche Teile bei welcher Änderung laufen: ./testen.
 """
@@ -11,9 +11,11 @@ import glob, json, os, shutil, socket, subprocess, sys, tempfile, threading, tim
 HIER = os.path.dirname(os.path.abspath(__file__))
 for _v in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):  # aus einem datierten Commit: Test-Commits sonst in der Zukunft
     os.environ.pop(_v, None)
+sys.path.insert(0, os.path.join(HIER, "..", "werkzeug"))
+from log_pruefen import log_pruefen  # noqa: E402  (LS1: Checker für die Server-Logs – je Teil am Ende)
 # Teil → Teile, die er voraussetzt (gemischt braucht das Projekt aus lokal und den MR aus gitlab)
 TEILE = {"gitlab": [], "lokal": [], "horchen": ["lokal"], "arbeitsstand": [], "commitcli": [], "gemischt": ["gitlab", "lokal"],
-         "plugin": []}
+         "plugin": [], "logspam": []}
 AUSWAHL = set(TEILE)
 def freier_port():
     """Freier Port vom System: feste Ports stoßen mit liegengebliebenen Servern (andere Sessions, abgebrochene Läufe)."""
@@ -97,6 +99,46 @@ def drafts():
         return json.load(open(f"{T}/glab/drafts.json"))
     except FileNotFoundError:
         return []
+
+def server_starten(env, port, skript=None, name="server"):
+    """Den Server starten (Standard: der Bau dieses Repos), seine Ausgabe nach logs/<name>.log schreiben und warten,
+    bis er antwortet. Rückgabe (Prozess, Log-Datei). Am Ende des Teils: server_stop – beendet und prüft das Log."""
+    os.makedirs(f"{T}/logs", exist_ok=True)
+    log = open(os.path.join(f"{T}/logs", name + ".log"), "w", encoding="utf-8")
+    srv = subprocess.Popen([sys.executable, skript or SKRIPT, "--server"], env=env, stdout=log, stderr=log)
+    for _ in range(50):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=1); break
+        except OSError:
+            time.sleep(0.1)
+    return srv, log
+
+def server_stop(srv, log, teil):
+    """Den Server beenden, sein Log prüfen (log_pruefen: kein Traceback, keine Zeile öfter als zweimal) und den
+    Text zurückgeben."""
+    srv.terminate(); srv.wait()
+    log.flush()
+    text = open(log.name, encoding="utf-8", errors="replace").read()
+    log.close()
+    funde = log_pruefen(text)
+    pruefe(not funde, f"{teil}: Server-Log ohne Spam" + ("" if not funde else " – " + "; ".join(funde)))
+    return text
+
+def pollen(port, dauer, pfade=("/api/hud?sichtbar=1",)):
+    """Fragt dauer Sekunden lang die Pfade, wie eine offene Seite (der Browser fragt alle 4 s api/hud)."""
+    ende = time.time() + dauer
+    while time.time() < ende:
+        for p in pfade:
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}{p}", timeout=5).read()
+            except OSError:
+                pass
+        time.sleep(0.5)
+
+def abbruch(port, anfrage):
+    """Eine Anfrage senden und den Socket sofort schließen, ohne die Antwort abzulesen (Webview wechselte, Seite lud neu)."""
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        s.sendall(anfrage)
 
 FAKE_TODO = """#!/bin/sh
 # Ersatz für todo: protokolliert, legt bei „neu“ den Eintrag t1 an, „erledigt“ nimmt ihn weg
@@ -216,13 +258,8 @@ def commitcli_test():
     konf = f"{T}/config/merge-train/commitcli.toml"
     open(konf, "w").write(f'lokal = true\ngitlab = false\nprojekte = "{T}/Commit"\nport = {port}\nbrowser = "true"\n')
     env = dict(ENV, MERGE_TRAIN_CONFIG=konf, XDG_CACHE_HOME=f"{T}/cache-commitcli")
-    srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=env)
+    srv, log = server_starten(env, port, name="commitcli")
     try:
-        for _ in range(50):
-            try:
-                urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=1); break
-            except OSError:
-                time.sleep(0.1)
         cli = lambda *a: subprocess.run([sys.executable, SKRIPT, *a], cwd=proj, env=env, capture_output=True, text=True)
         r = cli("--commit", "--nur-datei", proj)
         pruefe(r.returncode == 0 and r.stdout.strip() == f"http://127.0.0.1:{port}/b/klon@claude?commit={c2}",
@@ -239,7 +276,7 @@ def commitcli_test():
         r = cli("--commit", "--nur-datei", f"{T}/Commit/ohne-git")
         pruefe(r.returncode == 1 and r.stderr.startswith("merge-train:"), f"commitcli: Ordner ohne Git → Exit 1 – {r.stderr.strip()!r}")
     finally:
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "commitcli")
 
 
 def lokal_test():
@@ -271,13 +308,8 @@ def lokal_test():
     g25("commit", "-qam", "alle geändert")
     env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/lokal.toml", XDG_CACHE_HOME=f"{T}/cache-lokal")
     open(env["MERGE_TRAIN_CONFIG"], "w").write(f'lokal = true\ngitlab = false\nprojekte = "{T}/Projects"\nport = {PORT_LOKAL}\nbrowser = "true"\n')
-    srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=env)
+    srv, log = server_starten(env, PORT_LOKAL, name="lokal")
     try:
-        for _ in range(50):
-            try:
-                urllib.request.urlopen(f"http://127.0.0.1:{PORT_LOKAL}/ping", timeout=1); break
-            except OSError:
-                time.sleep(0.1)
         hol = lambda p: urllib.request.urlopen(f"http://127.0.0.1:{PORT_LOKAL}{p}", timeout=60).read().decode()
         seite = hol("/proj.html")
         k = open(f"{T}/cache-lokal/merge-train/schluessel").read().strip()
@@ -312,7 +344,7 @@ def lokal_test():
             horchen_seite_zu_test(proj, env, k, hol)
             horchen_abmelden_test(proj, env, k, hol)
     finally:
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "lokal")
         shutil.rmtree(p25, ignore_errors=True)  # eigenes Projekt wieder weg: gemischt scannt dasselbe {T}/Projects
 
 def gespraech_test(proj, env, k, hol, g):
@@ -514,7 +546,7 @@ def gemischt_test(mr):
     open(env["MERGE_TRAIN_CONFIG"], "w").write(
         f'lokal = true\ngitlab = true\nglab = "{sys.executable} {HIER}/fake-glab"\nprojekte = "{T}/Projects"\n'
         f'port = {PORT_GEMISCHT}\nbrowser = "true"\n')
-    srv = gemischt_server(env)
+    srv, log = gemischt_server(env)
     try:
         hol = lambda p: urllib.request.urlopen(f"http://127.0.0.1:{PORT_GEMISCHT}{p}", timeout=60).read().decode()
         # neuer lokaler Stand, damit der lokale Waggon wieder offen ist
@@ -542,28 +574,22 @@ def gemischt_test(mr):
         pruefe(r.returncode == 0 and "Review MR gruppe/demo!1" in r.stdout and f"thread -p {BR1}" in r.stdout
                and "Erwartet:" not in r.stdout, "status im Klon auf dem Quell-Branch eines fremden MR: Review statt Entwicklung")
     finally:
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "gemischt")
     fremd_test(mr, env2, hol)
     eigen_test(mr, env2, hol)
     mr_erstellen_test(env2, hol)
     branch_akte_test(env2)
 
 
-def gemischt_server(env):
+def gemischt_server(env, name="gemischt"):
     """Eigener Server auf PORT_GEMISCHT (die Einstellung liest er nur beim Start), wartet, bis er antwortet."""
-    srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=env)
-    for _ in range(50):
-        try:
-            urllib.request.urlopen(f"http://127.0.0.1:{PORT_GEMISCHT}/ping", timeout=1); break
-        except OSError:
-            time.sleep(0.1)
-    return srv
+    return server_starten(env, PORT_GEMISCHT, name=name)
 
 
 def mr_erstellen_test(env2, hol):
     """Branch ohne MR (docs/ein-waggon.md, Schritt 2): Knopf „MR erstellen“ auf der lokalen Seite, Vorschlag für die
     Rückfrage, pushen und anlegen, danach ein Waggon mit dem MR; ein zweites Mal wird der vorhandene übernommen."""
-    srv = gemischt_server(env2)
+    srv, log = gemischt_server(env2, "mrerstellen")
     k = open(f"{T}/cache/merge-train/schluessel").read().strip()
     origin = f"{T}/origin.git"
     g = lambda *a: sh("git", "-C", REPO, *a)
@@ -608,7 +634,7 @@ def mr_erstellen_test(env2, hol):
         pruefe(r.get("ok") and "gibt es schon" in r.get("text", "") and r.get("url") == "/b/" + BR2,
                "MR erstellen: vorhandener MR wird übernommen statt doppelt angelegt" + ("" if r.get("ok") else f" – {r}"))
     finally:
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "mrerstellen")
         g("checkout", "-q", "feature"); g("branch", "-qD", "zweiter")
         g("config", "--unset", "remote.origin.pushurl")
         for ref in ("refs/remotes/origin/main", "refs/remotes/origin/zweiter"):
@@ -696,7 +722,7 @@ print(m["faden_anlegen"]([m["Waggon"].aus_id("projekt:repo")], "Alt lokal", "App
 def fremd_test(mr, env2, hol):
     """Fremder MR, Quell-Branch ausgecheckt (docs/ein-waggon.md, Schritt 3): ein Waggon (kein lokaler „repo“), Seite auf
     dem Commit-Stand; nicht ausgecheckt sagt api/stand „nur lesen“ samt Grund, „auschecken“ holt ihn (nur sauber)."""
-    srv = gemischt_server(env2)
+    srv, log = gemischt_server(env2, "fremd")
     k = open(f"{T}/cache/merge-train/schluessel").read().strip()
     g = lambda *a: sh("git", "-C", REPO, *a)
     hinweis = lambda: json.loads(hol(f"/api/stand?mr={urllib.parse.quote(mr)}&k={k}")).get("auschecken")
@@ -727,14 +753,14 @@ def fremd_test(mr, env2, hol):
                "auschecken: sauber → ausgecheckt, Hinweis weg")
     finally:
         g("checkout", "-q", "--", "seite.html"); g("checkout", "-q", "feature")
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "fremd")
 
 
 def eigen_test(mr, env2, hol):
     """Eigener MR, Quell-Branch ausgecheckt = ein Waggon (docs/ein-waggon.md, Schritt 1): Zug ohne lokalen Waggon, Seite
     im Arbeitsstand, Fäden ziehen um und gehen an den MR, Diskussion an lokal geänderter Zeile bleibt markiert stehen,
     „passt hier“, GitLab-Kommentar nur an Zeilen wie in GitLab."""
-    srv = gemischt_server(env2)  # REPO ist auch lokales Projekt (Arbeitsstand)
+    srv, log = gemischt_server(env2, "eigen")  # REPO ist auch lokales Projekt (Arbeitsstand)
     liste_pfad = f"{T}/cache/merge-train/mrliste.json"
     liste_alt = open(liste_pfad).read()
     k = open(f"{T}/cache/merge-train/schluessel").read().strip()
@@ -808,7 +834,7 @@ def eigen_test(mr, env2, hol):
     finally:
         sh("git", "-C", REPO, "checkout", "-q", "--", "App.cs")
         open(liste_pfad, "w").write(liste_alt)
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "eigen")
 
 def mr_gespraech_test(mr, k, basis, struktur):
     """Fragen an einen Agenten zum MR: eigene Datei, nie im Review, agent feedback/antworten/horchen mit MR-Kennung."""
@@ -1020,13 +1046,8 @@ def gitlab_test():
                    {"finding": "#5", "path": "Neu.cs", "needle": "Bar(", "text": "#5 Also here"},
                    {"finding": "#6", "path": "App.cs", "needle": "=// Zeile 9", "text": "#6 Context line"},
                ]}, open(hw, "w"))
-    srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=ENV)
+    srv, log = server_starten(ENV, PORT, name="gitlab")
     try:
-        for _ in range(50):
-            try:
-                get("/ping"); break
-            except OSError:
-                time.sleep(0.1)
         # Agent-CLI
         r = sh(sys.executable, SKRIPT, "agent", "pruefen", hw, check=False)
         print(r.stdout, r.stderr)
@@ -1181,9 +1202,9 @@ def gitlab_test():
                "Entwurf schon in GitLab, aber nicht gemerkt: übernommen statt doppelt angelegt")
         # Log der Anfragen an die Quellen
         logs = glob.glob(f"{T}/cache/merge-train/aussen-*.log")
-        log = open(logs[0], encoding="utf-8").read() if logs else ""
-        pruefe(len(logs) == 1 and " gitlab " in log and "POST /api/abschliessen" in log and "draft_notes" in log
-               and " git " in log and "git cat-file --batch" in log, "Log: GitLab- und git-Anfragen mit Anlass")
+        quellen_log = open(logs[0], encoding="utf-8").read() if logs else ""
+        pruefe(len(logs) == 1 and " gitlab " in quellen_log and "POST /api/abschliessen" in quellen_log and "draft_notes" in quellen_log
+               and " git " in quellen_log and "git cat-file --batch" in quellen_log, "Log: GitLab- und git-Anfragen mit Anlass")
         alt = f"{T}/cache/merge-train/aussen-2000-01-01.log"
         open(alt, "w").write("alt\n")
         open(f"{T}/cache/merge-train/aussen-2999-01-01.log", "w").write("")  # Zukunft bleibt
@@ -1335,13 +1356,8 @@ def gitlab_test():
                "fälschlich als veröffentlicht markiert: MR-Daten macht ihn wieder lokal, echter bleibt sent")
         # Fallback: GitLab lehnt Position ab → allgemeiner Kommentar mit Link
         os.environ["FAKE_GLAB_FEHLER_POSITION"] = "1"
-        srv.terminate(); srv.wait()
-        srv = subprocess.Popen([sys.executable, SKRIPT, "--server"], env=dict(ENV, FAKE_GLAB_FEHLER_POSITION="1"))
-        for _ in range(50):
-            try:
-                get("/ping"); break
-            except OSError:
-                time.sleep(0.1)
+        server_stop(srv, log, "gitlab")
+        srv, log = server_starten(dict(ENV, FAKE_GLAB_FEHLER_POSITION="1"), PORT, name="gitlab-fehler")
         post("/api/kommentar", dict(basis, aktion="neu", hinweis=hs["#4"]["key"]))
         r = post("/api/abschliessen", basis)
         neu = [x for x in drafts() if "#4" in x["note"]]
@@ -1508,7 +1524,7 @@ def gitlab_test():
         r = sh(sys.executable, SKRIPT, "agent", "pruefen", alt, "--mr", "https://gitlab.example.com/gruppe/demo/-/merge_requests/1", check=False)
         pruefe(r.returncode == 0 and "#9" in r.stdout and "Neu.cs:2" in r.stdout, "Altformat und --mr")
     finally:
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "gitlab")
 
 def plugin_test():
     """Vertrag der Plugin-Schnittstelle (docs/plugin-schnittstelle.md) mit tests/plugin_beispiel/, als plugins/beispiel/
@@ -1539,13 +1555,8 @@ def plugin_test():
     open(env["MERGE_TRAIN_CONFIG"], "w").write(
         f'lokal = false\ngitlab = false\nplugins = ["beispiel", "kaputt", "fehlt"]\nport = {port}\nbrowser = "true"\n'
         f'[beispiel]\ndatei = "{liste}"\n')
-    srv = subprocess.Popen([sys.executable, src, "--server"], env=env)
+    srv, log = server_starten(env, port, skript=src, name="plugin")
     try:
-        for _ in range(50):
-            try:
-                urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=1); break
-            except OSError:
-                time.sleep(0.1)
         def hol(p):
             try:
                 return urllib.request.urlopen(f"http://127.0.0.1:{port}{p}", timeout=60).read().decode()
@@ -1627,7 +1638,76 @@ def plugin_test():
         f1 = next((x for x in rv["faeden"] if x["id"] == fid), {})
         pruefe(f1.get("b") == 16, f"Plugin: neuer Stand, der Faden wandert mit (Zeile {f1.get('b')}, {f1.get('unter')})")
     finally:
-        srv.terminate(); srv.wait()
+        server_stop(srv, log, "plugin")
+
+
+def logspam_test():
+    """LS1: Unter Dauerfehlern füllt der Server-Log sich nicht zu: jeder Fehler höchstens einmal (bzw. wieder
+    nach einem Erfolg), abgebrochene Verbindungen ergeben kein Traceback. Kurzer Takt (MT_TAKT_SEKUNDEN), eine
+    Seite fragt api/hud (wie der Browser alle 4 s). Lagen: glab fehlt, glab liefert Fehler, keine Plugins,
+    herdr nicht erreichbar, Client bricht ab. Gegenprobe: die Bremse aus 7571ff4 entfernen macht Lage 2 rot."""
+    # GitLab an, glab fehlt im PATH: an() ist falsch, der Takt überspringt still – das Log bleibt sauber
+    port = freier_port()
+    env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/logspam-glab-fehlt.toml",
+               XDG_CACHE_HOME=f"{T}/cache-logspam-glab-fehlt", MT_TAKT_SEKUNDEN="1")
+    open(env["MERGE_TRAIN_CONFIG"], "w").write(f'lokal = false\ngitlab = true\nglab = "glab"\nport = {port}\n')
+    srv, log = server_starten(env, port, name="logspam-glab-fehlt")
+    pollen(port, 3)
+    server_stop(srv, log, "logspam: glab fehlt im PATH")
+    # glab da, liefert Fehler: jeder Takt derselbe Fehler – die Bremse loggt ihn einmal, nicht jeden Takt
+    port = freier_port()
+    env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/logspam-fehler.toml",
+               XDG_CACHE_HOME=f"{T}/cache-logspam-fehler", MT_TAKT_SEKUNDEN="1",
+               FAKE_GLAB_FEHLER='glab: 500 Internal Server Error {"error": "Probe LS1"}')
+    open(env["MERGE_TRAIN_CONFIG"], "w").write(
+        f'lokal = false\ngitlab = true\nglab = "{sys.executable} {HIER}/fake-glab"\nport = {port}\n')
+    srv, log = server_starten(env, port, name="logspam-glab-fehler")
+    pollen(port, 4)
+    text = server_stop(srv, log, "logspam: glab liefert Fehler")
+    anzahl = text.count("MR-Liste nicht geholt")
+    pruefe(anzahl == 1, f"logspam: glab liefert Fehler – Fehler einmal geloggt (Bremse), nicht jeder Takt – {anzahl}×")
+    # keine Plugins: nichts geladen, Seiten bauen – das Log bleibt ganz sauber (ab GL3d: GitLab-Plugin nicht
+    # geladen, alte Schlüssel in der Konfig – dann kommt die Lage „glab fehlt“ dazu, schon abgedeckt unten)
+    proj = f"{T}/logspam/proj"
+    os.makedirs(proj)
+    g = lambda *a: sh("git", "-C", proj, *a).stdout.strip()
+    g("init", "-q", "-b", "main"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    open(f"{proj}/a.py", "w").write("a = 1\n")
+    g("add", "-A"); g("commit", "-qm", "Start")
+    port = freier_port()
+    env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/logspam-ohne.toml",
+               XDG_CACHE_HOME=f"{T}/cache-logspam-ohne", MT_TAKT_SEKUNDEN="1")
+    open(env["MERGE_TRAIN_CONFIG"], "w").write(
+        f'lokal = true\ngitlab = false\nplugins = []\nprojekte = "{proj}"\nport = {port}\n')
+    srv, log = server_starten(env, port, name="logspam-ohne-plugins")
+    pollen(port, 3, pfade=("/", "/api/hud?sichtbar=1"))
+    server_stop(srv, log, "logspam: keine Plugins")
+    # Plugin mit Poll (herdr) nicht erreichbar: hc gibt es, scheitert – der Fehler geht in die Seite, nicht ins Log
+    src = f"{T}/logspam/src"
+    shutil.copytree(os.path.join(HIER, "..", "src"), src, ignore=shutil.ignore_patterns("__pycache__"))
+    os.makedirs(f"{T}/logspam/bin")
+    hc = f"{T}/logspam/bin/hc"
+    open(hc, "w").write('#!/bin/sh\necho "hc: keine herdr-App" >&2\nexit 1\n'); os.chmod(hc, 0o755)
+    port = freier_port()
+    env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/logspam-herdr.toml",
+               XDG_CACHE_HOME=f"{T}/cache-logspam-herdr", MT_TAKT_SEKUNDEN="1",
+               PATH=f"{T}/logspam/bin:" + ENV["PATH"])
+    open(env["MERGE_TRAIN_CONFIG"], "w").write(f'lokal = false\ngitlab = false\nplugins = ["herdr"]\nport = {port}\n')
+    srv, log = server_starten(env, port, skript=src, name="logspam-herdr")
+    pollen(port, 3, pfade=("/herdr", "/api/herdr/wagen", "/api/hud?sichtbar=1"))
+    server_stop(srv, log, "logspam: herdr nicht erreichbar")
+    # Client bricht Verbindungen ab: Anfrage senden, Socket schließen – kein Traceback (BrokenPipe bleibt still)
+    port = freier_port()
+    env = dict(ENV, MERGE_TRAIN_CONFIG=f"{T}/config/merge-train/logspam-abbruch.toml",
+               XDG_CACHE_HOME=f"{T}/cache-logspam-abbruch", MT_TAKT_SEKUNDEN="1")
+    open(env["MERGE_TRAIN_CONFIG"], "w").write(f'lokal = false\ngitlab = false\nport = {port}\n')
+    srv, log = server_starten(env, port, name="logspam-abbruch")
+    for _ in range(3):
+        abbruch(port, b"GET /api/hud?sichtbar=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+        abbruch(port, b"POST /api/kommentar HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://127.0.0.1\r\n"
+                   b"Content-Type: application/json\r\nContent-Length: 60\r\n\r\n{\"aktion\": \"neu\", \"text\": \"x")
+    pollen(port, 1)
+    server_stop(srv, log, "logspam: Client bricht ab")
 
 
 def main():
@@ -1658,6 +1738,8 @@ def main():
             gemischt_test("gitlab.example.com/gruppe/demo/1")
         if "plugin" in teile:
             plugin_test()
+        if "logspam" in teile:
+            logspam_test()
         print("Teile:", " ".join(t for t in TEILE if t in teile))
     finally:
         if "--behalten" in sys.argv:

@@ -42,6 +42,7 @@ from merge_train import review
 from merge_train import frachtbrief
 import app_pruefen, tot_finden, dubletten  # noqa: E402  (QR8/QR9: Prüf-Skripte, laufen gegen einen Temp-Baum)
 import seiten_vergleich  # noqa: E402  (QR11: StandBauenTest – einen Ordner als Stand bauen)
+import log_pruefen  # noqa: E402  (LS1: Checker für die Server-Logs der Tests)
 
 
 def git(*a):
@@ -2078,6 +2079,40 @@ class MrListeFehlerTest(unittest.TestCase):
             self.assertEqual(len(fout.getvalue().strip().splitlines()), 2)  # der erste und der andere, nicht der gleiche
         finally:
             server._MR_FEHLER[0] = None
+
+
+class LogPruefenTest(unittest.TestCase):
+    """LS1: der Checker für die Server-Logs der Tests (werkzeug/log_pruefen.py): erkennt Wiederholung trotz
+    unterschiedlicher Zeitstempel, erkennt Tracebacks, lässt Erwartetes durch."""
+
+    def test_wiederholung_trotz_unterschiedlicher_zeitstempel(self):
+        zeile = "merge-train: MR-Liste nicht geholt: glab nicht gefunden (glab)"
+        zwei = f"12:00:01 {zeile}\n12:00:31 {zeile}\n"
+        self.assertEqual(log_pruefen.log_pruefen(zwei), [])  # höchstens zweimal ist erlaubt
+        funde = log_pruefen.log_pruefen(zwei + f"12:01:01 {zeile}\n")
+        self.assertEqual(len(funde), 1)
+        self.assertIn("3× dieselbe Zeile", funde[0])
+
+    def test_traceback(self):
+        text = 'Traceback (most recent call last):\n  File "x.py", line 1, in y\nBrokenPipeError: kaputt\n'
+        funde = log_pruefen.log_pruefen(text)
+        self.assertEqual(len(funde), 1)
+        self.assertIn("Traceback", funde[0])
+        self.assertEqual(log_pruefen.log_pruefen(text, erwartet=(r"Traceback",)), [])  # ausdrücklich erwartet
+
+    def test_erwartetes_geht_durch(self):
+        text = "\n".join(f"13:{i:02}:00 merge-train: horcht" for i in (0, 30, 61))
+        self.assertTrue(log_pruefen.log_pruefen(text))  # dreimal dieselbe Zeile
+        self.assertEqual(log_pruefen.log_pruefen(text, erwartet=(r"horcht",)), [])
+
+    def test_obergrenze(self):
+        alt = log_pruefen.OBERGRENZE_ZEILEN
+        try:
+            log_pruefen.OBERGRENZE_ZEILEN = 3
+            self.assertTrue(log_pruefen.log_pruefen("erste\nzweite\ndritte\ndritte\n"))  # 4 Zeilen > 3
+            self.assertEqual(log_pruefen.log_pruefen("erste\nzweite\ndritte\n"), [])
+        finally:
+            log_pruefen.OBERGRENZE_ZEILEN = alt
 
 
 class SchalterTest(unittest.TestCase):

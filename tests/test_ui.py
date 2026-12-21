@@ -24,6 +24,7 @@ import urllib.request
 HIER = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path[:0] = [os.path.join(HIER, "werkzeug"), os.path.join(HIER, "perf")]
 from cdp_messung import Pipe  # noqa: E402
+from log_pruefen import log_pruefen  # noqa: E402  (LS1: Server-Log je Fall prüfen)
 from seiten_vergleich import Server, bauen, git, test_repo  # noqa: E402
 
 
@@ -1636,6 +1637,10 @@ def main():
         finally:
             signal.alarm(0)
             b.zu(); f.srv.zu()
+            funde = log_pruefen(open(os.path.join(f.srv.ordner, "server.log"), encoding="utf-8", errors="replace").read())
+            if funde:  # LS1: kein Traceback, keine Zeile öfter als zweimal – auch der Server-Log muss sauber sein
+                gescheitert += 1
+                print(f"✗ {fall}: Server-Log: " + "; ".join(funde), flush=True)
     dauern_eintragen(dauern)
     if gescheitert:
         print(f"Server-Log und Daten: {t}")

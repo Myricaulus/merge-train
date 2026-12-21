@@ -8,6 +8,7 @@ jeder Aufruf wird in $FAKE_GLAB_STATE/aufrufe.log protokolliert.
 
 Umgebung: FAKE_GLAB_REPO (Pfad), FAKE_GLAB_STATE (Ordner), FAKE_GLAB_PROJEKT (Standard: gruppe/demo),
 FAKE_GLAB_FEHLER_POSITION=1 → Draft-Notes mit Position werden abgelehnt (wie bei ungültiger Zeile).
+FAKE_GLAB_FEHLER=<text> → jeder Aufruf scheitert mit <text> (Exit 1, stderr) – Dauerfehler für Log-Tests (LS1).
 Urteile (approve, GraphQL mergeRequestRequestChanges) landen in $FAKE_GLAB_STATE/urteile.json; approve_eof.json = n:
 die nächsten n approve brechen mit EOF ab.
 FAKE_GLAB_ZU_GROSS=a.cs,b.cs → für diese Dateien kein Diff („collapsed“, wie GitLab bei großen MRs).
@@ -69,6 +70,9 @@ def main():
     os.makedirs(STATE, exist_ok=True)
     with open(os.path.join(STATE, "aufrufe.log"), "a") as f:
         f.write(f"{methode} {host} {pfad} {eingabe or ''}\n")
+    meldung = os.environ.get("FAKE_GLAB_FEHLER")
+    if meldung:
+        raise SystemExit(meldung)  # Dauerfehler für Log-Tests (LS1): jeder Aufruf scheitert mit derselben Meldung
     weg, _, abfrage = pfad.partition("?")
     q = {k: v[0] for k, v in urllib.parse.parse_qs(abfrage).items()}
     seite = int(q.get("page", 1))

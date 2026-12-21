@@ -710,12 +710,16 @@ def mr_fehler_zeigen(e):
     return True
 
 
+TAKT_SEKUNDEN = float(os.environ.get("MT_TAKT_SEKUNDEN") or 30)  # Abstand der Takte; Tests verkürzen ihn
+# (Umgebung MT_TAKT_SEKUNDEN, Teil logspam), sonst bleibt er 30 s
+
+
 def mr_liste_takt():
     """Thread des Servers: die MR-Liste (nur die Liste) von selbst holen, wenn sie älter als mr_liste_minuten ist und eben
     eine Seite gefragt hat. Neue MRs kommen als Wagen ohne MR-Daten („● neu“) in den Zug, ihre Details holt erst das
     Öffnen oder „↻ MRs“."""
     while True:
-        time.sleep(30)
+        time.sleep(TAKT_SEKUNDEN)
         if not GITLAB.an() or time.time() - _SEITE_FRAGTE[0] > 60 or not mr_liste_faellig():
             continue
         ANLASS.name = "MR-Liste (von selbst)"
