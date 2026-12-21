@@ -56,6 +56,7 @@ MODUL_TEILE = {
     "gespraech": ["lokal", "arbeitsstand", "gitlab", "plugin"], "git": ["lokal", "arbeitsstand", "plugin"], "gitlab": ["gitlab", "gemischt"],
     "hinweise": ["gitlab"], "instanz": [], "md_diff": [], "plugins": ["plugin"], "prozess": ["lokal"],
     "quellen": ["lokal", "arbeitsstand", "gemischt", "plugin"], "review": ["gitlab", "plugin"],
+    "schicht": ["plugin"],
     "seite": ["lokal", "gitlab", "gemischt", "plugin"], "server": ["lokal", "gitlab", "plugin"], "syntax": ["lokal"],
     "waggon": ["lokal", "gitlab", "plugin"], "wagendetails": ["lokal", "gitlab"], "web": ["plugin"], "zeilen": [],
     "zuhoerer": ["lokal", "horchen"],

@@ -24,7 +24,7 @@ from .wagendetails import wagen_details
 from http.server import BaseHTTPRequestHandler
 from dataclasses import dataclass
 from typing import NamedTuple
-from . import syntax
+from . import schicht, syntax
 
 PORT = int(KONF["port"])
 
@@ -190,9 +190,13 @@ def favicon(anfrage):
 
 @route("GET", re.compile(r"logo/(\w+)\.svg"), mit_schluessel=False)
 def logo(anfrage, name):
-    """Logo einer Schicht (wer = extern in den Listen)."""
+    """Logo einer Schicht (wer = extern in den Listen): die des Kerns aus web/, die eines Plugins aus ihrem Ordner
+    (plugins.laden liest sie ein)."""
     q = next((q for q in SCHICHTEN if q.name == name and q.logo), None)
-    return Antwort(200, bild(q.logo), "image/svg+xml") if q else NICHT_GEFUNDEN
+    if q:
+        return Antwort(200, bild(q.logo), "image/svg+xml")
+    s = next((s for s in schicht.SCHICHTEN if s.name == name and s.logo_svg), None)
+    return Antwort(200, s.logo_svg, "image/svg+xml") if s else NICHT_GEFUNDEN
 
 
 @route("GET", "", mit_schluessel=False)

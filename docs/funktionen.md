@@ -14,10 +14,11 @@ Verhalten hier, die gehören in den Docstring.
 Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrlings), alle in einem Zug.
 - Achsen: Quelle (lokal, GitLab, Plugins; geplant GitHub), Waggon-Art.
 - Ort: `quellen.py` (`Quelle`, `Branch`, `QUELLEN`, `quelle(waggon)`), `waggon.py` (`Art`, `BranchArt`, `KennungArt`,
-  `ARTEN`), `gitlab.py`, `cli.py`; Plugins: `plugins/__init__.py` (`Plugin`, `laden`, `SCHNITTSTELLE`), Vertrag in
-  `docs/plugin-schnittstelle.md`.
+  `ARTEN`), `gitlab.py`, `cli.py`; Plugins: `plugins/__init__.py` (`Plugin`, `laden`, `SCHNITTSTELLE`), `schicht.py`
+  (`Schicht`), Vertrag in `docs/plugin-schnittstelle.md`.
 - Bausteine: `von_bis(projekt)` für von/bis eines lokalen Projekts, Waggon-Karte `projekt_einstellung`/`projekt_einstellen`.
-- Erweitern: Git-Anbieter als Schicht auf `Branch`, andere Waggon-Art als Plugin: Unterklasse von `Quelle` und
+- Erweitern: Git-Anbieter als Schicht auf `Branch` (`Schicht` in `schicht.py`: `extern`, `daten`, `aktion`;
+  1.3, vorläufig), andere Waggon-Art als Plugin: Unterklasse von `Quelle` und
   `KennungArt` (Kennung `<praefix><name>` im Feld `Waggon.kennung`, Akten in ihrem `ordner`, Seiten in
   `seiten_ordner(art)`; `alle_gespraeche` findet sie über `Art.akten`), Hooks der Quelle (`vorher_holen`, `zug_nr`,
   `veraltet`, `schaut_nach`) statt Sonderfällen im Kern.

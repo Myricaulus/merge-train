@@ -1512,8 +1512,8 @@ def gitlab_test():
 
 def plugin_test():
     """Vertrag der Plugin-Schnittstelle (docs/plugin-schnittstelle.md) mit tests/plugin_beispiel/, als plugins/beispiel/
-    in eine Kopie von src/ gelegt: Quelle, Art, Frachtbrief, Route, Knopf, JS/CSS und jeder Hook einmal; dazu ein Plugin
-    mit anderer Schnittstelle und eines, das es nicht gibt (nicht geladen, Grund im HUD, Server läuft)."""
+    in eine Kopie von src/ gelegt: Quelle, Art, Schicht, Frachtbrief, Route, Knopf, JS/CSS und jeder Hook einmal; dazu
+    ein Plugin mit anderer Schnittstelle und eines, das es nicht gibt (nicht geladen, Grund im HUD, Server läuft)."""
     src, w = f"{T}/plugin/src", f"{T}/plugin/repo"
     shutil.copytree(os.path.join(HIER, "..", "src"), src, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(HIER, "plugin_beispiel"), f"{src}/merge_train/plugins/beispiel")
@@ -1581,6 +1581,12 @@ def plugin_test():
         sk = seiten_schluessel(seite)
         st = json.loads(hol(f"/api/stand?mr=beispiel:eins&k={k}&seite={urllib.parse.quote(sk)}"))
         pruefe(st["zug"] >= 1 and not st["veraltet"], f"Plugin: zug_nr und veraltet (Hooks der Quelle) – {st}")
+        logo = hol("/logo/beispiel.svg")
+        pruefe(logo.startswith("<svg"), f"Plugin: Schicht lädt, ihr Logo liefert /logo/<name>.svg – {logo[:80]}")
+        sc = json.loads(hol(f"/api/beispiel-schicht?mr=beispiel:eins&k={k}&seite={urllib.parse.quote(sk)}"))
+        pruefe(sc["an"] and sc["extern"] == {"titel": "Beispiel-Schicht", "logo": "/logo/beispiel.svg"}
+               and sc["daten"] == {"hinweis": "Daten zu eins"} and sc["aktion"] == [True, "Aktion erledigt"],
+               f"Plugin: Hooks der Schicht aufrufbar (extern, daten, aktion) – {sc}")
         mb = {"mr": "beispiel:eins", "k": k, "sha": c2}
         r = post_p("/api/kommentar", dict(mb, aktion="neu", datei=0, a=None, b=15, text="Warum 30?"))
         fid = r["review"]["faeden"][0]["id"]

@@ -35,7 +35,7 @@ from merge_train.review import (Schritt, abschluss_planen, entwuerfe_abgleichen,
                                 vergleich_daten)
 from merge_train.einstellungen import DATEN, schluessel
 from merge_train.zuhoerer import transcript_stand
-from merge_train.akte import akte_bearbeiten, akte_datei, akte_lesen, aktion_ausfuehren, faeden_von, kommentar_anhaengen
+from merge_train.akte import akte_bearbeiten, akte_datei, akte_lesen, aktion_ausfuehren, faeden_von, kommentar_anhaengen, projekt_akte_bearbeiten
 from merge_train.gespraech import gespraech_aktion
 from merge_train.server import Anfrage, bearbeiten
 from merge_train import review
@@ -81,6 +81,33 @@ def datei(name):
     d = next(d for d in DIFF if d["neu"] == name)
     paare, hunks = paare_und_hunks(d)
     return dict(d, paare=paare, hunks=hunks, bn=len(NEU))
+
+
+# ---- Der Kern ohne Plugins: Sicherheitsnetz für die GitLab-Anbindung als Plugin (GL2/GL3)
+
+class KernOhnePluginsTest(unittest.TestCase):
+    """Der Kern mit plugins = [] (die Test-Einstellung lädt nichts) antwortet: Startseite, Branch-Seite, api/stand,
+    api/hud. Heute liefert er noch GitLab-Teile (Kern-Code); die Prüfung „keine GitLab-Schicht“ kommt mit GL3d dazu."""
+
+    def frage(self, methode, pfad, **daten):
+        return bearbeiten(Anfrage(methode, pfad, "", daten, None))
+
+    def test_kern_antwortet(self):
+        from merge_train import plugins
+        self.assertEqual(plugins.GELADEN, {})  # Bau mit plugins = []
+        self.assertIn(self.frage("GET", "").status, (200, 302))  # Startseite
+        w = Waggon(repo="repo", branch="main")
+        with akte_bearbeiten(w) as akte:
+            akte["klon"] = REPO  # die Seite baut aus dem Test-Repo
+        with projekt_akte_bearbeiten("repo") as pa:
+            pa["zweige"] = {"von": "main", "bis": "main"}
+        seite = self.frage("GET", f"b/{w.id}")
+        self.assertEqual(seite.status, 200)  # Branch-Seite
+        self.assertIn(b"<!doctype html>", seite.inhalt.lower())
+        self.assertTrue(akte_lesen(w).get("struktur"))  # die Seite wurde aus dem Klon gebaut
+        k = schluessel()
+        self.assertEqual(self.frage("GET", "api/stand", mr=w.id, k=k).status, 200)
+        self.assertEqual(self.frage("GET", "api/hud", mr=w.id).status, 200)
 
 
 class Zerlegen(unittest.TestCase):

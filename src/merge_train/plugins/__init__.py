@@ -1,7 +1,7 @@
 """Plugins (docs/plugin-schnittstelle.md): je ein Ordner plugins/<name>/ mit __init__.py, das PLUGIN bereitstellt. Geladen
 werden nur die Namen aus der Einstellung `plugins`, und nur, wenn ihr `braucht` zur SCHNITTSTELLE passt. Ein Plugin
-steuert Waggon-Arten, Quellen, Frachtbriefe, Routen (beim Import mit server.route), JS und CSS bei. Kein Plugin ist hier
-oder sonst im Kern genannt: der Ordner und die Einstellung reichen.
+steuert Waggon-Arten, Quellen, Schichten, Frachtbriefe, Routen (beim Import mit server.route), JS und CSS bei. Kein
+Plugin ist hier oder sonst im Kern genannt: der Ordner und die Einstellung reichen.
 
 Ein Plugin, das nicht lädt (fehlt, Fehler beim Import, andere Schnittstelle), hält den Server nicht auf: der Grund steht
 in FEHLER (HUD, merge-train status) und im Log."""
@@ -9,22 +9,25 @@ import importlib, importlib.util, pkgutil, re, sys
 from ..einstellungen import KONF
 from ..waggon import ARTEN
 from ..frachtbrief import FRACHTBRIEFE
-from .. import quellen, server, web
+from .. import quellen, schicht, server, web
 
 # (erste, zweite Zahl): Neues mit Standard (Hook, Platz, Baustein) erhöht die zweite, was ein Plugin brechen kann
 # (umbenannt, andere Signatur, weggefallen) die erste. Was dazugehört, steht in docs/plugin-schnittstelle.md.
-SCHNITTSTELLE = (1, 2)
+SCHNITTSTELLE = (1, 3)
 NAME = re.compile(r"[a-z_]+")  # Ordnername: kein Pfad aus der Einstellung
 
 
 class Plugin:
     """Was ein Plugin beisteuert. einstellungen: Standardwerte seines Abschnitts [<name>] in der Einstellung. js/css:
-    Dateien in seinem Ordner, ans Bündel der Diff-Seiten gehängt (nach den Kern-Dateien, in dieser Reihenfolge)."""
+    Dateien in seinem Ordner, ans Bündel der Diff-Seiten gehängt (nach den Kern-Dateien, in dieser Reihenfolge).
+    schichten: Instanzen von Schicht (ihr logo liest der Lader aus dem Ordner)."""
 
-    def __init__(self, name, titel, braucht, einstellungen=None, arten=(), quellen=(), frachtbriefe=(), js=(), css=()):
+    def __init__(self, name, titel, braucht, einstellungen=None, arten=(), quellen=(), frachtbriefe=(), schichten=(),
+                 js=(), css=()):
         self.name, self.titel, self.braucht = name, titel, tuple(braucht)
         self.einstellungen = dict(einstellungen or {})
         self.arten, self.quellen, self.frachtbriefe = list(arten), list(quellen), list(frachtbriefe)
+        self.schichten = list(schichten)
         self.js, self.css = list(js), list(css)
 
     def einstellung(self, schluessel):
@@ -74,6 +77,9 @@ def _laden(name):
                              f"{'.'.join(map(str, SCHNITTSTELLE))}")
         js = "".join("\n" + pkgutil.get_data(modul.__name__, d).decode("utf-8") for d in p.js)
         css = "".join("\n" + pkgutil.get_data(modul.__name__, d).decode("utf-8") for d in p.css)
+        for s in p.schichten:
+            if s.logo:
+                s.logo_svg = pkgutil.get_data(modul.__name__, s.logo).decode("utf-8")
     except Exception as e:  # ein kaputtes Plugin darf den Server nicht aufhalten
         _routen_zurueck(vorher)  # seine Routen gehen mit
         return None, f"{type(e).__name__}: {e}"
@@ -94,6 +100,7 @@ def laden():
         ARTEN.extend(p.arten)
         quellen.QUELLEN.extend(p.quellen)
         quellen.QUELLE_JE_ART.update({q.art: q for q in p.quellen})
+        schicht.SCHICHTEN.extend(p.schichten)
         FRACHTBRIEFE.extend(p.frachtbriefe)
         web.buendel_erweitern(js, css)
         GELADEN[name] = p

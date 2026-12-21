@@ -2,8 +2,8 @@
 (docs/plugin-schnittstelle.md) einmal. Der Test kopiert es als plugins/beispiel/ in eine Kopie von src/.
 
 Quelle „beispiel“: ein Waggon je Eintrag der Datei aus der Einstellung [beispiel] datei (JSON-Liste aus
-{name, repo, basis, stand}), Diff basis → stand im Repo. Dazu ein Frachtbrief je Waggon, eine Seite unter /beispiel/<name>,
-ein Knopf (POST api/beispiel), JS und CSS."""
+{name, repo, basis, stand}), Diff basis → stand im Repo. Dazu ein Frachtbrief je Waggon, eine Beispiel-Schicht, eine
+Seite unter /beispiel/<name>, ein Knopf (POST api/beispiel), JS und CSS."""
 import html, json, os, re, threading, time
 from ...einstellungen import melden, projektname
 from ...waggon import Fehler, KennungArt, von_bis
@@ -12,6 +12,7 @@ from ...akte import akte_bearbeiten, akte_lesen, faeden_zaehlen
 from ...seite import commits_html, diff_seite, praefix_json, seite_bauen, seiten_daten, seiten_ordner
 from ...quellen import Quelle, faeden_marke, faeden_text, wagen_eintrag
 from ...frachtbrief import Frachtbrief
+from ...schicht import Schicht
 from ...gespraech import faden_senden
 from ...server import Antwort, abgelehnt, route
 from .. import Plugin
@@ -142,6 +143,22 @@ class BeispielBrief(Frachtbrief):
         return {"titel": f"Brief zu {waggon.name}", "text": "Text des Briefs", "marke": "✉ Brief", "stand": "offen"}
 
 
+class BeispielSchicht(Schicht):
+    """Beispiel-Schicht (docs/plugin-schnittstelle.md, „Schicht“): Bildchen, Daten, Aktion – neutral, ohne Anbieter."""
+    name, titel, logo = "beispiel", "Beispiel-Schicht", "beispiel.svg"
+
+    def extern(self, waggon):
+        return {"titel": self.titel, "logo": f"/logo/{self.name}.svg"}
+
+    def daten(self, waggon, ansicht, seite):
+        return {"hinweis": f"Daten zu {waggon.name}"}
+
+    def aktion(self, waggon, daten):
+        return True, "Aktion erledigt"
+
+
+BEISPIEL_SCHICHT = BeispielSchicht()
+
 QUELLE = Beispiel()
 
 
@@ -171,5 +188,14 @@ def beispiel_knopf(anfrage, waggon):
             "bis": von_bis(projektname(e["repo"]))[1]}
 
 
-PLUGIN = Plugin(name="beispiel", titel="Beispiel", braucht=(1, 2), einstellungen={"datei": ""}, arten=[ART],
-                quellen=[QUELLE], frachtbriefe=[BeispielBrief()], js=["beispiel.js"], css=["beispiel.css"])
+@route("GET", "api/beispiel-schicht", waggon=True, quelle=QUELLE)
+def beispiel_schicht(anfrage, waggon):
+    """Vertragstest: die Hooks der Schicht sind aufrufbar (extern, daten, aktion)."""
+    return {"an": BEISPIEL_SCHICHT.an(), "extern": BEISPIEL_SCHICHT.extern(waggon),
+            "daten": BEISPIEL_SCHICHT.daten(waggon, anfrage.ansicht, anfrage.seite),
+            "aktion": BEISPIEL_SCHICHT.aktion(waggon, {})}
+
+
+PLUGIN = Plugin(name="beispiel", titel="Beispiel", braucht=(1, 3), einstellungen={"datei": ""}, arten=[ART],
+                quellen=[QUELLE], schichten=[BEISPIEL_SCHICHT], frachtbriefe=[BeispielBrief()],
+                js=["beispiel.js"], css=["beispiel.css"])

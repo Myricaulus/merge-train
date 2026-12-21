@@ -12,7 +12,8 @@
    `myrbote` gepusht oder gemergt sein muss. Änderungen auf `myrbote` berühren nur den Ordner des Plugins. Die
    Grenze ist eine festgeschriebene, versionierte Schnittstelle (`docs/plugin-schnittstelle.md`, entsteht in
    Schritt 3).
-4. Die Schnittstelle trägt drei Arten von Plugins (siehe „Plugin-Arten“): myrbote jetzt, Jira bald, GitLab später.
+4. Die Schnittstelle trägt drei Arten von Plugins (siehe „Plugin-Arten“): myrbote jetzt, Jira bald, GitLab in Arbeit
+   (GL2–GL4; die Schicht als Plugin-Art kam mit Schnittstelle 1.3).
 5. Der Vertrag mit myrbote (`~/Projects/myrspace/ausweise/DIFF-WERKZEUG.md`, Abschnitt „myrbote“, Format 1) bleibt
    unverändert. Das Plugin ist die einzige Stelle, die myrbote aufruft.
 
@@ -137,7 +138,8 @@ Das Plugin heißt `myrbote`, die Waggon-Art bleibt der **Lauf des Myrlings** (Be
 
 - Der Lader ist das Paket `plugins/__init__.py` (ein Modul `plugins.py` neben dem Ordner `plugins/` ginge nicht).
 - `vorher_holen` und `zug_nr` hängen an der Quelle, nicht am Plugin; dazu `schaut_nach` für den Leitstand.
-- `Plugin` hat in 1.0 kein Feld `schichten`: das kommt mit GitLab Stufe B (neues Feld mit Standard = 1.x).
+- Das Feld `schichten` von `Plugin` kam mit Schnittstelle 1.3 (vorläufig geschnitten: wird mit dem zweiten Anbieter
+  geschärft, siehe „GitLab als Plugin“).
 - Den Hook `gespraech_im_klon` braucht es nicht: Jeder Waggon, der kein Branch ist und dessen Seite aus dem Klon
   gebaut wurde, gehört zu den Gesprächen des Klons.
 - `VERSION` hängt schon an der ganzen Einstellung, also auch an `plugins`.
@@ -181,6 +183,11 @@ aber anders verwoben als myrbote: kein eigener Waggon, sondern eine **Schicht** 
 Diskussionen als Threads, Abhaken) mit Aufrufen der GitLab-API (Draft-Notes, `bulk_publish`, `approve`, Diskussionen
 holen, MR-Liste, MR erstellen).
 
+Die **Schicht** ist seit Schnittstelle 1.3 Teil der Plugin-Schnittstelle (`schicht.py`: `extern`, `daten`, `aktion`,
+Logo) – vorläufig geschnitten, wird mit dem zweiten Anbieter geschärft. GitLab zieht in Arbeit als Plugin um
+(GL2–GL4; GL1 war die Schicht als Grundlage, der Kern fragt weiter GitLab fest ab). GitHub und git-bug können
+dieselben Hooks nutzen.
+
 Vorschlag in zwei Stufen:
 
 - **Stufe A, nach Schritt 3 (mechanisch):** `plugins/gitlab/` nimmt, was schon getrennt ist: `gitlab.py`, die
@@ -189,8 +196,9 @@ Vorschlag in zwei Stufen:
   holen, Kommentare senden, Diskussion beantworten/auflösen, Urteil senden, MR-Liste, MR erstellen), noch ohne
   festen Vertrag.
 - **Stufe B, mit GitHub:** Erst mit dem zweiten Anbieter (todo „GitHub-Pull-Requests als Quelle“) zeigt sich, was in
-  `review.py`, `akte.py` und `review.js` wirklich GitLab ist und was Review. Dann wird `schichten` Teil des Vertrags
-  (Schnittstelle 1.x → 2.0, falls Namen wie `ziel: "gitlab"` oder `kliste-gl` anbieterneutral werden müssen).
+  `review.py`, `akte.py` und `review.js` wirklich GitLab ist und was Review. Dann zeigt sich auch, ob die
+  Schicht-Hooks (1.3) halten oder ob die Schnittstelle tiefer umgeschnitten werden muss (1.x → 2.0, falls Namen wie
+  `ziel: "gitlab"` oder `kliste-gl` anbieterneutral werden müssen).
   Aus nur einem Anbieter geraten, wäre die Schnittstelle falsch geschnitten.
 
 ## Weitere Kandidaten

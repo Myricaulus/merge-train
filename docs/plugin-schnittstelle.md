@@ -1,4 +1,4 @@
-# Plugin-Schnittstelle 1.2
+# Plugin-Schnittstelle 1.3
 
 Was ein Plugin vom Kern nutzen darf. Alles, was hier nicht steht, ist kein Vertrag und kann sich ohne neue Version
 ändern. Warum es Plugins gibt und wie Kern und Plugin-Branches nebeneinander leben: [`plugins.md`](plugins.md).
@@ -7,7 +7,7 @@ einmal benutzt; der Teil `plugin` von `tests/test_gitlab.py` prüft ihn (Vertrag
 
 ## Version
 
-`SCHNITTSTELLE = (1, 2)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 2)`).
+`SCHNITTSTELLE = (1, 3)` in `src/merge_train/plugins/__init__.py`. Ein Plugin nennt, was es braucht (`braucht=(1, 3)`).
 Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
 
 - **Zweite Zahl hoch:** Neues mit Standard (Hook, Platz auf der Seite, Baustein, Feld von `Plugin`).
@@ -18,6 +18,7 @@ Es lädt, wenn die erste Zahl gleich ist und der Kern mindestens die zweite hat.
 | 1.0 | Laden, `PLUGIN`, Waggon-Art, Quelle, Frachtbrief, Plätze, Bausteine |
 | 1.1 | Bausteine `von_bis`, `abgelehnt`; Felder von `Anfrage`; Tests eines Plugins im Browser (`tests/ui.py`) |
 | 1.2 | Feld `fassung` von `wagen_eintrag`: neu angemeldete Wagen kommen in offenen Seiten nach vorn |
+| 1.3 | Feld `schichten` von `Plugin`: Schicht (`extern`, `daten`, `aktion`), Logo unter `/logo/<name>.svg` |
 
 Braucht ein Plugin etwas Neues, kommt es zuerst auf `claude`: Schnittstelle, diese Datei, Beispiel-Plugin und
 Vertragstest. Danach `git rebase claude` auf dem Plugin-Branch.
@@ -47,10 +48,11 @@ merge-train), in `merge-train status` und im Log des Servers.
 from .. import Plugin
 
 PLUGIN = Plugin(
-    name="beispiel", titel="Beispiel", braucht=(1, 2),
+    name="beispiel", titel="Beispiel", braucht=(1, 3),
     einstellungen={"datei": ""},     # Standardwerte von [beispiel]; lesen mit PLUGIN.einstellung("datei")
     arten=[ART],                     # Unterklassen von KennungArt
     quellen=[QUELLE],                # Unterklassen von Quelle
+    schichten=[BeispielSchicht()],   # Unterklassen von Schicht (ihr logo liest der Lader aus dem Ordner)
     frachtbriefe=[BeispielBrief()],  # Unterklassen von Frachtbrief
     js=["beispiel.js"], css=["beispiel.css"],  # aus dem Ordner, hinter das Bündel der Diff-Seiten
 )
@@ -147,6 +149,29 @@ Eine Quelle oder ein Ticket-Plugin darf sie in `wagen_eintrag` setzen; vorhanden
 `frachtbrief(waggon)` → `None` oder `{titel, text, link, stand, marke, leer}`; nur `titel` muss sein. Läuft bei jedem
 Zug- und Seitenbau: nur Gepuffertes lesen. `an()` mit Standard `True`.
 
+## Schicht (`Schicht`, `schicht.py`)
+
+**1.3, vorläufig – wird mit dem zweiten Anbieter (GitHub) geschärft.** Die Hooks legen wenig fest; die eigentliche
+Fläche (Kommentare senden, Diskussion beantworten und auflösen, Liste, anlegen) bleibt ungeregelt. Niemand soll die
+Schnittstelle für stabil halten, solange nur ein Anbieter dafür spricht.
+
+Was ein Anbieter auf einen Branch legt ([`plugins.md`](plugins.md), „Plugin-Arten“): das Bildchen auf der Branch-Seite,
+die Daten des Anbieters auf der Seite, Aktionen darauf. Ein Geber ist eine Unterklasse von `Schicht`,
+`Plugin(schichten=[…])` trägt sie. Der Lader liest `logo` aus dem Plugin-Ordner ein (fehlt die Datei, lädt das
+Plugin nicht), die Route `/logo/<name>.svg` liefert sie.
+
+| Hook | Standard | Bedeutung |
+|---|---|---|
+| `name`, `titel` | `None` | Name (eindeutig wie bei Quellen), Titel für Menschen |
+| `logo` | `None` | SVG-Datei im Plugin-Ordner (Dateiname); ohne: kein Bildchen-Logo |
+| `an()` | `True` | eingeschaltet |
+| `extern(waggon)` | `None` | das Bildchen auf der Branch-Seite („wer“ = extern in den Listen): `None` oder `{titel, logo}` (logo: URL). Läuft bei jedem Seitenbau: nur Gepuffertes lesen (holen ist Sache der Quelle) |
+| `daten(waggon, ansicht, seite)` | `None` | die Daten des Anbieters auf der Seite: `None` oder dict |
+| `aktion(waggon, daten)` | `None` | eine Aktion auf der Seite: `(ok, text)` oder `None`, wenn sie nicht möglich ist |
+
+Das Beispiel-Plugin zeigt eine Beispiel-Schicht (`BeispielSchicht`); seine Route `api/beispiel-schicht` ruft die Hooks
+auf (Vertragstest). Welcher Anbieter welche Hooks braucht, zeigt der zweite.
+
 ## Seite
 
 `diff_seite(…)` mit den Plätzen `h1`, `sub_vor`, `nach_sub`, `nach_h1`, `nach_commits`, `unter_commits`,
@@ -168,6 +193,7 @@ einträgt und einmal selbst läuft. Kein Kern-Skript nennt eine Funktion eines P
 | `seite_bauen`, `diff_seite`, `seiten_daten`, `commits_html`, `praefix_json`, `seiten_ordner`, `startseite` | `seite` |
 | `Quelle`, `wagen_eintrag`, `faeden_marke`, `faeden_text` | `quellen` |
 | `Frachtbrief` | `frachtbrief` |
+| `Schicht` | `schicht` |
 | `faden_senden` | `gespraech` |
 | `route`, `Antwort`, `abgelehnt` | `server` |
 | `Plugin` | `plugins` |
