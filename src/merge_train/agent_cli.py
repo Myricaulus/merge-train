@@ -18,7 +18,8 @@ from .quellen import quelle
 from .git import repo_klone
 from .zweig import klon_waggon
 from .zuhoerer import SEITE_WEG_S, _prozess, agent_datei, agent_session, horcht_datei, prompt_merken, seite_datei, todo_offen
-from .review import kommentar_aktion, review_daten
+from .review import review_daten
+from .review_gitlab import kommentar_aktion
 from .gespraech import alle_gespraeche, neue_nachricht
 from .prozess import im_browser
 from .plugins import FEHLER as PLUGIN_FEHLER  # der Import lädt die eingeschalteten Plugins

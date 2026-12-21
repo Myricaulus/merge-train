@@ -18,8 +18,8 @@ from .quellen import (BRANCH, LOKAL, QUELLEN, ZUG_FORTSCHRITT, abgeben, abgestel
                       offene_wagen, projekt_einstellen, projekt_einstellung, mrs_nachholen, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
-from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, datei_teil, hinweis_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
-    vergleich_daten, zeilen_daten)
+from .review import NUR_LESEN, datei_nachladen, datei_teil, hinweis_aktion, seiten_struktur, stand, vergleich_daten, zeilen_daten
+from .review_gitlab import abschliessen, auscheck_hinweis, auschecken_versuchen, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu
 from .gespraech import gespraech_aktion, wagen_daten
 from .wagendetails import wagen_details
 from http.server import BaseHTTPRequestHandler

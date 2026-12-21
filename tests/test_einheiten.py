@@ -4,7 +4,7 @@
 Aufruf:  python3 tests/test_einheiten.py [Klasse …]     (vor tests/test_gitlab.py; welche Klassen wann: ./testen)
 
 Für Zeilen-Arithmetik, Diff-Zerlegung und see_also legt der Test ein kleines Git-Repo im Temp-Ordner an. Akten liegen
-im Temp-Ordner (XDG_DATA_HOME), GitLab ersetzt ein Fake für review.glab.
+im Temp-Ordner (XDG_DATA_HOME), GitLab ersetzt ein Fake für review_gitlab.glab.
 """
 from pathlib import Path
 import contextlib, glob, io, os, re, shutil, subprocess, sys, tempfile, threading, unittest, urllib.parse
@@ -31,14 +31,15 @@ from merge_train.zeilen import (alt_zeile, bereich_anfang_vorwaerts, bereich_vor
                                 zurueck_diffs)
 from merge_train.akte import ausstehend, ist_sent, ist_staged, kommentar_status
 from merge_train.hinweise import genannte_namen, needle_zeilen, see_also_aufloesen, unbelegte_namen
-from merge_train.review import (Schritt, abschluss_planen, entwuerfe_abgleichen, gitlab_reihenfolge, schritt_eintragen,
-                                vergleich_daten)
+from merge_train.review import gitlab_reihenfolge, vergleich_daten
+from merge_train.review_gitlab import Schritt, abschluss_planen, entwuerfe_abgleichen, schritt_eintragen
 from merge_train.einstellungen import DATEN, schluessel
 from merge_train.zuhoerer import transcript_stand
 from merge_train.akte import akte_bearbeiten, akte_datei, akte_lesen, aktion_ausfuehren, faeden_von, kommentar_anhaengen, projekt_akte_bearbeiten
 from merge_train.gespraech import gespraech_aktion
 from merge_train.server import Anfrage, bearbeiten
 from merge_train import review
+from merge_train import review_gitlab
 from merge_train import frachtbrief
 import app_pruefen, tot_finden, dubletten  # noqa: E402  (QR8/QR9: Prüf-Skripte, laufen gegen einen Temp-Baum)
 import seiten_vergleich  # noqa: E402  (QR11: StandBauenTest – einen Ordner als Stand bauen)
@@ -700,7 +701,7 @@ class DiskussionenTest(unittest.TestCase):
                 {"id": "d1", "notes": [n(10, 1, "Erster", resolved=True), n(11, 5, "changed this line", system=True),
                                        n(12, 5, "Done", resolved=True, von="Necmettin")]},
                 {"id": "d2", "notes": [n(20, 1, "Zweiter", resolved=False), n(21, 5, "Agreed", resolved=False)]}]
-        self.assertEqual(review.diskussionen_abgleichen(akte, disk, 1), (2, 1))
+        self.assertEqual(review_gitlab.diskussionen_abgleichen(akte, disk, 1), (2, 1))
         a, b, c = akte["kommentare"]
         self.assertEqual((a["gitlab_diskussion"]["id"], a["gitlab_diskussion"]["note_id"]), ("d1", 10))
         self.assertEqual(a["gitlab_diskussion"]["erledigt"]["wer"], "Necmettin")
@@ -708,7 +709,7 @@ class DiskussionenTest(unittest.TestCase):
         self.assertIsNone(b["gitlab_diskussion"]["erledigt"])
         self.assertNotIn("gitlab_diskussion", c)
         a["text"] = a["gitlab_text"] = "in GitLab umformuliert"  # gemerkte id gilt weiter, auch ohne passenden Text
-        self.assertEqual(review.diskussionen_abgleichen(akte, disk, 1), (0, 0))
+        self.assertEqual(review_gitlab.diskussionen_abgleichen(akte, disk, 1), (0, 0))
         self.assertEqual(a["gitlab_diskussion"]["id"], "d1")
 
     def test_stand_und_neue_antworten(self):
@@ -717,12 +718,12 @@ class DiskussionenTest(unittest.TestCase):
         akte = {"mr": {}, "kommentare": []}
         disk = [{"id": "x", "notes": [n(30, 5, "Frage vom Reviewer", resolved=False)]},
                 {"id": "s", "notes": [n(31, 5, "added 1 commit", system=True)]}]  # Systemnotiz: keine Diskussion
-        review.diskussionen_abgleichen(akte, disk, 1)
+        review_gitlab.diskussionen_abgleichen(akte, disk, 1)
         self.assertEqual([d["id"] for d in akte["diskussionen"]], ["x"])
         self.assertEqual(diskussionen_stand(akte), self.zahl(dran=1))
         disk[0]["notes"] = [n(30, 5, "Frage vom Reviewer", resolved=True, von="R"), n(32, 1, "meine Antwort", resolved=True),
                             n(33, 5, "danke", resolved=True)]
-        self.assertEqual(review.diskussionen_abgleichen(akte, disk, 1), (1, 1))  # nur Beiträge anderer zählen
+        self.assertEqual(review_gitlab.diskussionen_abgleichen(akte, disk, 1), (1, 1))  # nur Beiträge anderer zählen
         self.assertEqual(diskussionen_stand(akte), self.zahl(erledigt=1))
 
     @staticmethod
@@ -738,7 +739,7 @@ class DiskussionenTest(unittest.TestCase):
                 {"id": "m", "notes": [n(61, 1, "meine Frage", resolved=False)]},
                 {"id": "z", "notes": [n(62, 5, "zu", resolved=True, von="R")]},
                 {"id": "i", "notes": [n(63, 5, "von mir zu", resolved=True, von="ich")]}]
-        review.diskussionen_abgleichen(akte, disk, 1)
+        review_gitlab.diskussionen_abgleichen(akte, disk, 1)
         akte["diskussionen"][3]["erledigt"]["wer_id"] = 1
         st = {d["id"]: diskussion_stand(akte, d) for d in akte["diskussionen"]}
         self.assertEqual(st, {"x": ("dran", "extern"), "m": ("wartet", "du"), "z": ("erledigt", "extern"),
@@ -765,7 +766,7 @@ class DiskussionenTest(unittest.TestCase):
         n = self.note
         akte = {"mr": {}, "kommentare": []}
         disk = [{"id": "x", "notes": [n(40, 5, "Frage", resolved=False)]}]
-        review.diskussionen_abgleichen(akte, disk, 1)
+        review_gitlab.diskussionen_abgleichen(akte, disk, 1)
         d = akte["diskussionen"][0]
         self.assertEqual(review.diskussion_abhaken(akte, {"aktion": "abhaken", "diskussion": "x"}), (True, ""))
         self.assertTrue(diskussion_abgehakt(akte, d))
@@ -773,10 +774,10 @@ class DiskussionenTest(unittest.TestCase):
         self.assertFalse(d.get("erledigt"))  # in GitLab bleibt sie offen
         akte["diskussionen_abgehakt"]["x"] = "2026-11-11T08:30:00+00:00"
         disk[0]["notes"].append(dict(n(41, 1, "meine Antwort", resolved=False), created_at="2026-11-11T09:00:00Z"))
-        review.diskussionen_abgleichen(akte, disk, 1)
+        review_gitlab.diskussionen_abgleichen(akte, disk, 1)
         self.assertTrue(diskussion_abgehakt(akte, akte["diskussionen"][0]))  # eigene Antwort: wartet weiter
         disk[0]["notes"].append(dict(n(42, 5, "doch noch was", resolved=False), created_at="2026-11-11T09:10:00Z"))
-        review.diskussionen_abgleichen(akte, disk, 1)
+        review_gitlab.diskussionen_abgleichen(akte, disk, 1)
         self.assertIsNone(diskussion_abgehakt(akte, akte["diskussionen"][0]))  # anderer schreibt danach: wieder dran
         self.assertEqual(diskussionen_stand(akte)["dran"], 1)
         review.diskussion_abhaken(akte, {"aktion": "aufhaken", "diskussion": "x"})
@@ -789,7 +790,7 @@ class DiskussionenTest(unittest.TestCase):
         mr = mr_akte("g/fertig", 3)
         wagen = lambda: mr_wagen_fuer(mr, akte_lesen(mr), "")
         with akte_bearbeiten(mr) as akte:
-            review.diskussionen_abgleichen(akte, [{"id": "x", "notes": [n(50, 5, "Frage", resolved=False)]},
+            review_gitlab.diskussionen_abgleichen(akte, [{"id": "x", "notes": [n(50, 5, "Frage", resolved=False)]},
                                                   {"id": "y", "notes": [n(51, 5, "Noch eine", resolved=False)]}], 1)
         self.assertEqual((wagen()["status"], wagen()["marke"]), ("offen", "● 2 dran"))
         with akte_bearbeiten(mr) as akte:
@@ -900,7 +901,7 @@ class DiskussionenTest(unittest.TestCase):
 # ---- Review abschließen als Ganzes, gegen ein GitLab-Fake
 
 class GitLabFake:
-    """Ersatz für review.glab: zählt Aufrufe, vergibt ids, „kaputt“ im Text → Fehler; bremse hält POSTs an."""
+    """Ersatz für review_gitlab.glab: zählt Aufrufe, vergibt ids, „kaputt“ im Text → Fehler; bremse hält POSTs an."""
     def __init__(self):
         self.aufrufe, self.naechste, self.bremse, self.beim_anlegen, self.entwuerfe = [], 100, None, None, {}
 
@@ -926,13 +927,13 @@ class GitLabFake:
 
 class AbschlussLaufTest(unittest.TestCase):
     def setUp(self):
-        self.vorher = review.glab, review.meta_und_entwuerfe
-        self.fake = review.glab = GitLabFake()
-        review.meta_und_entwuerfe = lambda mr: ({}, dict(self.fake.entwuerfe))
+        self.vorher = review_gitlab.glab, review_gitlab.meta_und_entwuerfe
+        self.fake = review_gitlab.glab = GitLabFake()
+        review_gitlab.meta_und_entwuerfe = lambda mr: ({}, dict(self.fake.entwuerfe))
         self.mr = mr_akte("g/" + self._testMethodName.replace("_", "-"), 1)
 
     def tearDown(self):
-        review.glab, review.meta_und_entwuerfe = self.vorher
+        review_gitlab.glab, review_gitlab.meta_und_entwuerfe = self.vorher
 
     def kommentare(self, *texte):
         with akte_bearbeiten(self.mr) as akte:
@@ -941,7 +942,7 @@ class AbschlussLaufTest(unittest.TestCase):
 
     def test_fehler_mitten_drin(self):
         self.kommentare("erster", "kaputt", "dritter")
-        ok, text, _ = review.abschliessen(self.mr)
+        ok, text, _ = review_gitlab.abschliessen(self.mr)
         self.assertFalse(ok)
         self.assertTrue(text.startswith("Fehler: allgemein: glab api POST draft_notes: 500 kaputt – Rest: Entwürfe in GitLab: 2 neu"), text)
         status = {k["id"]: kommentar_status(k) for k in akte_lesen(self.mr)["kommentare"]}
@@ -955,7 +956,7 @@ class AbschlussLaufTest(unittest.TestCase):
                 with akte_bearbeiten(self.mr) as akte:
                     akte["kommentare"] = [k for k in akte["kommentare"] if k["id"] != "geht"]
         self.fake.beim_anlegen = nutzer_loescht
-        ok, text, _ = review.abschliessen(self.mr)
+        ok, text, _ = review_gitlab.abschliessen(self.mr)
         self.assertTrue(ok)
         self.assertIn(("DELETE", "projects/g%2Ftest-waehrenddessen-geloescht-wird-in-gitlab-wieder-entfernt/merge_requests/1/draft_notes/102", None),
                       self.fake.aufrufe)
@@ -964,15 +965,15 @@ class AbschlussLaufTest(unittest.TestCase):
     def test_nur_ein_lauf_je_mr(self):
         self.kommentare("langsam")
         self.fake.bremse = threading.Event()
-        erster = threading.Thread(target=review.abschliessen, args=(self.mr,))
+        erster = threading.Thread(target=review_gitlab.abschliessen, args=(self.mr,))
         erster.start()
         while not self.fake.aufrufe:
             erster.join(0.01)
-        self.assertEqual(review.abschliessen(self.mr)[:2], (False, review.LAEUFT_SCHON))
+        self.assertEqual(review_gitlab.abschliessen(self.mr)[:2], (False, review_gitlab.LAEUFT_SCHON))
         self.fake.bremse.set()
         erster.join()
         self.assertEqual(len([a for a in self.fake.aufrufe if a[0] == "POST"]), 1)
-        self.assertEqual(review.abschliessen(self.mr)[0], True)  # danach wieder frei
+        self.assertEqual(review_gitlab.abschliessen(self.mr)[0], True)  # danach wieder frei
 
     def test_beim_veroeffentlichen_verworfen(self):
         """GitLab löscht beim bulk_publish eine Draft-Note, deren DiffNote scheitert (Datei nicht im MR-Diff), still mit:
@@ -981,11 +982,11 @@ class AbschlussLaufTest(unittest.TestCase):
             kommentar_anhaengen(akte, {"id": "zeile", "text": "Fehlt ein Test", "path": "t.txt", "a": 3, "b": 3,
                                        "refs": {"head_sha": "abc"}})
             kommentar_anhaengen(akte, {"id": "allg", "text": "Allgemein", "path": None, "a": None, "b": None})
-        vorher = review.eigene_kommentartexte, review.alle, review.ich
-        review.eigene_kommentartexte = lambda mr: ["Allgemein"]  # nur der allgemeine kam an
-        review.alle, review.ich = (lambda host, pfad: []), (lambda host: 1)
+        vorher = review_gitlab.eigene_kommentartexte, review_gitlab.alle, review_gitlab.ich
+        review_gitlab.eigene_kommentartexte = lambda mr: ["Allgemein"]  # nur der allgemeine kam an
+        review_gitlab.alle, review_gitlab.ich = (lambda host, pfad: []), (lambda host: 1)
         try:
-            ok, text, _ = review.abschliessen(self.mr, direkt=True)
+            ok, text, _ = review_gitlab.abschliessen(self.mr, direkt=True)
             self.assertFalse(ok, text)
             self.assertIn("1 Kommentar(e) hat GitLab beim Veröffentlichen verworfen, wieder lokal: t.txt:3", text)
             akte = akte_lesen(self.mr)
@@ -993,19 +994,19 @@ class AbschlussLaufTest(unittest.TestCase):
             self.assertEqual(status, {"zeile": "neu", "allg": "weg"})
             self.assertNotIn("abgeschlossen", akte)
             self.fake.aufrufe.clear()
-            review.eigene_kommentartexte = lambda mr: ["Allgemein", "**[`t.txt:3`](link)**\n\nFehlt ein Test"]
-            ok, text, _ = review.abschliessen(self.mr, direkt=True)
+            review_gitlab.eigene_kommentartexte = lambda mr: ["Allgemein", "**[`t.txt:3`](link)**\n\nFehlt ein Test"]
+            ok, text, _ = review_gitlab.abschliessen(self.mr, direkt=True)
             self.assertTrue(ok, text)
             self.assertIn("1 als allgemeiner Kommentar mit Link", text)
             self.assertTrue(self.fake.aufrufe[0][2].startswith("**[`t.txt:3`]("), self.fake.aufrufe[0][2])
             self.assertTrue(self.fake.aufrufe[0][2].endswith("/-/blob/abc/t.txt#L3)**\n\nFehlt ein Test"), self.fake.aufrufe[0][2])
         finally:
-            review.eigene_kommentartexte, review.alle, review.ich = vorher
+            review_gitlab.eigene_kommentartexte, review_gitlab.alle, review_gitlab.ich = vorher
 
     def test_entwurf_ausserhalb_des_diffs_allgemein(self):
         k = {"text": "Hier", "path": "b.txt", "a": 5, "b": 5, "refs": {"head_sha": "abc"}}
         struktur = {"dateien": [{"alt": "a.txt", "neu": "a.txt", "status": "geändert"}]}
-        antwort, art = review.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p", struktur)
+        antwort, art = review_gitlab.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p", struktur)
         self.assertEqual(art, "allgemein")
         self.assertEqual([a[0] for a in self.fake.aufrufe], ["POST"])  # gar nicht erst mit Position versucht
 
@@ -1015,15 +1016,15 @@ class AbschlussLaufTest(unittest.TestCase):
             if "position" in daten:
                 raise Fehler("glab api POST draft_notes: 400 line_code ungültig")
             return {"id": 1, "note": daten["note"]}
-        review.glab = position_abgelehnt
-        antwort, art = review.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p")
+        review_gitlab.glab = position_abgelehnt
+        antwort, art = review_gitlab.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p")
         self.assertEqual(art, "allgemein")
         self.assertEqual(antwort["note"], "**[`a.txt:5`](https://gitlab.example/g/p/-/blob/abc/a.txt#L5)**\n\nHier")
         def verboten(host, pfad, methode="GET", daten=None, roh=False):
             raise Fehler("glab api POST draft_notes: 403 Forbidden")
-        review.glab = verboten
+        review_gitlab.glab = verboten
         with self.assertRaises(Fehler):  # Rechte fehlen: nicht still als allgemeinen Kommentar senden
-            review.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p")
+            review_gitlab.entwurf_anlegen(self.mr, k, "abc", "https://gitlab.example/g/p")
 
 
 def schreiben(pfad, text):
@@ -1305,7 +1306,7 @@ class AktualisierenTest(unittest.TestCase):
     def test_auschecken(self):
         """branch_auschecken: neuer Branch aus origin, schützt offene Änderungen; mr_auschecken nur einmal je MR."""
         from merge_train.git import branch_auschecken
-        from merge_train.review import mr_auschecken
+        from merge_train.review_gitlab import mr_auschecken
         self.g("switch", "-q", "-c", "feature", ort=self.oben); self.commit(self.oben, "f1")
         self.g("push", "-q", "origin", "feature", ort=self.oben); self.g("fetch", "-q", ort=self.klon)
         schreiben(f"{self.klon}/f", "lokal\n")
