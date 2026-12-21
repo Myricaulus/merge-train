@@ -83,12 +83,13 @@
         App.melden(App.serverWeg);
       });
   }
+  /** Die Stufe eines Review-Kommentars (Entwurf/staged/sent – Begriffe in AGENTS.md): Seiten-Label und Badge-Klasse. */
   const statusTexte = {
-    neu: ['Entwurf (lokal)', 'b-neu'],
-    uebertragen: ['in GitLab (Entwurf)', 'b-ok'],
-    geaendert: ['geändert – wird aktualisiert', 'b-geaendert'],
-    loeschen: ['wird in GitLab gelöscht', 'b-loeschen'],
-    weg: ['in GitLab veröffentlicht', 'b-ok']
+    neu: {text: 'Entwurf (lokal)', klasse: 'b-neu'},
+    uebertragen: {text: 'in GitLab (Entwurf)', klasse: 'b-ok'},
+    geaendert: {text: 'geändert – wird aktualisiert', klasse: 'b-geaendert'},
+    loeschen: {text: 'wird in GitLab gelöscht', klasse: 'b-loeschen'},
+    weg: {text: 'in GitLab veröffentlicht', klasse: 'b-ok'}
   };
   /** Stände der Listen und Threads (Konzept: docs/funktionen.md, „Stände der Listen“), vom Server je Eintrag als
    *  stand (wer jetzt dran ist: [Zeichen, Text], Farbe über die Klasse s-<stand>) und wer (wer zuletzt gehandelt hat). */
@@ -143,22 +144,19 @@
         ? kommentarAktion(Object.assign({}, d, {aktion: 'neu', text: t}))
         : fadenAktion(Object.assign({}, d, {aktion: 'neu', an: agenten()[0], text: t})).then(sofortSenden);
   }
-  function sofort(w) {
+  /** Gespeicherter Haken (localStorage, bleibt gespeichert): mit w wird geschrieben (w ? '1' : ''), ohne w gelesen.
+   * Unbekannt (Schlüssel fehlt) ist aus; ältere Werte zählen noch ('0' ist aus, 1 ist an). */
+  function gemerkt(name, w) {
     try {
-      if (w !== undefined) localStorage.sofort = w ? '1' : '0';
-      return localStorage.sofort === '1';
+      if (w !== undefined) localStorage[name] = w ? '1' : '';
+      const v = localStorage[name];
+      return v === '1' || v === 1;
     } catch (_) {
       return false;
     }
-  } // „sofort senden“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
-  function direkt(w) {
-    try {
-      if (w !== undefined) localStorage.direkt = w ? '1' : '0';
-      return localStorage.direkt === '1';
-    } catch (_) {
-      return false;
-    }
-  } // „direkt veröffentlichen“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
+  }
+  function sofort(w) { return gemerkt('sofort', w); } // „sofort senden“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
+  function direkt(w) { return gemerkt('direkt', w); } // „direkt veröffentlichen“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
   // Komfort-Einstellungen (Schema: Default unbekannt, „aus“ = defensive, sichere Einstellung, „ein“ = mehr Komfort,
   // aber mehr Vertrauen in die Software). Unbekannt zeigt sich als aus. Angenommen wird der Wert nur durch das
   // einmalige Komfort-Popup (okay) oder einen expliziten Klick auf ein Häkchen (Dialog, Optionen-Tafel).
@@ -264,14 +262,7 @@
     App.komfortGezeichnet?.();
   };
   App.komfortFragen = () => komfortPopup(() => App.komfortGezeichnet?.());
-  function zeigFremde(w) {
-    try {
-      if (w !== undefined) localStorage.fremdeFaeden = w ? 1 : '';
-      return !!localStorage.fremdeFaeden;
-    } catch (_) {
-      return false;
-    }
-  } // „Fäden anderer Branches zeigen“, bleibt gespeichert
+  function zeigFremde(w) { return gemerkt('fremdeFaeden', w); } // „Fäden anderer Branches zeigen“, bleibt gespeichert
   const SOFORT_TITEL =
     'gleich abschicken: Fragen an den Agenten ohne „' +
     (mitReview ? 'Fragen' : 'Feedback') +
@@ -589,7 +580,7 @@
     const haken = !ich
       ? null
       : entwurf
-        ? el('span', {}, m.stufe ? statusTexte[m.stufe][0] : 'Entwurf')
+        ? el('span', {}, m.stufe ? statusTexte[m.stufe].text : 'Entwurf')
         : k.ziel === 'gitlab'
           ? null
           : el(
@@ -609,11 +600,7 @@
     );
     if (entwurf && offen)
       mk.append(
-        el(
-          'button',
-          {onclick: () => bearbeiten(mb, m.text, t => senden({aktion: 'aendern', nid: m.id, text: t}))},
-          '✎'
-        ),
+        bearbeitenKnopf(mb, m.text, t => senden({aktion: 'aendern', nid: m.id, text: t}), '✎'),
         el('button', {onclick: () => senden({aktion: 'loeschen', nid: m.id})}, '🗑')
       );
     mb.append(mk, el('div', {class: 'mt'}, ...verlinkt(m.text, k.links)));
@@ -667,37 +654,42 @@
     out.push(text.slice(i));
     return out;
   }
+  /** ✎-Knopf: öffnet den Text im Inline-Editor (bearbeiten), der neue Text geht über mach(t) zum Server. */
+  function bearbeitenKnopf(wo, text, mach, titel) {
+    return el('button', {onclick: () => bearbeiten(wo, text, mach)}, titel);
+  }
+  /** Rahmen-Box für Kommentar/Hinweis: `kbox <klasse>`, ` weg`, wenn der Eintrag den Lösch-Status hat; kn =
+   * Knopfbereich (nur lesen oder schon gelesen: bleibt leer). kennung = data-id (Kommentar-id oder Hinweis-Key). */
+  function kboxRahmen(x, klasse, wegStatus, kennung) {
+    return [el('div', {class: 'kbox ' + klasse + (x.status === wegStatus ? ' weg' : ''), 'data-id': kennung}),
+      el('span', {class: 'knoepfe'})];
+  }
+  /** Knopfbereich befüllen: nichts, wenn nur gelesen oder schon gelesen; sonst bei wegStatus der
+   * Zurückholen-Knopf (zurueck), sonst die uebrigen Knöpfe (uebrige). */
+  function knopfbereich(x, wegStatus, kn, zurueck, uebrige) {
+    if (nurLesen || x.lesen) return;
+    kn.append(...(x.status === wegStatus ? [zurueck] : uebrige));
+  }
+  /** Warnung (Klasse `warn`), wenn es etwas zu melden gibt, sonst null – tag: das Element (Standard 'span'). */
+  function warnung(text, tag) {
+    return text ? el(tag || 'span', {class: 'warn'}, text) : null;
+  }
   function kommentarBox(k, mitOrt) {
-    const [st, cl] = statusTexte[k.status] || ['?', ''],
-      box = el('div', {class: 'kbox km' + (k.status === 'loeschen' ? ' weg' : ''), 'data-id': k.id}),
-      kn = el('span', {class: 'knoepfe'});
-    if (nurLesen || k.lesen);
-    else if (k.status === 'loeschen')
-      kn.append(
-        el('button', {onclick: () => kommentarAktion({aktion: 'wiederherstellen', id: k.id})}, 'wiederherstellen')
-      );
-    else
-      kn.append(
+    const {text: st, klasse: cl} = statusTexte[k.status] || {text: '?', klasse: ''},
+      [box, kn] = kboxRahmen(k, 'km', 'loeschen', k.id),
+      loeschen = el('button', {
+        onclick: () => {
+          if (k.status === 'neu' && !confirm('Kommentar löschen?')) return;
+          kommentarAktion({aktion: 'loeschen', id: k.id});
+        }
+      }, '🗑 löschen');
+    knopfbereich(k, 'loeschen', kn,
+      el('button', {onclick: () => kommentarAktion({aktion: 'wiederherstellen', id: k.id})}, 'wiederherstellen'), [
         ...(k.status === 'weg'
           ? []
-          : [
-              el(
-                'button',
-                {onclick: () => bearbeiten(box, k.text, t => kommentarAktion({aktion: 'aendern', id: k.id, text: t}))},
-                '✎ bearbeiten'
-              )
-            ]),
-        el(
-          'button',
-          {
-            onclick: () => {
-              if (k.status === 'neu' && !confirm('Kommentar löschen?')) return;
-              kommentarAktion({aktion: 'loeschen', id: k.id});
-            }
-          },
-          '🗑 löschen'
-        )
-      );
+          : [bearbeitenKnopf(box, k.text, t => kommentarAktion({aktion: 'aendern', id: k.id, text: t}), '✎ bearbeiten')]),
+        loeschen
+      ]);
     box.append(
       el(
         'div',
@@ -728,39 +720,18 @@
     return box;
   }
   function hinweisBox(h, mitOrt) {
-    const box = el('div', {class: 'kbox hw' + (h.status === 'verworfen' ? ' weg' : ''), 'data-id': h.key}),
-      kn = el('span', {class: 'knoepfe'});
-    if (nurLesen || h.lesen);
-    else if (h.status === 'verworfen')
-      kn.append(
-        el(
-          'button',
-          {onclick: () => post('/api/hinweis', {aktion: 'zurueck', key: h.key}).then(antwort)},
-          'zurückholen'
-        )
-      );
-    else
-      kn.append(
-        el(
-          'button',
-          {
-            class: 'haupt',
-            title: (h.extra || {}).reply_to ? 'als Antwort in die Diskussion übernehmen' : 'als Review-Kommentar übernehmen',
-            onclick: () => kommentarAktion({aktion: 'neu', hinweis: h.key})
-          },
-          'übernehmen'
-        ),
-        el(
-          'button',
-          {onclick: () => bearbeiten(box, h.text, t => kommentarAktion({aktion: 'neu', hinweis: h.key, text: t}))},
-          '✎ anpassen & übernehmen'
-        ),
-        el(
-          'button',
-          {onclick: () => post('/api/hinweis', {aktion: 'verwerfen', key: h.key}).then(antwort)},
-          'verwerfen'
-        )
-      );
+    const [box, kn] = kboxRahmen(h, 'hw', 'verworfen', h.key),
+      verwerfen = el('button', {onclick: () => post('/api/hinweis', {aktion: 'verwerfen', key: h.key}).then(antwort)}, 'verwerfen');
+    knopfbereich(h, 'verworfen', kn,
+      el('button', {onclick: () => post('/api/hinweis', {aktion: 'zurueck', key: h.key}).then(antwort)}, 'zurückholen'), [
+        el('button', {
+          class: 'haupt',
+          title: (h.extra || {}).reply_to ? 'als Antwort in die Diskussion übernehmen' : 'als Review-Kommentar übernehmen',
+          onclick: () => kommentarAktion({aktion: 'neu', hinweis: h.key})
+        }, 'übernehmen'),
+        bearbeitenKnopf(box, h.text, t => kommentarAktion({aktion: 'neu', hinweis: h.key, text: t}), '✎ anpassen & übernehmen'),
+        verwerfen
+      ]);
     const NAMEN = {problem: 'Problem', decision: 'Entscheidung', status: 'Status', placement: 'Platzierung'},
       ex = h.extra || {};
     const det = [
@@ -780,7 +751,7 @@
         el('span', {}, h.quelle || ''),
         mitOrt ? ortLink(h) : null,
         h.mehrfach ? el('span', {}, '(passt auf ' + h.mehrfach + ' Zeilen)') : null,
-        h.problem ? el('span', {class: 'warn'}, h.problem) : null,
+        warnung(h.problem),
         ex.status ? el('span', {class: 'badge'}, 'Status: ' + ex.status) : null,
         kn
       ),
@@ -919,12 +890,12 @@
     const allgDazu = (x, mach) => {
       if (!bleibt.has(x.id || x.key)) allg.push(mach);
     };
-    review.kommentare
-      .filter(k => !k.antwort_auf)
-      .forEach(k => {
-        if (!platz(k, () => kommentarBox(k, false)) && !unter(k, () => kommentarBox(k, false)))
-        allgDazu(k, () => kommentarBox(k, true));
-    });
+    // Einen Eintrag auf der Seite unterbringen: an seinen Ort im Diff (platz), sonst unter die Datei (unter),
+    // sonst allgemein (allgDazu)
+    const einordnen = (x, box) => {
+      if (!platz(x, () => box(x, false)) && !unter(x, () => box(x, false))) allgDazu(x, () => box(x, true));
+    };
+    review.kommentare.filter(k => !k.antwort_auf).forEach(k => einordnen(k, kommentarBox));
     const gezeigt = new Set(
       [
         ...review.kommentare.filter(k => !k.antwort_auf).flatMap(zuSchluessel.kommentar),
@@ -934,21 +905,12 @@
           .flatMap(zuSchluessel.hinweis)
       ]
     ); // Fäden an diesen Kommentaren stehen in deren Box (angehaengt)
-    faeden().filter(k => !gezeigt.has(k.zu)).forEach(k => {
-      if (!platz(k, () => fadenBox(k, false)) && !unter(k, () => fadenBox(k, false)))
-        allgDazu(k, () => fadenBox(k, true));
-    });
+    faeden().filter(k => !gezeigt.has(k.zu)).forEach(k => einordnen(k, fadenBox));
     if (review.zeigFremde) (review.faeden_fremd || []).forEach(k => allgDazu(k, () => fadenBox(k, true)));
-    (review.diskussionen || []).forEach(k => {
-      if (!platz(k, () => fadenBox(k, false)) && !unter(k, () => fadenBox(k, false)))
-        allgDazu(k, () => fadenBox(k, true));
-    });
+    (review.diskussionen || []).forEach(k => einordnen(k, fadenBox));
     review.hinweise
       .filter(h => h.status === 'offen' || (review.zeigVerworfen && h.status === 'verworfen'))
-      .forEach(h => {
-        if (!platz(h, () => hinweisBox(h, false)) && !unter(h, () => hinweisBox(h, false)))
-          allgDazu(h, () => hinweisBox(h, true));
-      });
+      .forEach(h => einordnen(h, hinweisBox));
     felder.forEach(b => b.closest('tr.kr') && feldMitnehmen(b.closest('tr.kr')));
     allgemein(allg);
     kommentarListe();
@@ -1004,14 +966,7 @@
     abmeldenKnopf.hidden = !review.horcht;
     document.title = (neu ? '(' + neu + ') ' : '') + seitenTitel;
   }
-  function vorher(w) {
-    try {
-      if (w !== undefined) localStorage.promptVorher = w ? 1 : '';
-      return !!localStorage.promptVorher;
-    } catch (_) {
-      return false;
-    }
-  } // „Prompt vor dem Senden zeigen“, bleibt gespeichert
+  function vorher(w) { return gemerkt('promptVorher', w); } // „Prompt vor dem Senden zeigen“, bleibt gespeichert
   const WEGE = {
     abholen: () => 'beim Abholen (agent feedback bzw. horchen)',
     wartet: () => 'gesendet, noch nicht abgeholt – so bekommt es der Agent beim Abholen',
@@ -1201,18 +1156,9 @@
             q.anzahl +
             ' Hinweis(e)'
         ),
-        q.fehler ? el('div', {class: 'warn'}, q.fehler) : null,
-        q.alt
-          ? el(
-              'div',
-              {class: 'warn'},
-              'geprüft auf Stand ' +
-                q.reviewed_commit +
-                ', der MR steht auf ' +
-                waggon.sha.slice(0, 8) +
-                ' – Hinweise evtl. veraltet'
-            )
-          : null,
+        warnung(q.fehler, 'div'),
+        warnung(q.alt && 'geprüft auf Stand ' + q.reviewed_commit + ', der MR steht auf ' + waggon.sha.slice(0, 8) +
+          ' – Hinweise evtl. veraltet', 'div'),
         el('div', {}, q.datei),
         q.notes ? el('div', {class: 'kt'}, q.notes) : null,
         q.failing_tests ? el('div', {}, el('b', {}, 'failing_tests: '), JSON.stringify(q.failing_tests, null, 1)) : null

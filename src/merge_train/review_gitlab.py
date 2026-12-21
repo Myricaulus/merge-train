@@ -10,7 +10,7 @@ from .waggon import Fehler, Ungueltig
 from .git import ANLASS, anlass, branch_auschecken, haupt_klon, worktree_mit
 from .zweig import gemerkte_klone
 from .akte import (akte_bearbeiten, akte_lesen, aktion_ausfuehren, eintrag_entfernen, kommentar_anhaengen,
-    kommentar_finden, notizen_von_anderen, review_kommentare, struktur_laden)
+    kommentar_finden, notizen_von_anderen, ort_felder, review_kommentare, struktur_laden)
 from .gitlab import GitLabFehler, alle, ausgecheckt, glab, ich, mr_meta_holen, mr_pfad
 from .mr_ref import mr_von
 from .hinweise import hinweise_aufloesen
@@ -89,9 +89,7 @@ def antwort_senden(mr, eingabe):
         return False, "leere Antwort"
     gl = mr_zu(mr)
     note = glab(gl.host, f"{mr_pfad(gl)}/discussions/{did}/notes", "POST", {"body": text}) or {}  # GitLab, ohne Sperre
-    antwort = {"id": note.get("id"), "wer": (note.get("author") or {}).get("name") or "",
-               "wer_id": (note.get("author") or {}).get("id"), "text": note.get("body") or text,
-               "zeit": note.get("created_at") or jetzt(zone=True)}
+    antwort = dict(note_felder(note, text), zeit=note.get("created_at") or jetzt(zone=True))
     with akte_bearbeiten(mr) as akte:
         d = diskussion_finden(akte, did)
         for x in ([d] if d is not None else []) + diskussion_kopien(akte, did):
@@ -197,6 +195,13 @@ def entwuerfe_abgleichen(akte, vorhanden, eigene_texte, gerade_veroeffentlicht=F
     return veroeffentlicht, verworfen
 
 
+def note_felder(n, text=None):
+    """Eine GitLab-Note → ihre Felder in Akte und Seite: id, wer, wer_id, text (body, sonst der Ersatz text), zeit."""
+    autor = n.get("author") or {}
+    return {"id": n.get("id"), "wer": autor.get("name") or "", "wer_id": autor.get("id"),
+            "text": n.get("body") or text or "", "zeit": n.get("created_at")}
+
+
 def diskussion_auswerten(d):
     """GitLab-Diskussion → (note_id des ersten Kommentars, erledigt {wer, zeit} | None, Antworten ohne Systemnotizen)."""
     notes = d.get("notes") or []
@@ -207,9 +212,7 @@ def diskussion_auswerten(d):
         von = next((n for n in loesbar if n.get("resolved_by")), loesbar[-1])
         erledigt = {"wer": (von.get("resolved_by") or {}).get("name") or "", "wer_id": (von.get("resolved_by") or {}).get("id"),
                     "zeit": von.get("resolved_at")}
-    antworten = [{"id": n.get("id"), "wer": (n.get("author") or {}).get("name") or "",
-                  "wer_id": (n.get("author") or {}).get("id"), "text": n.get("body") or "", "zeit": n.get("created_at")}
-                 for n in notes[1:] if not n.get("system")]
+    antworten = [note_felder(n) for n in notes[1:] if not n.get("system")]
     return erste.get("id"), erledigt, antworten
 
 
@@ -220,10 +223,11 @@ def diskussion_kompakt(d):
         return None
     erste, pos = notes[0], notes[0].get("position") or {}
     note_id, erledigt, antworten = diskussion_auswerten(d)
-    return {"id": d.get("id"), "note_id": note_id, "wer": (erste.get("author") or {}).get("name") or "",
-            "wer_id": (erste.get("author") or {}).get("id"), "text": erste.get("body") or "", "zeit": erste.get("created_at"),
-            "path": pos.get("new_path") or pos.get("old_path"), "old_path": pos.get("old_path"),
-            "a": pos.get("old_line"), "b": pos.get("new_line"), "head_sha": pos.get("head_sha"),
+    kurz = note_felder(erste)
+    return {"id": d.get("id"), "note_id": note_id, "wer": kurz["wer"], "wer_id": kurz["wer_id"], "text": kurz["text"],
+            "zeit": kurz["zeit"],
+            **ort_felder(pos.get("new_path") or pos.get("old_path"), pos.get("old_path"), pos.get("old_line"), pos.get("new_line")),
+            "head_sha": pos.get("head_sha"),
             "loesbar": any(n.get("resolvable") for n in notes), "erledigt": erledigt, "antworten": antworten}
 
 

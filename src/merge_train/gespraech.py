@@ -3,16 +3,16 @@ import hashlib, json, os, re
 from .einstellungen import KONF, jetzt
 from .waggon import ARTEN, Fehler, Waggon
 from .git import git, inhalt
-from .zeilen import alt_zeile, bereich_anfang_vorwaerts, im_diff, zeile_vorwaerts
-from .akte import (akte_lesen, aktion_ausfuehren, andere_zweig_akten, datei_index, eintrag_entfernen, faden_anhaengen, faden_damals, faden_finden,
+from .zeilen import bereich_anfang_vorwaerts, zeile_vorwaerts
+from .akte import (akte_lesen, aktion_ausfuehren, andere_zweig_akten, eintrag_entfernen, faden_anhaengen, faden_damals, faden_finden,
     faden_geaendert, faden_stand,
-    faden_status, faeden_von, kommentar_finden)
+    faden_status, faeden_von, kommentar_finden, ort_felder)
 from .hinweise import hinweise_aufloesen, see_also_aufloesen
 from .ansichten import ansicht_lesen
 from .seite import ansicht_struktur
 from .quellen import quelle
 from .zuhoerer import feedback_senden, horcht, kontext, todo_offen
-from .review import NUR_LESEN, ansicht_zuordnen, diskussionen_fuer_seite, seiten_struktur, stand, zeile_aus_klick
+from .review import NUR_LESEN, ansicht_zuordnen, diskussionen_fuer_seite, ort_im_diff, seite_grundlage, seiten_struktur, stand, zeile_aus_klick
 from . import schicht
 
 # Im lokalen Projekt-Diff wird aus einem Kommentar ein Gesprächsfaden: der Nutzer schreibt (Entwurf), „An Agent senden“
@@ -50,10 +50,9 @@ def gespraech_agenten(waggon):
 def gespraech_daten(waggon, ansicht=None, seite=None):
     """Wie review_daten, für ein Gespräch: Fäden des aktuellen Branches auf den Stand der Seite (Schlüssel seite)
     umgerechnet, dazu (fremd) die Fäden anderer Branches – nur zum Lesen, ohne Ort im Diff."""
-    akte = akte_lesen(waggon)
-    struktur = seiten_struktur(waggon, seite, akte=akte)
-    if struktur is None and seite:
-        return {"ok": False, "text": "Seite unbekannt – neu laden"}
+    akte, struktur, fehler = seite_grundlage(waggon, seite)
+    if fehler:
+        return fehler
     if struktur is None:
         try:
             _, struktur = quelle(waggon).seite(waggon)
@@ -70,23 +69,15 @@ def gespraech_daten(waggon, ansicht=None, seite=None):
             if b is None:
                 unter = faden_geaendert(k)
         ab = bereich_anfang_vorwaerts(struktur["ordner"], von, head, k.get("path"), k.get("ab"), b) if k.get("path") else None
-        i = datei_index(struktur, k.get("path"))
-        f = struktur["dateien"][i] if i is not None else None
-        a = alt_zeile(f, b) if f and b else (k.get("a") if not k.get("b") else None)
-        zeile_im_diff = bool(f and (a or b) and im_diff(f, a, b))  # Kontextzeilen: unter dem Dateinamen, „aufklappen“
-        if f and b and not zeile_im_diff and not unter:
-            unter = f"Zeile {b} liegt außerhalb der Änderungen"
-        kommentare.append({"id": k["id"], "text": k["nachrichten"][0]["text"] if k["nachrichten"] else "", "path": k.get("path"),
-                    "a": a, "b": b, "ab": ab, "datei": i, "im_diff": zeile_im_diff, "unter": unter if i is not None else None,
-                    "problem": unter, "damals": damals_text(k), "status": faden_status(k),
-                    **dict(zip(("stand", "wer"), faden_stand(k))),
-                    "nachrichten": k["nachrichten"], "erledigt": k.get("erledigt"), "an": k.get("an") or "Claude",
-                    "vom_agenten": bool(k.get("vom_agenten")), "zu": k.get("zu"),
+        i, a, zeile_im_diff, unter = ort_im_diff(struktur, k.get("path"), k, b, unter)
+        kommentare.append({"a": a, "b": b, "ab": ab, "datei": i, "im_diff": zeile_im_diff,
+                    "unter": unter if i is not None else None, "problem": unter, "damals": damals_text(k),
                     "see_also": see_also_aufloesen(struktur["ordner"], head, k.get("see_also"), None, k.get("path"),
-                                                  ziel=struktur["refs"].get("ziel"))
+                                                   ziel=struktur["refs"].get("ziel"))
                     if k.get("see_also") else [],
                     "links": code_links(struktur["ordner"], head, [m["text"] for m in k["nachrichten"]],
-                                        [d["neu"] for d in struktur["dateien"]])})
+                                        [d["neu"] for d in struktur["dateien"]]),
+                    **faden_felder(k)})
     ausserhalb = 0
     if ansicht:
         ansicht_seite = ansicht_struktur(struktur, ansicht)
@@ -112,14 +103,20 @@ def damals_text(k):
     return f"{ort}: {text.strip()}" if text and text.strip() else None
 
 
+def faden_felder(k):
+    """Die Felder, die jeder Faden der Seite mitteilt (gespraech_daten und faden_fremd): id, Text der ersten
+    Nachricht, path, Stufe, Stand mit wer, Nachrichten, erledigt, an, vom_agenten, zu."""
+    return {"id": k["id"], "text": k["nachrichten"][0]["text"] if k["nachrichten"] else "", "path": k.get("path"),
+            "status": faden_status(k),
+            **dict(zip(("stand", "wer"), faden_stand(k))),
+            "nachrichten": k["nachrichten"], "erledigt": k.get("erledigt"), "an": k.get("an") or "Claude",
+            "vom_agenten": bool(k.get("vom_agenten")), "zu": k.get("zu")}
+
+
 def faden_fremd(k):
     """Faden eines anderen Branches für die Seite: Ort nur als Text (Zeilen gehören zu jenem Stand), nur lesen."""
-    return {"id": k["id"], "text": k["nachrichten"][0]["text"] if k["nachrichten"] else "", "path": k.get("path"),
-            "a": k.get("a"), "b": k.get("b"), "datei": None, "im_diff": False, "unter": None, "problem": None,
-            "status": faden_status(k),
-            **dict(zip(("stand", "wer"), faden_stand(k))), "nachrichten": k["nachrichten"],
-            "erledigt": k.get("erledigt"), "an": k.get("an") or "Claude", "vom_agenten": bool(k.get("vom_agenten")),
-            "zu": k.get("zu"), "see_also": [], "links": [], "lesen": True, "fremd": k.get("branch") or "ohne Branch"}
+    return {"a": k.get("a"), "b": k.get("b"), "datei": None, "im_diff": False, "unter": None, "problem": None,
+            "see_also": [], "links": [], "lesen": True, "fremd": k.get("branch") or "ohne Branch", **faden_felder(k)}
 
 
 def neue_nachricht(von, text, gesendet=False, wer=None):
@@ -139,18 +136,18 @@ def faden_zu(waggon, akte, struktur, zu):
         x = kommentar_finden(akte, kid)
         if not x:
             return "Kommentar nicht mehr vorhanden – Seite neu laden", None
-        return None, {"zu": zu, "refs": x.get("refs") or (struktur or {}).get("refs"), "path": x.get("path"),
-                      "old_path": x.get("old_path"), "a": x.get("a"), "b": x.get("b")}
+        return None, {"zu": zu, "refs": x.get("refs") or (struktur or {}).get("refs"),
+                      **ort_felder(x.get("path"), x.get("old_path"), x.get("a"), x.get("b"))}
     if art == "h" and waggon.kann["review"]:
         h = next((h for h in hinweise_aufloesen(waggon, akte, struktur)[0] if h["key"] == kid), None)
         if not h:
             return "Hinweis nicht mehr vorhanden – Seite neu laden", None
-        return None, {"zu": zu, "path": h["path"] or None, "old_path": h["path"] or None, "a": h["a"], "b": h["b"]}
+        return None, {"zu": zu, **ort_felder(h["path"] or None, h["path"] or None, h["a"], h["b"])}
     if art == "d" and waggon.kann["review"] and struktur:
         d = next((d for d in diskussionen_fuer_seite(akte, struktur) if str(d["diskussion"]) == kid), None)
         if not d:
             return "Diskussion nicht mehr vorhanden – „↻ MR-Daten“", None
-        return None, {"zu": zu, "path": d["path"], "old_path": d["path"], "a": d["a"], "b": d["b"]}
+        return None, {"zu": zu, **ort_felder(d["path"], d["path"], d["a"], d["b"])}
     return "zu: k:<Kommentar-id>, h:<Hinweis-key> oder d:<Diskussions-id>", None
 
 

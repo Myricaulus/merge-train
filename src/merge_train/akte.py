@@ -435,6 +435,12 @@ def datei_index(struktur, pfad):
     return None
 
 
+def ort_felder(path, old_path, a, b):
+    """Die Ort-Felder eines Eintrags (wo er liegt): path, old_path, a (alte Zeile), b (neue Zeile) – gleiche Form für
+    Kommentar, Hinweis, Diskussion und den Faden, der daran hängt."""
+    return {"path": path, "old_path": old_path, "a": a, "b": b}
+
+
 def faden_damals(k):
     """Ort und Code eines Fadens, wie er angelegt wurde – für „hat sich seitdem geändert“ und „damals“, wenn der Ort im
     Stand der Seite nicht zu finden ist: („Zeilen ab–b“ bzw. „Zeile b“, Text der ersten Zeile oder None)."""

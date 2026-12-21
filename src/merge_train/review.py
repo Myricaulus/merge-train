@@ -66,6 +66,19 @@ def kommentare_fuer_seite(akte, struktur):
     return out
 
 
+def ort_im_diff(struktur, pfad, eintrag, b, unter=None):
+    """Ort eines Eintrags (Faden, Diskussion) im Diff des aktuellen Stands: (Datei-Index, a, im Diff, unter-Meldung).
+    a = das gemerkte a, wenn kein b, sonst die aktuelle Zeile b. Liegt b außerhalb des Diff, gibt es die unter-Meldung
+    – außer der Aufrufer hat schon eine. Kontextzeilen hängen unter dem Dateinamen („aufklappen")."""
+    i = datei_index(struktur, pfad)
+    f = struktur["dateien"][i] if i is not None else None
+    a = alt_zeile(f, b) if f and b else (eintrag.get("a") if not eintrag.get("b") else None)
+    drin = bool(f and (a or b) and im_diff(f, a, b))
+    if f and b and not drin and not unter:
+        unter = f"Zeile {b} liegt außerhalb der Änderungen"
+    return i, a, drin, unter
+
+
 def diskussionen_fuer_seite(akte, struktur):
     """Alle GitLab-Diskussionen als Threads für die Seite, in der Form der Gesprächsfäden (gespraech_daten) mit
     ziel "gitlab": eigene veröffentlichte Kommentare wie die anderer, Nachrichten (von ich | andere; eigene
@@ -93,12 +106,7 @@ def diskussionen_fuer_seite(akte, struktur):
                 geaendert = {"text": "lokal geändert" if lokal else "seit dem Kommentar geändert", "zeile": b,
                              "damals": zeile_text(ordner, von, ort["path"], b)}
             b = neu
-        i = datei_index(struktur, ort.get("path"))
-        f = struktur["dateien"][i] if i is not None else None
-        a = ort.get("a") if not ort.get("b") else (alt_zeile(f, b) if f and b else None)
-        drin = bool(f and (a or b) and im_diff(f, a, b))
-        if f and b and not drin and not unter:
-            unter = f"Zeile {b} liegt außerhalb der Änderungen"
+        i, a, drin, unter = ort_im_diff(struktur, ort.get("path"), ort, b, unter)
         von = lambda wer_id: "ich" if wer_id == ich_id else "andere"
         nachrichten = [{"id": d.get("note_id"), "von": "ich" if k else von(d.get("wer_id")), "wer": d["wer"],
                         "text": k["text"] if k else d["text"], "zeit": d["zeit"], "gesendet": d["zeit"]}]
@@ -155,13 +163,23 @@ def zeile_text(ordner, sha, pfad, n):
     return zeilen[n - 1].strip() if 0 < n <= len(zeilen) else ""
 
 
+def seite_grundlage(waggon, seite=None):
+    """Akte und Struktur der Seite für die Datenfunktionen (gespraech_daten, review_daten): (Akte, Struktur, Fehler).
+    Struktur None ohne Fehler: ohne Schlüssel seite – dann holt der Aufrufer den Stand der aktuellen Seite selbst
+    herein. Ist seite angegeben und unbekannt: (Akte, None, Fehlerdict zum Zurückgeben)."""
+    akte = akte_lesen(waggon)
+    struktur = seiten_struktur(waggon, seite, akte=akte)
+    if struktur is None and seite:
+        return akte, None, {"ok": False, "text": "Seite unbekannt – neu laden"}
+    return akte, struktur, None
+
+
 def review_daten(mr, ansicht=None, seite=None):
     """Review der Seite mit Schlüssel seite (ohne: der zuletzt gebauten, sonst neu gebaut): Kommentare, Hinweise,
     Diskussionen auf ihren Stand umgerechnet."""
-    akte = akte_lesen(mr)
-    struktur = seiten_struktur(mr, seite, akte=akte)
-    if struktur is None and seite:
-        return {"ok": False, "text": "Seite unbekannt – neu laden"}
+    akte, struktur, fehler = seite_grundlage(mr, seite)
+    if fehler:
+        return fehler
     if struktur is None:
         _, struktur = branch_seite(mr)
         akte = akte_lesen(mr)
