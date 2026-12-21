@@ -516,7 +516,7 @@ URTEILE = {"kommentieren": "", "genehmigen": "In GitLab genehmigt", "aendern": "
 
 
 def urteil_knopf(urteil):
-    """Name des Urteils wie auf der Seite (URTEILE in review.js)."""
+    """Name des Urteils wie auf der Seite (URTEILE in review_gitlab.js)."""
     return {"genehmigen": "Genehmigen", "aendern": "Ändern lassen"}.get(urteil, urteil)
 
 

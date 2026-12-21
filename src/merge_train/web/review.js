@@ -1,13 +1,15 @@
-// Diff-Seiten: Review-Kommentare, Agent-Hinweise (drafts) und Gesprächsfäden an den Zeilen; Eingabefelder, Senden,
-// Abschließen; fragt alle 4 s den Stand ab (neue Daten, neuer Stand: neuHolen, neue Nummer des Zugs: zugNrPruefen,
-// neuer Server). Braucht von App: waggon, kann,
+// Diff-Seiten: Review-Kommentare, Agent-Hinweise (drafts) und Gesprächsfäden an den Zeilen; Eingabefelder, Senden;
+// fragt alle 4 s den Stand ab (neue Daten, neuer Stand: neuHolen, neue Nummer des Zugs: zugNrPruefen,
+// neuer Server). Der GitLab-Teil (Diskussions-Aktionen, „Review abschließen“, Auscheck-Hinweis) sitzt in
+// review_gitlab.js (GL3a). Braucht von App: waggon, kann,
 // el, uhrzeit, melden, meldung, serverWeg, dateien, dateiLinks, kopfhoeheSetzen, aus diff.js waggonAbfrage, nurLesen,
 // seitAnsicht, zeileZeigen, ortZeigen, zeileFinden, popup, sieheAuch, ortLink, dateiLaden, kommentarListe,
 // siteReload (zug.js); später
 // geladen: hudZeichnen, serverLed, serverStandSetzen, gehZu, sichtbar (hud.js), zugHolen, zugNrPruefen (bahnhof.js),
-// neuHolen (tausch.js), komfortGezeichnet (hud.js). Stellt bereit: review (Daten der Seite),
-// zeichnen, STAENDE, werZeichen, direkt, fadenErledigen, kommentarAktion, reviewLaden, komfortLesen, komfortSetzen,
-// komfortFragen.
+// neuHolen (tausch.js), komfortGezeichnet (hud.js), GITLAB_AKTIONEN, abschliessenStand, antwortAuf,
+// auscheckHinweis (review_gitlab.js). Stellt bereit: review (Daten der Seite),
+// zeichnen, STAENDE, werZeichen, direkt, sofort, posten, komfortPopup, fadenErledigen, kommentarAktion, reviewLaden,
+// komfortLesen, komfortSetzen, komfortFragen.
 (() => {
   const {
     el,
@@ -124,17 +126,9 @@
   } // Fragen an den Agenten: Fäden, nie ins Review
   // Ein Thread, zwei Ziele: Fragen an den Agenten (Fäden) oder eine GitLab-Diskussion. ziel(k)(d) führt die Aktion d
   // (antworten, erledigt, oeffnen, aendern/loeschen mit nid, loeschen ohne nid = ganzer Faden) am richtigen Ziel aus.
-  const GITLAB_AKTIONEN = {
-    antworten: (k, d) => ({aktion: 'antworten', diskussion: k.diskussion, text: d.text, sofort: sofort() ? 1 : ''}),
-    erledigt: k => ({aktion: 'erledigen', diskussion: k.diskussion}),
-    oeffnen: k => ({aktion: 'wiedereroeffnen', diskussion: k.diskussion}),
-    abhaken: k => ({aktion: 'abhaken', diskussion: k.diskussion}), // lokal erledigt, GitLab bleibt offen
-    aufhaken: k => ({aktion: 'aufhaken', diskussion: k.diskussion}),
-    aendern: (_k, d) => ({aktion: 'aendern', id: d.nid, text: d.text}), // Antwort-Entwurf = Review-Kommentar
-    loeschen: (_k, d) => ({aktion: 'loeschen', id: d.nid})
-  };
+  // Die GitLab-Payloads liegen in review_gitlab.js (GITLAB_AKTIONEN).
   function ziel(k) {
-    if (k.ziel === 'gitlab') return d => kommentarAktion(GITLAB_AKTIONEN[d.aktion](k, d));
+    if (k.ziel === 'gitlab') return d => kommentarAktion(App.GITLAB_AKTIONEN[d.aktion](k, d));
     return d => {
       const p = fadenAktion(Object.assign({id: k.id}, d));
       return d.aktion === 'antworten' ? p.then(sofortSenden) : p;
@@ -264,7 +258,7 @@
     (name === 'sofort' ? sofort : direkt)(w);
     document.querySelectorAll('.sofort-haken').forEach(x => (x.checked = sofort()));
     if (name === 'direkt') {
-      abschliessenStand();
+      App.abschliessenStand?.();
       kommentarListe(); // Filter „Entwurf in GitLab“ nur ohne direkt
     }
     App.komfortGezeichnet?.();
@@ -790,7 +784,7 @@
         ex.status ? el('span', {class: 'badge'}, 'Status: ' + ex.status) : null,
         kn
       ),
-      ...[antwortAuf(ex.reply_to)].filter(Boolean), // append schreibt null sonst als Text
+      ...[App.antwortAuf?.(ex.reply_to)].filter(Boolean), // append schreibt null sonst als Text
       el('div', {class: 'kt'}, h.text)
     );
     const sa = sieheAuch(h.see_also);
@@ -804,19 +798,6 @@
     }
     angehaengt(box, zuSchluessel.hinweis(h), nurLesen || h.lesen || h.status === 'verworfen' ? null : kn);
     return box;
-  }
-  /** Antwortentwurf (Marker reply_to): auf welche GitLab-Diskussion er antwortet, mit ihrem ersten Beitrag. */
-  function antwortAuf(did) {
-    if (!did) return null;
-    const d = review.diskussionen.find(x => String(x.diskussion) === String(did)),
-      m = d && d.nachrichten[0];
-    return el(
-      'div',
-      {class: 'sub antwortauf'},
-      m
-        ? '↩ Antwort auf ' + (m.wer || 'GitLab') + ': „' + (m.text.length > 120 ? m.text.slice(0, 120) + '…' : m.text) + '“'
-        : '↩ Antwort auf eine Diskussion, die es nicht mehr gibt (↻ MR-Daten)'
-    );
   }
   /** Box unter Zeile r (hinter schon eingefügten Boxen): inline über die ganze Breite, nebeneinander nur auf der Seite
    *  ihres Orts (b → rechts, nur a → links). ort {a, b} steht an der Zeile (data-ka/-kb) fürs Verschieben. */
@@ -982,7 +963,7 @@
       kopfhoeheSetzen();
       return;
     }
-    abschliessenStand();
+    App.abschliessenStand?.();
     gsStand(
       n +
         ' Kommentar(e)' +
@@ -1304,91 +1285,6 @@
       agenten().length > 0
     );
   });
-  const abschliessenKnopf = document.getElementById('abschliessen');
-  // Urteil des Reviews (Split-Knopf „▾“ rechts): kommentieren ist der Standard, genehmigen und ändern lassen gelten nur
-  // für das nächste Abschließen (nicht gespeichert – ein versehentliches Genehmigen soll nicht hängen bleiben)
-  const URTEILE = {
-    kommentieren: ['Review abschließen → GitLab', 'Kommentieren', 'nur die Kommentare senden (Standard)'],
-    genehmigen: ['Genehmigen → GitLab', 'Genehmigen', 'Kommentare senden und den MR genehmigen (Approve) – auch ohne Kommentar'],
-    aendern: ['Ändern lassen → GitLab', 'Ändern lassen', 'Kommentare senden und Änderungen anfordern (Request changes)']
-  };
-  let urteil = 'kommentieren';
-  function urteilSetzen(u) {
-    urteil = u;
-    abschliessenKnopf.textContent = URTEILE[u][0];
-    abschliessenKnopf.parentNode.classList.toggle('u-aendern', u === 'aendern');
-    abschliessenStand();
-  }
-  if (abschliessenKnopf) {
-    const menue = el('div', {class: 'urteilmenue', hidden: true}),
-      auf = el('button', {class: 'urteilauf', title: 'Urteil wählen: kommentieren, genehmigen, ändern lassen'}, '▾'),
-      split = el('span', {class: 'split'});
-    for (const [u, [, name, titel]] of Object.entries(URTEILE)) {
-      const b = el('button', {title: titel}, name);
-      b.dataset.u = u;
-      b.addEventListener('click', () => {
-        menue.hidden = true;
-        urteilSetzen(u);
-      });
-      menue.append(b);
-    }
-    auf.addEventListener('click', e => {
-      e.stopPropagation();
-      menue.hidden = !menue.hidden;
-      menue.querySelectorAll('button').forEach(b => b.classList.toggle('akt', b.dataset.u === urteil));
-    });
-    document.addEventListener('click', e => {
-      if (!menue.hidden && !split.contains(e.target)) menue.hidden = true;
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') menue.hidden = true;
-    });
-    abschliessenKnopf.replaceWith(split);
-    split.append(abschliessenKnopf, auf, menue);
-    if (abschliessenKnopf.hidden) split.hidden = true;
-  }
-  /** „Review abschließen“ nur, wenn es lokale Entwürfe (staged) gibt – mit Urteil (genehmigen …) immer. */
-  function abschliessenStand() {
-    if (!abschliessenKnopf || abschliessenKnopf.dataset.laeuft) return;
-    const inGitlab = direkt() ? review.in_gitlab || 0 : 0;
-    abschliessenKnopf.disabled = !review.ausstehend && !inGitlab && urteil === 'kommentieren';
-    abschliessenKnopf.title =
-      urteil !== 'kommentieren'
-        ? URTEILE[urteil][2] +
-          (review.ausstehend ? ' (' + review.ausstehend + ' lokale Entwürfe' + (direkt() ? ', veröffentlicht)' : ' als Entwürfe)') : '')
-        : review.ausstehend || inGitlab
-        ? (review.ausstehend ? review.ausstehend + ' lokale Entwürfe ' : '') +
-          (inGitlab ? (review.ausstehend ? 'und ' : '') + inGitlab + ' Entwürfe in GitLab ' : '') +
-          (direkt()
-            ? 'in GitLab veröffentlichen (eine Benachrichtigung)'
-            : 'als Entwürfe („Review starten“) in den MR übertragen – veröffentlicht wird erst in GitLab')
-        : 'keine lokalen Entwürfe – nichts zu übertragen';
-  }
-  if (abschliessenKnopf)
-    // Veröffentlichungs-Entscheidung (Komfort): solange offen, kommt das Popup zuerst – der Versand wartet
-    abschliessenKnopf.addEventListener('click', () => komfortPopup(() => {
-      abschliessenKnopf.dataset.laeuft = 1;
-      abschliessenKnopf.disabled = true;
-      App.melden(
-        urteil !== 'kommentieren'
-          ? URTEILE[urteil][1] + ' in GitLab …'
-          : direkt()
-            ? 'veröffentlicht in GitLab …'
-            : 'überträgt Entwürfe nach GitLab …'
-      );
-      post('/api/abschliessen', {direkt: direkt() ? 1 : '', urteil}).then(d => {
-        delete abschliessenKnopf.dataset.laeuft;
-        abschliessenKnopf.disabled = false;
-        if (d.ok) urteilSetzen('kommentieren');
-        else abschliessenStand();
-        App.melden((d.text || '') + (d.web_url ? ' → in GitLab prüfen ↗' : ''));
-        if (d.review) {
-          Object.assign(review, d.review);
-          zeichnen();
-        }
-        App.zugHolen();
-      });
-      }));
   // auch im Hintergrund: Lebenszeichen der Seite (horchen hört auf, wenn keins mehr kommt). Neuer Server (neu gebaut
   // oder Einstellung geändert): Seite neu laden, sobald kein Eingabefeld offen ist. veraltet = die Seite zeigt nicht
   // mehr den neuesten Stand (neu gebaut: CLI, MR-Daten; lokal: im Repo hat sich etwas geändert) → je Datei tauschen
@@ -1402,23 +1298,6 @@
     } catch (_) {}
     location.reload();
   }
-  // Quell-Branch des MR nicht ausgecheckt (api/stand, auscheck_hinweis): Hinweis „nur lesen“ unter den Commits, mit
-  // Knopf „auschecken“ (data-g, bahnhof.js); weg, sobald er ausgecheckt ist
-  function auscheckHinweis(h) {
-    let e = document.getElementById('auscheck');
-    if (!h) return e && e.remove();
-    if (!e) {
-      e = el('div', {id: 'auscheck', class: 'warn lokal'});
-      document.getElementById('nachcommits').after(e);
-    }
-    if (e.dataset.text === h.text) return;
-    e.dataset.text = h.text;
-    e.replaceChildren(
-      h.text + ' ',
-      el('button', {'data-g': 'auschecken', 'data-meldung': 'checkt ' + h.branch + ' aus …',
-        title: 'Nur bei sauberem Arbeitsverzeichnis; fehlt der Branch lokal, entsteht er aus origin'}, '⎇ ' + h.branch + ' auschecken')
-    );
-  }
   function pruefen() {
     fetch('/api/stand?' + waggonAbfrage() + App.sichtbar())
       .then(r => r.json())
@@ -1426,7 +1305,7 @@
         if (d.geh) return App.gehZu(d.geh);
         if (d.server) App.serverStandSetzen(d.server);
         if (d.meldung) App.melden(d.meldung);
-        auscheckHinweis(d.auschecken);
+        App.auscheckHinweis?.(d.auschecken);
         if (d.version && waggon.version && d.version !== waggon.version)
           return neuLaden('merge-train wurde aktualisiert – Seite neu geladen');
         if (d.veraltet) App.neuHolen();
@@ -1448,6 +1327,9 @@
     STAENDE,
     werZeichen,
     direkt,
+    sofort,
+    posten: post,
+    komfortPopup,
     fadenErledigen,
     kommentarAktion,
     reviewLaden: laden
