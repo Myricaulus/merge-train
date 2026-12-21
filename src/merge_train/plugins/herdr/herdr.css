@@ -1,0 +1,16 @@
+/* herdr-Ansicht (plugins/herdr/herdr.js): links die Spalte der offenen Terminals, dann die Dateiliste, rechts der
+   Diff. „t“ bzw. der Knopf ⇤ klappt die linke Spalte ein (body.herdr-fokus) – der Diff bekommt den Platz. */
+body.herdr-ansicht .rahmen{grid-template-columns:minmax(170px,230px) minmax(220px,300px) 1fr}
+#herdr-spalte{position:sticky;top:calc(var(--kopfh,60px) + 16px);align-self:start;max-height:calc(100vh - var(--kopfh,60px) - 32px);
+overflow:auto;overscroll-behavior:contain;border:1px solid var(--rand);border-radius:6px;font-size:13px}
+#herdr-spalte h2{font-size:13px;margin:0;padding:6px 10px;background:var(--kopf);border-bottom:1px solid var(--rand);
+position:sticky;top:0}
+#herdr-spalte .terminal{display:block;width:100%;text-align:left;padding:5px 10px;border:0;border-bottom:1px solid var(--rand);
+background:none;color:inherit;font:inherit;cursor:pointer}
+#herdr-spalte .terminal:hover{background:rgba(127,127,127,.12)}
+#herdr-spalte .terminal.aktiv{background:var(--kopf);box-shadow:inset 2px 0 0 currentColor}
+#herdr-spalte .terminal.leer{opacity:.55}
+#herdr-spalte .adresse{display:block;font-weight:600}
+#herdr-spalte .zeile2{display:block;font-size:11px;opacity:.8}
+body.herdr-fokus .rahmen{grid-template-columns:minmax(220px,300px) 1fr}
+body.herdr-fokus #herdr-spalte{display:none}

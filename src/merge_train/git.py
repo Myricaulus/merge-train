@@ -145,13 +145,15 @@ def stand_mit(wurzel, head, fassungen, text):
         return git(wurzel, "commit-tree", baum, "-p", head, "-m", text, env=env).strip()
 
 
-def arbeitsstand(wurzel):
+def arbeitsstand(wurzel, status=None):
     """Das Arbeitsverzeichnis (geänderte, neue nicht ignorierte und gelöschte Dateien) als Commit-Objekt, ohne Index,
-    Branch oder Dateien anzufassen: Kopie des Index, add -A, write-tree, commit-tree (eigener_commit_env). Ohne Änderungen: HEAD."""
+    Branch oder Dateien anzufassen: Kopie des Index, add -A, write-tree, commit-tree (eigener_commit_env). Ohne Änderungen: HEAD.
+    status: ein schon berechnetes Porcelain-Ergebnis, sonst wird es hier geholt."""
     import tempfile
     head = git(wurzel, "rev-parse", "HEAD").strip()
-    status = git(wurzel, "status", "--porcelain=v1", "-z", "--untracked-files=all", check=False,  # Index nicht auffrischen:
-                 env=dict(os.environ, GIT_OPTIONAL_LOCKS="0")) or ""  # sonst meldet der Beobachter die eigene Prüfung
+    if status is None:
+        status = git(wurzel, "status", "--porcelain=v1", "-z", "--untracked-files=all", check=False,  # Index nicht auffrischen:
+                     env=dict(os.environ, GIT_OPTIONAL_LOCKS="0")) or ""  # sonst meldet der Beobachter die eigene Prüfung
     if not status:
         return head
     merkmal = [head, status]
