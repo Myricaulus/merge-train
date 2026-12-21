@@ -7,6 +7,7 @@ gemeldet). Einstiegspunkte sind ausgenommen, jede Ausnahme mit Grund:
   - Dunder-Namen (__init__, __repr__ …): das Python-Protokoll nennt sie.
   - @route-dekorierende Funktionen: die Routen-Tabelle (server.ROUTEN, PRAEFIX_ROUTEN) ruft sie auf, nur der
     Dekorator kennt den Namen.
+  - Testklassen und test_-Methoden in test_*.py: unittest findet sie beim Namen (Lader, Sammelklasse).
   - AUSNAHMEN unten: Schnittstellen-Methoden, die die Stdlib beim Namen nennt.
 
 Aufruf: python3 werkzeug/tot_finden.py [--diff REV] [--hinweis]
@@ -98,6 +99,8 @@ def finden(root=HIER, diff=None):
             continue  # Ausnahme mit Grund in AUSNAHMEN; Dunder nennt das Python-Protokoll
         if "route" in dekos:
             continue  # Routen-Tabelle: nur der Dekorator kennt den Namen
+        if os.path.basename(rel).startswith("test_") and (name.startswith("test_") or art == "class"):
+            continue  # Testdatei: unittest findet Klassen und test_-Methoden beim Namen (Einstiegspunkte)
         n = sum(len(re.findall(r"(?<!\w)" + re.escape(name) + r"(?!\w)", t)) for t in texte.values())
         if n > 1:
             continue

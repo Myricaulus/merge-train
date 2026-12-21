@@ -1861,7 +1861,8 @@ class TotFindenTest(unittest.TestCase):
     def baum(self, ort):
         """Kleiner Baum: a.js stellt App.toter bereit (niemand liest es) und hat eine tote und eine lebende JS-Funktion;
         modul.py eine tote und eine lebende Python-Funktion (tests/benutzer.py nutzt die lebende); plugins/eig einen
-        toten Helfer und einen @route-Einstiegspunkt (Routen-Tabelle)."""
+        toten Helfer und einen @route-Einstiegspunkt (Routen-Tabelle); plugins/eig/tests/test_einheiten.py eine
+        Testklasse mit test_-Methode (unittest-Einstiegspunkte) und eine tote Helferfunktion."""
         def schreib(rel, text):
             os.makedirs(os.path.dirname(os.path.join(ort, rel)), exist_ok=True)
             open(os.path.join(ort, rel), "w", encoding="utf-8").write(text)
@@ -1876,6 +1877,9 @@ class TotFindenTest(unittest.TestCase):
         schreib("src/merge_train/plugins/eig/__init__.py",
                 "def toter_plugin_helfer():\n    pass\n\n\n"
                 '@route("GET", "/eig")\ndef eigene_route(anfrage):\n    return None\n')
+        schreib("src/merge_train/plugins/eig/tests/test_einheiten.py",
+                "import unittest\n\n\nclass BeispielTests(unittest.TestCase):\n"
+                "    def test_einen(self):\n        pass\n\n\ndef toter_helfer():\n    pass\n")
         schreib("tests/benutzer.py", "from merge_train.modul import lebende_python_funktion\n")
 
     def test_tote_definitionen_und_einstiegspunkte(self):
@@ -1886,6 +1890,11 @@ class TotFindenTest(unittest.TestCase):
             self.assertIn(("src/merge_train/plugins/eig/__init__.py", "toter_plugin_helfer"), gefunden)
             self.assertNotIn(("src/merge_train/modul.py", "lebende_python_funktion"), gefunden)
             self.assertNotIn(("src/merge_train/plugins/eig/__init__.py", "eigene_route"), gefunden)  # @route: Tabelle
+            # Testdatei: unittest findet Klasse und test_-Methode beim Namen; ein toter Helfer bleibt tot
+            test_datei = "src/merge_train/plugins/eig/tests/test_einheiten.py"
+            self.assertNotIn((test_datei, "BeispielTests"), gefunden)
+            self.assertNotIn((test_datei, "test_einen"), gefunden)
+            self.assertIn((test_datei, "toter_helfer"), gefunden)
 
     def test_toter_app_name_und_js_funktion(self):
         with tempfile.TemporaryDirectory() as tmp:
