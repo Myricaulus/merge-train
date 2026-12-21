@@ -144,19 +144,20 @@
         ? kommentarAktion(Object.assign({}, d, {aktion: 'neu', text: t}))
         : fadenAktion(Object.assign({}, d, {aktion: 'neu', an: agenten()[0], text: t})).then(sofortSenden);
   }
-  /** Gespeicherter Haken (localStorage, bleibt gespeichert): mit w wird geschrieben (w ? '1' : ''), ohne w gelesen.
-   * Unbekannt (Schlüssel fehlt) ist aus; ältere Werte zählen noch ('0' ist aus, 1 ist an). */
-  function gemerkt(name, w) {
+  /** Gespeicherter Haken (localStorage, bleibt gespeichert): mit w wird geschrieben (w ? '1' : aus), ohne w gelesen.
+   * Unbekannt (Schlüssel fehlt) ist aus; ältere Werte zählen noch ('0' ist aus, 1 ist an). `aus` ist der Wert für
+   * „aus“ je Schlüssel – sofort/direkt schreiben '0', fremdeFaeden '' (!!'0' wäre wahr, dort darf '0' nicht hin). */
+  function gemerkt(name, w, aus) {
     try {
-      if (w !== undefined) localStorage[name] = w ? '1' : '';
+      if (w !== undefined) localStorage[name] = w ? '1' : aus;
       const v = localStorage[name];
       return v === '1' || v === 1;
     } catch (_) {
       return false;
     }
   }
-  function sofort(w) { return gemerkt('sofort', w); } // „sofort senden“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
-  function direkt(w) { return gemerkt('direkt', w); } // „direkt veröffentlichen“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
+  function sofort(w) { return gemerkt('sofort', w, '0'); } // „sofort senden“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
+  function direkt(w) { return gemerkt('direkt', w, '0'); } // „direkt veröffentlichen“, bleibt gespeichert; unbekannt (Schlüssel fehlt) ist aus
   // Komfort-Einstellungen (Schema: Default unbekannt, „aus“ = defensive, sichere Einstellung, „ein“ = mehr Komfort,
   // aber mehr Vertrauen in die Software). Unbekannt zeigt sich als aus. Angenommen wird der Wert nur durch das
   // einmalige Komfort-Popup (okay) oder einen expliziten Klick auf ein Häkchen (Dialog, Optionen-Tafel).
@@ -262,7 +263,7 @@
     App.komfortGezeichnet?.();
   };
   App.komfortFragen = () => komfortPopup(() => App.komfortGezeichnet?.());
-  function zeigFremde(w) { return gemerkt('fremdeFaeden', w); } // „Fäden anderer Branches zeigen“, bleibt gespeichert
+  function zeigFremde(w) { return gemerkt('fremdeFaeden', w, ''); } // „Fäden anderer Branches zeigen“, bleibt gespeichert
   const SOFORT_TITEL =
     'gleich abschicken: Fragen an den Agenten ohne „' +
     (mitReview ? 'Fragen' : 'Feedback') +
@@ -966,7 +967,7 @@
     abmeldenKnopf.hidden = !review.horcht;
     document.title = (neu ? '(' + neu + ') ' : '') + seitenTitel;
   }
-  function vorher(w) { return gemerkt('promptVorher', w); } // „Prompt vor dem Senden zeigen“, bleibt gespeichert
+  function vorher(w) { return gemerkt('promptVorher', w, ''); } // „Prompt vor dem Senden zeigen“, bleibt gespeichert
   const WEGE = {
     abholen: () => 'beim Abholen (agent feedback bzw. horchen)',
     wartet: () => 'gesendet, noch nicht abgeholt – so bekommt es der Agent beim Abholen',
