@@ -239,8 +239,11 @@
     if (!href || href.startsWith('#') || href.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
     const d = a.closest('.datei');
     if (!d) return;
-    const pfad = href.split('#')[0].split('?')[0],
-      teile = pfad.startsWith('/') ? [] : d.dataset.pfad.split('/').slice(0, -1),
+    let pfad = href.split('#')[0].split('?')[0];
+    try {
+      pfad = decodeURIComponent(pfad); // markdown-it kodiert Leerzeichen und Umlaute (%20, %C3%BC), data-pfad nicht
+    } catch (_) {}
+    const teile = pfad.startsWith('/') ? [] : d.dataset.pfad.split('/').slice(0, -1),
       ziel = [];
     teile.concat(pfad.split('/')).forEach(t => (t === '..' ? ziel.pop() : (t && t !== '.' && ziel.push(t))));
     const z = ziel.join('/');
