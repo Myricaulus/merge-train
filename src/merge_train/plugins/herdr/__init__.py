@@ -36,6 +36,11 @@ class HerdrQuelle(Quelle):
     def kann(self, waggon):
         return {"review": False, "fertig": False, "committen": False, "schicht": False}
 
+    def branch(self, waggon):
+        """Fäden (Gespräch, „An Agent senden“) hängen am Terminal, nicht am Branch: die Adresse ist über
+        Repo-Wechsel und neue Fassungen gleich – wie „myrling“ bei myrbote."""
+        return waggon.name
+
     def seite(self, waggon, ansicht=None):
         return herdr_seite(waggon, ART, ansicht=ansicht)
 

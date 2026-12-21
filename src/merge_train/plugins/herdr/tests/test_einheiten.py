@@ -74,6 +74,11 @@ class Art(unittest.TestCase):
         for gut in ("t3", "t1k", "t-2_x", "a.b"):
             ART.waggon(gut)  # darf durchgehen
 
+    def test_faden_schluessel(self):
+        """Fäden hängen am Terminal, nicht am Branch: der Schlüssel für Gespräch und „An Agent senden“ ist
+        die Adresse – ohne diese Methode lief jeder Fäden-Aufruf auf einen AttributeError."""
+        self.assertEqual(QUELLE.branch(ART.waggon("t9")), "t9")
+
 
 class Wagen(unittest.TestCase):
     """Der Wagenzug aus einer hc-Liste: offen/leer/fehlt, Zahlen, fassung."""
