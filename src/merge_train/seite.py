@@ -277,7 +277,7 @@ def struktur_der_seite(waggon, seite):
 
 def seiten_daten(struktur, n, **mehr):
     """const MR = … für die Seite (kann: was der Waggon kann, siehe Quellen; seite: Schlüssel ihrer Struktur)."""
-    from .quellen import extern_von  # quellen braucht seite
+    from .schicht import extern_von  # schicht nennt keinen Anbieter; die Kern-Schicht meldet sich selbst an
     sid, head, ans = struktur["id"], struktur["refs"]["head_sha"], struktur.get("ansicht")
     waggon = Waggon.aus_id(sid)
     return json.dumps(dict(mehr, id=sid, sha=head, k=schluessel(), dateien=n, kann=waggon.kann, version=VERSION,

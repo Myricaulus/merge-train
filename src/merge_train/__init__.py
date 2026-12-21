@@ -16,6 +16,7 @@
   quellen        Lokal und GitLab: Ort, Seite und Waggons je Quelle
   zuhoerer       Agenten-Sessions, die zuhören
   review         Review-Kommentare, Abgleich mit GitLab, abschließen
+  schicht_gitlab GitLab als Kern-Schicht: umhüllt gitlab.py und review.py für die Schicht-Schnittstelle (GL2)
   gespraech      Gespräch mit dem Agenten
   server         HTTP-Server: Routen und Handler
   plugins        Plugins laden (plugins/<name>/, Einstellung plugins): Arten, Quellen, Frachtbriefe, Routen, JS/CSS

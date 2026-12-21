@@ -2116,12 +2116,13 @@ class LogPruefenTest(unittest.TestCase):
 
 
 class SchalterTest(unittest.TestCase):
-    """Der GitLab-Schalter braucht seinen Befehl (glab): ohne ihn ist jeder Abruf ein Fehlschlag – der Takt der
-    MR-Liste würde jeden Lauf denselben Fehler ins Log schreiben. LOKAL braucht keinen Befehl."""
+    """GitLab braucht seinen Befehl (glab): ohne ihn ist jeder Abruf ein Fehlschlag – der Takt der MR-Liste würde
+    jeden Lauf denselben Fehler ins Log schreiben. LOKAL (Schalter) braucht keinen Befehl."""
 
     def test_gitlab_an_nur_mit_glab(self):
         from merge_train.einstellungen import KONF
-        from merge_train.quellen import GITLAB, LOKAL
+        from merge_train.quellen import LOKAL
+        from merge_train.schicht_gitlab import GITLAB  # GL2: GitLab ist eine Kern-Schicht, kein Schalter mehr
         pfad = os.environ.get("PATH", "")
         mit = tempfile.mkdtemp(prefix="schalter-")
         ohne = tempfile.mkdtemp(prefix="schalter-ohne-")  # leer: kein glab darin

@@ -13,11 +13,11 @@ from .beobachter import neue_zeilen, seite_veraltet
 from .gitlab import MR_DETAILS, GitLabFehler, liste_unveraendert, mr_liste_faellig, eigener_mr, mr_aus_kennung, mr_bereit, mr_index, mr_liste, mr_liste_holen, mr_meta_holen, mr_ref, mr_vollstaendig, mr_waggon
 from .ansichten import ansicht_lesen
 from .seite import VERSION, branch_seite, rest_daten, seiten_teile, startseite
-from .quellen import (BRANCH, GITLAB, LOKAL, QUELLEN, SCHICHTEN, ZUG_FORTSCHRITT, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
+from .quellen import (BRANCH, LOKAL, QUELLEN, ZUG_FORTSCHRITT, abgeben, abgestellt_setzen, abstellen, akten_waggon, alle_wagen, ankuppeln, fertig, mr_erstellen, mr_planen,
                       offene_wagen, projekt_einstellen, projekt_einstellung, mrs_nachholen, quelle, schluessel_von, vorher_holen, zug_nr)
 from .zweig import branch_ort, projekt_von, projekt_waggon
 from .zuhoerer import feedback_senden, horcht, kontext, prompt_lesen, prompt_vorschau, seite_lebt, session_starten, zuhoerer, zuhoerer_abmelden
-from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, datei_teil, hinweis_aktion, kommentar_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
+from .review import (NUR_LESEN, abschliessen, auscheck_hinweis, auschecken_versuchen, datei_nachladen, datei_teil, hinweis_aktion, mr_auschecken, mr_daten_holen, mr_gitlab_holen, mr_zu, seiten_struktur, stand,
     vergleich_daten, zeilen_daten)
 from .gespraech import gespraech_aktion, wagen_daten
 from .wagendetails import wagen_details
@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler
 from dataclasses import dataclass
 from typing import NamedTuple
 from . import schicht, syntax
+from .schicht_gitlab import GITLAB
 
 PORT = int(KONF["port"])
 
@@ -192,11 +193,10 @@ def favicon(anfrage):
 def logo(anfrage, name):
     """Logo einer Schicht (wer = extern in den Listen): die des Kerns aus web/, die eines Plugins aus ihrem Ordner
     (plugins.laden liest sie ein)."""
-    q = next((q for q in SCHICHTEN if q.name == name and q.logo), None)
-    if q:
-        return Antwort(200, bild(q.logo), "image/svg+xml")
-    s = next((s for s in schicht.SCHICHTEN if s.name == name and s.logo_svg), None)
-    return Antwort(200, s.logo_svg, "image/svg+xml") if s else NICHT_GEFUNDEN
+    s = next((s for s in schicht.SCHICHTEN if s.name == name), None)
+    if s is None or not (s.logo_svg or s.logo):
+        return NICHT_GEFUNDEN
+    return Antwort(200, s.logo_svg or bild(s.logo), "image/svg+xml")
 
 
 @route("GET", "", mit_schluessel=False)
@@ -575,7 +575,7 @@ def api_kommentar(anfrage, waggon):
     if anfrage.daten.get("gespraech") or not waggon.kann["review"]:  # Fragen an den Agenten: Fäden, nie nach außen
         ok, text = gespraech_aktion(waggon, anfrage.daten)
     else:
-        ok, text = kommentar_aktion(waggon, anfrage.daten)
+        ok, text = schicht.aktion_von(waggon, anfrage.daten) or (False, "unbekannte Aktion")
     return mit_review(waggon, anfrage, ok, text)
 
 

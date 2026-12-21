@@ -26,4 +26,32 @@ class Schicht:
         return None
 
 
-SCHICHTEN = []  # Schichten der geladenen Plugins (plugins.laden)
+SCHICHTEN = []  # Kern-Schichten (schicht_gitlab meldet GITLAB an) + die geladenen Plugins (plugins.laden)
+
+
+def extern_von(waggon):
+    """Für die Seite: Titel und Logo-URL der Schicht („wer“ = extern in den Listen): die erste, die für diesen Waggon
+    etwas hat; None, wenn keine hat (kein MR, kein Branch)."""
+    for s in SCHICHTEN:
+        extern = s.extern(waggon)
+        if extern is not None:
+            return extern
+    return None
+
+
+def daten_von(waggon, ansicht=None, seite=None):
+    """Die Daten des Anbieters auf der Seite: die erste Schicht, die für diesen Waggon etwas hat; None ohne."""
+    for s in SCHICHTEN:
+        daten = s.daten(waggon, ansicht, seite)
+        if daten is not None:
+            return daten
+    return None
+
+
+def aktion_von(waggon, daten):
+    """Eine Aktion auf der Seite: die erste Schicht, die sie kann; None, wenn keine sie kann."""
+    for s in SCHICHTEN:
+        r = s.aktion(waggon, daten)
+        if r is not None:
+            return r
+    return None

@@ -12,7 +12,8 @@ from .ansichten import ansicht_lesen
 from .seite import ansicht_struktur
 from .quellen import quelle
 from .zuhoerer import feedback_senden, horcht, kontext, todo_offen
-from .review import NUR_LESEN, ansicht_zuordnen, diskussionen_fuer_seite, review_daten, seiten_struktur, stand, zeile_aus_klick
+from .review import NUR_LESEN, ansicht_zuordnen, diskussionen_fuer_seite, seiten_struktur, stand, zeile_aus_klick
+from . import schicht
 
 # Im lokalen Projekt-Diff wird aus einem Kommentar ein Gesprächsfaden: der Nutzer schreibt (Entwurf), „An Agent senden“
 # schickt alle Entwürfe ab, der Agent holt sie mit „merge-train agent feedback“ ab und antwortet mit „agent antworten“.
@@ -28,7 +29,7 @@ def wagen_daten(waggon, ansicht=None, seite=None):
     gespraech = gespraech_daten(waggon, ansicht, seite)
     if not gespraech.get("ok"):
         return gespraech
-    review = review_daten(waggon, ansicht, seite) if waggon.kann["review"] else \
+    review = (schicht.daten_von(waggon, ansicht, seite) if waggon.kann["review"] else None) or \
         {"ok": True, "kommentare": [], "hinweise": [], "quellen": [], "ausstehend": 0, "ausserhalb": 0, "web_url": ""}
     akte = akte_lesen(waggon)
     return dict(review, faeden=gespraech["kommentare"], faeden_fremd=gespraech["fremd"], branch=gespraech["branch"],

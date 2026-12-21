@@ -754,11 +754,10 @@ class Schalter:
 
 
 BRANCH = Branch()
-LOKAL, GITLAB = Schalter("lokal", "lokal"), Schalter("gitlab", "GitLab", "gitlab.svg", befehl="glab")
+LOKAL = Schalter("lokal", "lokal")
 
 
 QUELLEN = [BRANCH]  # dazu die Quellen der geladenen Plugins (plugins.laden)
-SCHICHTEN = (GITLAB,)
 
 
 QUELLE_JE_ART = {q.art: q for q in QUELLEN}
@@ -766,13 +765,6 @@ QUELLE_JE_ART = {q.art: q for q in QUELLEN}
 
 def quelle(waggon):
     return QUELLE_JE_ART[waggon.art]
-
-
-def extern_von(waggon):
-    """Für die Seite: Titel und Logo-URL der Schicht (wer = extern), None ohne (kein MR, kein Branch)."""
-    if not (waggon.branch and KONF["gitlab"] and mr_von(akte_lesen(waggon))):
-        return None
-    return {"titel": GITLAB.titel, "logo": f"/logo/{GITLAB.name}.svg"}
 
 
 def schluessel_von(sid):
