@@ -692,6 +692,20 @@ def mr_liste_aktion(anfrage):
     return {"ok": True, "text": text + f", Details von {len(mrs)} MR(s) kommen nach"}
 
 
+_MR_FEHLER = [None]  # der zuletzt geloggte Fehler der MR-Liste: derselbe (etwa glab nicht gefunden) würde
+# sonst jeden Takt ins Log laufen, das Log soll nicht zufallen
+
+
+def mr_fehler_zeigen(e):
+    """Den Fehler der MR-Liste loggen – nur wenn er sich vom zuletzt geloggten unterscheidet. True: geloggt."""
+    text = f"merge-train: MR-Liste nicht geholt: {e}"
+    if text == _MR_FEHLER[0]:
+        return False
+    _MR_FEHLER[0] = text
+    print(text, file=sys.stderr)
+    return True
+
+
 def mr_liste_takt():
     """Thread des Servers: die MR-Liste (nur die Liste) von selbst holen, wenn sie älter als mr_liste_minuten ist und eben
     eine Seite gefragt hat. Neue MRs kommen als Wagen ohne MR-Daten („● neu“) in den Zug, ihre Details holt erst das
@@ -703,8 +717,9 @@ def mr_liste_takt():
         ANLASS.name = "MR-Liste (von selbst)"
         try:
             mr_liste_holen()
+            _MR_FEHLER[0] = None  # Erfolg: der nächste Fehler wird wieder geloggt
         except Exception as e:  # GitLab nicht erreichbar: beim nächsten Takt wieder
-            print(f"merge-train: MR-Liste nicht geholt: {e}", file=sys.stderr)
+            mr_fehler_zeigen(e)
 
 
 def mr_details_holen(mrs, name):
@@ -902,9 +917,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(antwort.status); self.send_header("Location", antwort.ort); self.end_headers()
             return
         body = antwort.inhalt.encode() if isinstance(antwort.inhalt, str) else antwort.inhalt
-        self.send_response(antwort.status); self.send_header("Content-Type", antwort.typ)
-        self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body)))
-        self.end_headers(); self.wfile.write(body)
+        try:
+            self.send_response(antwort.status); self.send_header("Content-Type", antwort.typ)
+            self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # die Seite ist weg (der Webview etwa wechselte oder lud neu): kein Serverfehler, kein Traceback
 
 
 _SERVER_STAND = [0, None]

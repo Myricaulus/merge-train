@@ -2024,5 +2024,22 @@ class StandBauenTest(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(quelle)), ["bauen", "src"])  # dort wurde nichts geschrieben
 
 
+class MrListeFehlerTest(unittest.TestCase):
+    """Der Takt der MR-Liste läuft alle paar Minuten: derselbe Fehler (etwa „glab nicht gefunden“) wird nur einmal
+    geloggt, ein anderer Fehler oder einer nach Erfolg sofort wieder."""
+
+    def test_gleicher_fehler_nur_einmal(self):
+        import merge_train.server as server
+        server._MR_FEHLER[0] = None
+        try:
+            with contextlib.redirect_stderr(io.StringIO()) as fout:
+                self.assertTrue(server.mr_fehler_zeigen(RuntimeError("glab nicht gefunden (glab)")))
+                self.assertFalse(server.mr_fehler_zeigen(RuntimeError("glab nicht gefunden (glab)")))
+                self.assertTrue(server.mr_fehler_zeigen(RuntimeError("Zeitüberschreitung")))
+            self.assertEqual(len(fout.getvalue().strip().splitlines()), 2)  # der erste und der andere, nicht der gleiche
+        finally:
+            server._MR_FEHLER[0] = None
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
