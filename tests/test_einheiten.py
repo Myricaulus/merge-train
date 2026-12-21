@@ -1896,6 +1896,18 @@ class TotFindenTest(unittest.TestCase):
             self.assertNotIn((test_datei, "test_einen"), gefunden)
             self.assertIn((test_datei, "toter_helfer"), gefunden)
 
+    def test_ignoriertes_zaehlt_nicht(self):
+        """Ein Ordner, den git ausschließt (.git/info/exclude, etwa ein lokaler Plugin-Rest), ist kein Code: seine
+        Definitionen werden nicht gemeldet."""
+        with tempfile.TemporaryDirectory() as tmp:
+            self.baum(tmp)
+            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+            with open(f"{tmp}/.git/info/exclude", "a", encoding="utf-8") as f:
+                f.write("/src/merge_train/plugins/eig/\n")
+            gefunden = {(rel, name) for rel, _z, name, _m in tot_finden.finden(tmp)}
+            self.assertNotIn(("src/merge_train/plugins/eig/__init__.py", "toter_plugin_helfer"), gefunden)
+            self.assertIn(("src/merge_train/modul.py", "tote_python_funktion"), gefunden)
+
     def test_toter_app_name_und_js_funktion(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.baum(tmp)

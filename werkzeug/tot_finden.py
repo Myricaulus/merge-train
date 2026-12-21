@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Findet toten Code (Ticket QR8): jede def/Klasse in src/merge_train/**.py, deren Name sonst nirgends vorkommt.
 
-Gesucht wird rein textlich im Korpus src/, tests/, testen, bauen – Code, Zeichen und Kommentare zählen alle
+Gesucht wird rein textlich im Korpus src/, tests/, testen, bauen (ohne was git ignoriert) – Code, Zeichen und Kommentare zählen alle
 (jedes Vorkommen; besser zu nachsichtig als ein Fehlalarm: ein Name, der in zwei Defs vorkommt, wird nie
 gemeldet). Einstiegspunkte sind ausgenommen, jede Ausnahme mit Grund:
   - Dunder-Namen (__init__, __repr__ …): das Python-Protokoll nennt sie.
@@ -17,7 +17,7 @@ Aufruf: python3 werkzeug/tot_finden.py [--diff REV] [--hinweis]
                ./pruefen zählt toten Code als Befund)
   Exit 0 ohne Befunde, 1 mit Befunden, 2 bei Fehler. Ohne Optionen: ganzer Code.
 """
-import ast, os, re, sys
+import ast, os, re, subprocess, sys
 
 import commit_diff  # beruehrt(root, rev): geänderte Dateien und Zeilen eines Commits
 
@@ -40,23 +40,36 @@ def lesen(pfad):
         return None  # Binärdateien und Fehlende: übersprungen
 
 
-def dateien_unter(ordner):
+def ignoriert(root):
+    """Was git in root ignoriert (.gitignore, .git/info/exclude), relativ zu root, Ordner mit „/“ am Ende: lokale
+    Reste wie ein ausgeschlossener Plugin-Ordner gehören nicht zum Code. Kein Git-Repo: nichts."""
+    r = subprocess.run(["git", "-C", root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
+                        "-z"], capture_output=True, text=True)
+    return tuple(p for p in r.stdout.split("\0") if p) if r.returncode == 0 else ()
+
+
+def dateien_unter(ordner, root=None, weg=()):
+    """Dateien unter ordner, ohne __pycache__ und ohne die Pfade aus weg (relativ zu root, siehe ignoriert)."""
+    def raus(p, ordner=False):
+        rel = os.path.relpath(p, root) + ("/" if ordner else "")
+        return any(rel == w or rel.startswith(w) and w.endswith("/") for w in weg)
     for wurzel, unterordner, dateien in os.walk(ordner):
-        unterordner[:] = [u for u in unterordner if u != "__pycache__"]
+        unterordner[:] = [u for u in unterordner if u != "__pycache__" and not raus(os.path.join(wurzel, u), True)]
         for d in sorted(dateien):
-            yield os.path.join(wurzel, d)
+            if not raus(os.path.join(wurzel, d)):
+                yield os.path.join(wurzel, d)
 
 
 def korpus(root=HIER):
     """{Pfad relativ zu root: Text} – alle Textdateien unter den KORPUS-Ordnern; fehlende Ordner beißet nichts."""
-    out = {}
+    out, weg = {}, ignoriert(root)
     for name in KORPUS:
         pfad = os.path.join(root, name)
         if os.path.isfile(pfad):
             t = lesen(pfad)
             if t is not None:
                 out[name] = t
-        for p in dateien_unter(pfad):
+        for p in dateien_unter(pfad, root, weg):
             t = lesen(p)
             if t is not None:
                 out[os.path.relpath(p, root)] = t
@@ -65,7 +78,7 @@ def korpus(root=HIER):
 
 def definitionen(root=HIER):
     """(Datei relativ zu root, Zeile, Name, Art, Dekoronamen) je def/Klasse in src/merge_train/**.py."""
-    for p in dateien_unter(os.path.join(root, "src", "merge_train")):
+    for p in dateien_unter(os.path.join(root, "src", "merge_train"), root, ignoriert(root)):
         if not p.endswith(".py"):
             continue
         text = lesen(p)
