@@ -15,6 +15,7 @@
   let fassungen = {}; // adresse -> fassung des letzten Listenhols
   let letzterZug = [];
   let listeLaeuft = null, wechselLaeuft = false;
+  let misser = 0; // fehlgeschlagene Polls in Folge: merge-train hat sich selbst beendet (Leerlauf) – einmal hinweisen
 
   function ausHtml(h) {
     const t = document.createElement("template");
@@ -57,6 +58,7 @@
       .then(r => r.json())
       .then(d => {
         if (!d.ok) return;
+        misser = 0;
         const neu = {};
         for (const w of d.wagen) neu[String(w.p || "").replace("herdr:", "")] = w.fassung;
         const bewegt = aktiv && fassungen[aktiv] && fassungen[aktiv] !== neu[aktiv];
@@ -65,7 +67,11 @@
         zeichne(d.wagen);
         if (bewegt) App.neuHolen?.("der Stand hat sich geändert"); // Tausch, kein Neuladen
       })
-      .catch(() => {})
+      .catch(() => {
+        // der Server ist weg (er beendet sich nach einer Stunde ohne Anfrage): nach drei Malen (~9 s) einmal
+        // hinweisen – der ⟳-Knopf im Panel holt die Adresse neu und startet merge-train
+        if (++misser === 3) App.melden("merge-train antwortet nicht – im Panel mit ⟳ aktualisieren");
+      })
       .finally(() => { listeLaeuft = null; });
   }
 
