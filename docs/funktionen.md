@@ -15,7 +15,7 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
 - Achsen: Quelle (lokal, GitLab, Plugins; geplant GitHub), Waggon-Art.
 - Ort: `quellen.py` (`Quelle`, `Branch`, `QUELLEN`, `quelle(waggon)`), `waggon.py` (`Art`, `BranchArt`, `KennungArt`,
   `ARTEN`), `gitlab.py`, `cli.py`; Schicht: `schicht.py` (`Schicht`, `extern_von`/`daten_von`/`aktion_von` fragen die
-  `SCHICHTEN`), `schicht_gitlab.py` (`GITLAB`, GitLab als Kern-Schicht über `gitlab.py`/`review.py`); Plugins:
+  `SCHICHTEN`), `schicht_gitlab.py` (`GITLAB`, GitLab als Kern-Schicht über `gitlab.py`/`review.py`/`review_gitlab.py`); Plugins:
   `plugins/__init__.py` (`Plugin`, `laden`, `SCHNITTSTELLE`), Vertrag in `docs/plugin-schnittstelle.md`.
 - Bausteine: `von_bis(projekt)` für von/bis eines lokalen Projekts, Waggon-Karte `projekt_einstellung`/`projekt_einstellen`.
 - Erweitern: Git-Anbieter als Schicht auf `Branch` (`Schicht` in `schicht.py`: `extern`, `daten`, `aktion`;
@@ -32,12 +32,12 @@ Lokale Branches, GitLab-MRs und die Waggons der Plugins (etwa Läufe des Myrling
   `branch_wagen` und `branch_wagen_fuer` (`quellen.py`), Vergleich
   für Wagen und Seite aus `branch_refs` (`zweig.py`), Zählung mit `diff_statistik` (`git.py`). Auschecken:
   `mr_auschecken` (erster Besuch),
-  `auschecken_versuchen`, `auscheck_hinweis` (`review.py`, über `api/stand`), Aktion `auschecken`, `auscheckHinweis`
-  (`web/review.js`).
+  `auschecken_versuchen`, `auscheck_hinweis` (`review_gitlab.py`, über `api/stand`), Aktion `auschecken`, `auscheckHinweis`
+  (`web/review_gitlab.js`).
 - Eine Akte je Branch: `akte_datei`, `zweig_datei`, `zweig_akten`, `andere_zweig_akten`, `akten_migrieren`
   (vereinigt mit `akten_vereinigen`), neuer MR am selben Branch `akte_archivieren`,
   `projekt_akte_lesen`/`projekt_akte_bearbeiten` (`akte.py`), `zweige_aufraeumen` (`quellen.py`).
-  MR-Identität: `MrRef`, `mr_von`, `mr_ref` (`mr_ref.py`, GL3a: Bezug ohne API), `mr_index` (`gitlab.py`), `mr_zu` (`review.py`), Metadaten unter `meta`;
+  MR-Identität: `MrRef`, `mr_von`, `mr_ref` (`mr_ref.py`, GL3a: Bezug ohne API), `mr_index` (`gitlab.py`), `mr_zu` (`review_gitlab.py`), Metadaten unter `meta`;
   `mr_meta_holen` schreibt in die Akte des Quell-Branches, `alte_mr_akte` holt eine alte MR-Akte dazu; alte Felder liest `mr_schicht_vereinheitlichen`
   (`akte.py`). Eine Akte eines anderen Branches: `pfad=` an `akte_lesen`/`akte_bearbeiten`.
 - Branch ohne MR, „MR erstellen“: `mr_quellbranch`, `mr_vorschlag`, `mr_planen`, `mr_erstellen` (`quellen.py`),
@@ -134,10 +134,10 @@ Fäden an Zeile, Bereich, GitLab-Kommentar (draft/staged), GitLab-Diskussion (ei
 ### 10. GitLab-Review
 Kommentare schreiben, „Review abschließen“, Urteil.
 - Achsen: Senden (direkt veröffentlichen, nur Entwürfe), Urteil.
-- Ort: `review.py` (`abschluss_planen`, `schritt_ausfuehren`, `URTEILE`, `urteil_senden`; im Arbeitsstand eines
-  eigenen MR `auf_gitlab_stand`; Position nur an Dateien im MR-Diff: `position_moeglich`, beim Veröffentlichen
-  verlorene Entwürfe: `entwuerfe_abgleichen` mit `gerade_veroeffentlicht`), Routen `api/kommentar`,
-  `api/abschliessen`; `glab`/`ich` (`gitlab.py`).
+- Ort: GitLab-Teil `review_gitlab.py` (`abschluss_planen`, `schritt_ausfuehren`, `URTEILE`, `urteil_senden`; beim
+  Veröffentlichen verlorene Entwürfe: `entwuerfe_abgleichen` mit `gerade_veroeffentlicht`), Kern `review.py` (im
+  Arbeitsstand eines eigenen MR `auf_gitlab_stand`; Position nur an Dateien im MR-Diff: `position_moeglich`),
+  Routen `api/kommentar`, `api/abschliessen`; `glab`/`ich` (`gitlab.py`).
 - Erweitern: neue Art der Übertragung als weiterer `Schritt`.
 - Komfort (browserseitig, `localStorage`; Schema: Default **unbekannt**, „aus“ = defensive, sichere Einstellung,
   „ein“ = mehr Komfort, aber mehr Vertrauen in die Software): „sofort senden“ (`sofort`) und „direkt
@@ -159,7 +159,7 @@ Review-JSON eines Agenten, an ihrer Zeile übernehmen oder verwerfen.
 
 ### 12. GitLab-Diskussionen
 Lesen, antworten, abwarten, erledigen.
-- Ort: `review.py` (`diskussionen_abgleichen`, `antwort_senden`, `diskussion_aufloesen`), `diskussion_abgehakt`
+- Ort: `review_gitlab.py` (`diskussionen_abgleichen`, `antwort_senden`, `diskussion_aufloesen`), `diskussion_abgehakt`
   (`akte.py`), `fadenKnoepfe` (`web/review.js`).
 
 ### 13. GitLab nur auf Knopfdruck
@@ -167,7 +167,7 @@ Seiten fragen GitLab nie selbst (von selbst nur die MR-Liste: `mr_liste_takt` in
 Abgleich des Klons mit dem GitLab-Stand.
 - Achsen: Stand zu GitLab (`STAND_TEXT`), Klon.
 - Ort: `zweig.py` (`branch_ort`, `holen_einmal`), `git.py` (`stand_zu_gitlab`, `branch_aktualisieren`, `branch_pushen`,
-  `branch_auschecken`), `review.py` (`mr_gitlab_holen`, `mr_daten_holen`), `im_hintergrund` (`server.py`),
+  `branch_auschecken`), `review_gitlab.py` (`mr_gitlab_holen`, `mr_daten_holen`), `im_hintergrund` (`server.py`),
   Route `api/gitlab` (`GITLAB_AKTIONEN`, auch „MR erstellen“ und „als bereit markieren“: `bereit_aktion`, `mr_bereit`,
   `ohne_draft`), `web/bahnhof.js` (`gitlabPost`; Knöpfe mit `data-g` brauchen kein eigenes Verdrahten).
 - Erweitern: neue GitLab-Daten an einen bestehenden Holen-Knopf hängen, keinen Abruf beim Laden der Seite.
@@ -347,4 +347,6 @@ Achsen berechnet der Server.
 | Langer Ablauf mit GitLab | planen und ausführen getrennt (`abschluss_planen`/`schritt_ausfuehren`) |
 | Agent soll etwas tun | `Quelle.prompt` und `benachrichtigen` (`zuhoerer.py`); eine Nachricht vom Server aus (Begründung u. ä.): `faden_senden` (`gespraech.py`) |
 | Basis aus einzelnen Fassungen (je Datei ein Commit oder Blob) | `stand_mit` (`git.py`) |
+| Review-Logik einordnen (Kern ↔ GitLab) | Kern `review.py`/`web/review.js` (Fäden, Hinweise, Kommentare, Abhaken, Komfort), GitLab-Teil `review_gitlab.py`/`web/review_gitlab.js` (Draft-Notes, „Review abschließen", Diskussionen, Auschecken) – GL3a; der Kern erreicht GitLab nur über die Schicht |
+| Wo ein Eintrag liegt (Ort-Felder) | `ort_felder` (`akte.py`): path, old_path, a, b – gleiche Form für Kommentar, Hinweis, Diskussion und Faden; im Diff zuordnen: `ort_im_diff` (`review.py`) |
 | Gemeinsames im JS | nur über `App`, Kopfkommentar „braucht/stellt bereit“ pflegen |
