@@ -38,6 +38,9 @@ Ausgabe nur bei Fehlern ausführlich, sonst eine Zeile je Schritt. Exit 1 beim e
 
 Wache (pre-commit): Auf einem Plugin-Branch (heißt wie sein Ordner plugins/<name>/) bricht ein Commit ab, der Dateien
 außerhalb dieses Ordners ändert; Merges ausgenommen (docs/plugins.md, „Nebeneinander ohne Konflikte“).
+Vorsprung (pre-commit): Hat origin Commits, die hier fehlen (Upstream des Branches, origin/claude gegen claude), bricht
+der Commit ab und nennt sie – gearbeitet an einem anderen Rechner, hier nicht gepullt. git fetch höchstens alle
+VORSPRUNG_FETCH_MINUTEN Minuten, ohne Netz mit dem zuletzt geholten Stand.
 """
 import ast, json, os, subprocess, sys, tempfile, time
 
@@ -298,6 +301,64 @@ def wache():
         sys.exit(1)
 
 
+VORSPRUNG_FETCH_MINUTEN = 10  # höchstens so oft fragt der pre-commit origin (Stand in .git/merge-train-fetch)
+VORSPRUNG_FRIST_S = 15  # länger wartet er nicht auf origin (unterwegs ohne Netz: mit dem bekannten Stand weiter)
+
+
+def vorsprung():
+    """pre-commit: Hat origin Commits, die hier fehlen? Geprüft werden der Upstream des aktuellen Branches und
+    origin/claude gegen den lokalen claude – auf claude landet alles, auch was auf qwen oder einem Plugin-Branch
+    entsteht. Wer an einem anderen Rechner gearbeitet und hier nicht gepullt hat, soll es beim nächsten Commit merken,
+    nicht erst beim Push (und nie per Force-Push darüber). Vorher git fetch, höchstens alle VORSPRUNG_FETCH_MINUTEN."""
+    if not git("remote", "get-url", "origin")[0]:
+        return
+    stand = os.path.join(HIER, git("rev-parse", "--git-common-dir")[0], "merge-train-fetch")
+    try:
+        frisch = time.time() - os.path.getmtime(stand) < VORSPRUNG_FETCH_MINUTEN * 60
+    except OSError:
+        frisch = False
+    if not frisch:
+        try:
+            r = subprocess.run(["git", "-C", HIER, "fetch", "--quiet", "origin"], capture_output=True, text=True,
+                               timeout=VORSPRUNG_FRIST_S, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+            ok = r.returncode == 0
+        except subprocess.TimeoutExpired:
+            ok = False
+        if ok:
+            open(stand, "w").close()
+        else:
+            print("• git fetch origin ging nicht (offline?) – Vorsprung von origin mit dem zuletzt geholten Stand geprüft")
+    paare = []
+    aktuell = git("branch", "--show-current")[0]
+    oben = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")[0] if aktuell else ""
+    if oben and oben.startswith("origin/"):
+        paare.append((aktuell, oben))
+    if git("rev-parse", "-q", "--verify", "refs/remotes/origin/claude")[0] and \
+       git("rev-parse", "-q", "--verify", "refs/heads/claude")[0] and ("claude", "origin/claude") not in paare:
+        paare.append(("claude", "origin/claude"))
+    funde = []
+    for lokal, fern in paare:
+        # Kopien, die hier schon stecken (neu geschrieben, anderer Hash), zählen nicht: --cherry-pick erkennt sie am
+        # gleichen Patch, Autor-Datum und Betreff auch nach einem Konflikt (beides bleibt bei cherry-pick und rebase)
+        hier = {z for z in git("log", "--left-only", "--format=%at %s", f"{lokal}...{fern}") if z}
+        fehlt = [z.split("\x1f") for z in git("log", "--right-only", "--cherry-pick", "--format=%at %s\x1f%h %ad %s",
+                                              "--date=format:%d.%m. %H:%M", f"{lokal}...{fern}") if z]
+        fehlt = [anzeige for schluessel, anzeige in fehlt if schluessel not in hier]
+        if fehlt:
+            funde.append((lokal, fern, fehlt))
+    if not funde:
+        return
+    for lokal, fern, fehlt in funde:
+        print(f"✗ {fern} hat {len(fehlt)} Commit(s), die in {lokal} fehlen (an einem anderen Rechner gearbeitet?):")
+        print("".join(f"    {z}\n" for z in fehlt[:10]) + (f"    … und {len(fehlt) - 10} weitere\n" if len(fehlt) > 10 else ""),
+              end="")
+    print("  Erst zusammenführen, dann committen – sonst wächst die Gabel, und ein Force-Push würde die Arbeit von dort\n"
+          "  löschen. Weg: auf dem Branch git pull --rebase (bzw. git merge origin/claude); für claude von einem anderen\n"
+          "  Branch aus: git fetch . origin/claude:claude, wenn claude nur zurückliegt, sonst claude auschecken und\n"
+          "  zusammenführen. Danach diesen Commit wiederholen.")
+    sys.exit(1)
+
+
 def merkzettel():
     return os.path.join(HIER, git("rev-parse", "--git-common-dir")[0], "merge-train-getestet")
 
@@ -432,6 +493,7 @@ def main():
         return push(sys.stdin.read().splitlines())
     if not args:  # pre-commit
         wache()
+        vorsprung()
     voll = "--voll" in args
     takt = not args  # pre-commit
     grund = voll_faellig() if takt else None
